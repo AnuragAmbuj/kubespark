@@ -207,7 +207,7 @@ impl LogView {
             })
             .child(
                 div()
-                    .font_family("'JetBrains Mono', 'Fira Code', monospace")
+                    .font_family(crate::theme::FONT_MONO)
                     .text_xs()
                     .text_color(colors.text_secondary)
                     .line_height(relative(1.5))

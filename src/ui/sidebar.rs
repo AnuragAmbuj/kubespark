@@ -203,12 +203,7 @@ impl Sidebar {
                         .rounded_md()
                         .text_xs()
                         .cursor(CursorStyle::PointingHand)
-                        .bg(if is_current {
-                            colors.bg_element
-                        } else {
-                            rgb(0x000000)
-                        })
-                        .when(!is_current, |el| el.bg(Hsla::transparent_black()))
+                        .when(is_current, |el| el.bg(colors.bg_element))
                         .text_color(if is_current {
                             colors.text_primary
                         } else {

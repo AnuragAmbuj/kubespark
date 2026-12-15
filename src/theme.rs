@@ -1,6 +1,41 @@
 use crate::settings::Theme;
 use gpui::Rgba;
 
+/// Sans-serif stack used by every screen.
+pub const FONT_SANS: &str =
+    "'SF Pro Display', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif";
+/// Monospace stack used for manifests, logs and commands.
+pub const FONT_MONO: &str = "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace";
+
+/// Map a Kubernetes status string to its semantic colour.
+pub fn status_color(status: &str, colors: &ThemeColors) -> Rgba {
+    match status {
+        "Running" | "Ready" | "Active" | "Bound" | "Available" | "Succeeded" | "Completed"
+        | "Healthy" => colors.status_ok,
+        "Pending"
+        | "ContainerCreating"
+        | "PodInitializing"
+        | "Terminating"
+        | "NotReady"
+        | "Suspended"
+        | "Unknown"
+        | "ContainerStatusUnknown" => colors.status_warning,
+        "Failed"
+        | "Error"
+        | "CrashLoopBackOff"
+        | "ImagePullBackOff"
+        | "ErrImagePull"
+        | "ErrImageNeverPull"
+        | "InvalidImageName"
+        | "CreateContainerConfigError"
+        | "CreateContainerError"
+        | "OOMKilled"
+        | "Evicted"
+        | "NodeLost" => colors.status_error,
+        _ => colors.text_muted,
+    }
+}
+
 // Helper to create Rgba with custom alpha from hex values
 fn rgba(hex: u32, a: f32) -> Rgba {
     Rgba {

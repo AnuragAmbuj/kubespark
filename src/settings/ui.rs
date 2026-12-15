@@ -70,13 +70,16 @@ impl SettingsPanel {
             .items_center()
             .child(
                 div()
+                    .id("settings-scroll")
                     .flex()
                     .flex_col()
                     .w_full()
                     .max_w(px(720.0))
                     .flex_1()
+                    .min_h_0()
                     .p_6()
                     .gap_6()
+                    .overflow_y_scroll()
                     .child(Self::render_header(on_close, &colors))
                     .child(Self::render_theme_group(
                         settings_manager.clone(),
@@ -349,7 +352,7 @@ impl SettingsPanel {
                                             .child("Auto-Refresh Interval"),
                                     )
                                     .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "How often cluster resource lists poll for updates",
+                                        "How often the cluster overview and metrics refresh",
                                     )),
                             )
                             .child(
@@ -373,12 +376,7 @@ impl SettingsPanel {
                                             .rounded_md()
                                             .text_xs()
                                             .cursor(CursorStyle::PointingHand)
-                                            .bg(if is_active {
-                                                colors.bg_element
-                                            } else {
-                                                rgb(0x000000)
-                                            })
-                                            .when(!is_active, |el| el.bg(Hsla::transparent_black()))
+                                            .when(is_active, |el| el.bg(colors.bg_element))
                                             .text_color(if is_active {
                                                 colors.text_primary
                                             } else {

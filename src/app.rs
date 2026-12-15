@@ -576,21 +576,38 @@ impl KubeSparkApp {
     fn start_overview_watcher(&mut self, cx: &mut Context<Self>) {
         let generation = self.context_generation;
         let client = self.kube_client.clone();
+        let settings = self.settings_manager.clone();
         let weak = cx.entity().downgrade();
 
-        let handle = cx.spawn(async move |_this, cx| {
-            let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
-            loop {
-                interval.tick().await;
-                if let Ok(overview) = client.get_cluster_overview().await {
-                    let _ = weak.update(cx, |app, cx| {
-                        if app.context_generation != generation {
-                            return;
-                        }
-                        app.overview = Some(overview);
-                        cx.notify();
-                    });
-                }
+        let handle = cx.spawn(async move |_this, cx| loop {
+            // The refresh interval can be changed from Settings, so read it
+            // before every cycle instead of capturing it once.
+            let interval = settings.get_settings().kubernetes.auto_refresh_interval;
+            if interval == 0 {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                continue;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
+
+            let Ok(overview) = client.get_cluster_overview().await else {
+                continue;
+            };
+            let pod_metrics = client.top_pods(None).await.unwrap_or_default();
+            let node_metrics = client.top_nodes().await.unwrap_or_default();
+            let still_current = weak
+                .update(cx, |app, cx| {
+                    if app.context_generation != generation {
+                        return false;
+                    }
+                    app.overview = Some(overview);
+                    app.pod_metrics = pod_metrics;
+                    app.node_metrics = node_metrics;
+                    cx.notify();
+                    true
+                })
+                .unwrap_or(false);
+            if !still_current {
+                break;
             }
         });
 
@@ -1065,12 +1082,22 @@ impl KubeSparkApp {
     }
 
     fn open_namespace_picker(&mut self, cx: &mut Context<Self>) {
+        let show_system = self
+            .settings_manager
+            .get_settings()
+            .kubernetes
+            .show_system_namespaces;
+        let namespaces = visible_namespaces(
+            self.available_namespaces.clone(),
+            show_system,
+            self.selected_namespace.as_deref(),
+        );
         let id = self.next_overlay_id();
         self.overlay = Overlay::Namespace(NamespacePicker {
             id,
             focus: self.overlay_focus.clone(),
             current: self.selected_namespace.clone(),
-            namespaces: self.available_namespaces.clone(),
+            namespaces,
         });
         self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
@@ -1997,7 +2024,7 @@ impl KubeSparkApp {
                         .border_1()
                         .border_color(colors.border)
                         .overflow_y_scroll()
-                        .font_family("'JetBrains Mono', Menlo, Monaco, monospace")
+                        .font_family(crate::theme::FONT_MONO)
                         .text_xs()
                         .text_color(colors.text_secondary)
                         .child(format_exec_output(output))
@@ -3347,9 +3374,7 @@ impl Render for KubeSparkApp {
             .size_full()
             .bg(root_bg)
             .text_color(colors.text_primary)
-            .font_family(
-                "'SF Pro Display', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif",
-            )
+            .font_family(crate::theme::FONT_SANS)
             .child(self.render_title_bar(cx, &colors))
             .child(
                 div()
@@ -3690,6 +3715,31 @@ impl Render for KubeSparkApp {
     }
 }
 
+/// Namespace options shown in the picker. System namespaces are hidden unless
+/// the preference is enabled, but the currently selected one is always kept so
+/// the picker never loses track of the active scope.
+fn visible_namespaces(
+    mut namespaces: Vec<String>,
+    show_system: bool,
+    selected: Option<&str>,
+) -> Vec<String> {
+    if !show_system {
+        namespaces.retain(|namespace| {
+            !matches!(
+                namespace.as_str(),
+                "kube-system" | "kube-public" | "kube-node-lease"
+            )
+        });
+    }
+    if let Some(selected) = selected {
+        if !namespaces.iter().any(|namespace| namespace == selected) {
+            namespaces.push(selected.to_string());
+            namespaces.sort();
+        }
+    }
+    namespaces
+}
+
 /// Collapse a modal's message and error into a single status line.
 fn overlay_status(message: Option<&str>, error: Option<&str>) -> Option<(String, bool)> {
     if let Some(error) = error {
@@ -3741,7 +3791,7 @@ fn format_exec_output(output: &ExecOutput) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{describe_drain, format_exec_output, overlay_status};
+    use super::{describe_drain, format_exec_output, overlay_status, visible_namespaces};
     use crate::kubernetes::admin::{DrainReport, ExecOutput};
     use crate::settings::Theme;
     use crate::theme::ThemeExt;
@@ -3752,6 +3802,30 @@ mod tests {
         let collapsed_sidebar = px(52.0);
         let toolbar_leading = collapsed_sidebar.max(px(116.0));
         assert!(toolbar_leading >= px(116.0));
+    }
+
+    #[test]
+    fn namespaces_respect_the_system_namespace_preference() {
+        let all = vec![
+            "default".to_string(),
+            "kube-system".to_string(),
+            "kube-public".to_string(),
+            "kube-node-lease".to_string(),
+            "chesster".to_string(),
+        ];
+        assert_eq!(visible_namespaces(all.clone(), true, None).len(), 5);
+        assert_eq!(
+            visible_namespaces(all.clone(), false, None),
+            vec!["default".to_string(), "chesster".to_string()]
+        );
+        assert_eq!(
+            visible_namespaces(all, false, Some("kube-system")),
+            vec![
+                "chesster".to_string(),
+                "default".to_string(),
+                "kube-system".to_string()
+            ]
+        );
     }
 
     #[test]

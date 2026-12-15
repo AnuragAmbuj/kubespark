@@ -251,7 +251,8 @@ fn byte_index_for_column(line: &str, column: usize) -> usize {
         .unwrap_or(line.len())
 }
 
-const EDITOR_FONT: &str = "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace";
+use crate::theme::FONT_MONO as EDITOR_FONT;
+
 const EDITOR_LINE_HEIGHT: f32 = 20.0;
 const EDITOR_CHAR_WIDTH: f32 = 7.8;
 

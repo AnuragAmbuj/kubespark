@@ -213,12 +213,7 @@ impl ResourceListView {
     }
 
     fn render_status(status: String, colors: &ThemeColors) -> impl IntoElement {
-        let color = match status.as_str() {
-            "Running" | "Ready" | "Succeeded" => colors.status_ok,
-            "Pending" | "ContainerCreating" => colors.status_warning,
-            "Failed" | "Error" | "CrashLoopBackOff" => colors.status_error,
-            _ => colors.text_muted,
-        };
+        let color = crate::theme::status_color(&status, colors);
 
         div()
             .flex()

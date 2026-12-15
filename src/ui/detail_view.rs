@@ -219,12 +219,7 @@ impl DetailView {
                     .rounded_md()
                     .text_xs()
                     .cursor(CursorStyle::PointingHand)
-                    .bg(if is_active {
-                        colors.bg_element
-                    } else {
-                        rgb(0x000000)
-                    })
-                    .when(!is_active, |el| el.bg(Hsla::transparent_black()))
+                    .when(is_active, |el| el.bg(colors.bg_element))
                     .text_color(if is_active {
                         colors.text_primary
                     } else {
@@ -259,12 +254,7 @@ impl DetailView {
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        let status_color = match resource.status.as_str() {
-            "Running" | "Ready" | "Succeeded" => colors.status_ok,
-            "Pending" | "ContainerCreating" => colors.status_warning,
-            "Failed" | "Error" | "CrashLoopBackOff" => colors.status_error,
-            _ => colors.text_muted,
-        };
+        let status_color = crate::theme::status_color(&resource.status, colors);
 
         let mut card = div()
             .flex()
@@ -532,7 +522,7 @@ impl DetailView {
                     .bg(colors.bg_app)
                     .border_1()
                     .border_color(colors.border)
-                    .font_family("JetBrains Mono, Menlo, Monaco, monospace")
+                    .font_family(crate::theme::FONT_MONO)
                     .text_xs()
                     .text_color(colors.text_secondary)
                     .child(yaml_preview),
