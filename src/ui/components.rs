@@ -1,0 +1,374 @@
+#![allow(dead_code)]
+
+use crate::theme::ThemeColors;
+use crate::ui::glass::GlassStyle;
+use gpui::prelude::*;
+use gpui::*;
+
+// Helper to create Rgba with custom alpha
+fn with_alpha(color: Rgba, alpha: f32) -> Rgba {
+    Rgba { a: alpha, ..color }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonVariant {
+    Primary,
+    Secondary,
+    Destructive,
+    Danger,
+    Ghost,
+}
+
+/// Reusable button component with consistent styling
+pub fn ui_button(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    variant: ButtonVariant,
+    colors: &ThemeColors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let (bg, hover_bg, fg, border) = match variant {
+        ButtonVariant::Primary => (
+            colors.accent,
+            colors.accent_hover,
+            colors.text_inverse,
+            colors.accent,
+        ),
+        ButtonVariant::Secondary => (
+            colors.bg_element,
+            colors.bg_element_hover,
+            colors.text_primary,
+            colors.border,
+        ),
+        ButtonVariant::Destructive => (
+            colors.destructive,
+            colors.destructive_hover,
+            colors.text_inverse,
+            colors.destructive,
+        ),
+        ButtonVariant::Danger => (
+            colors.destructive,
+            colors.destructive_hover,
+            colors.text_inverse,
+            colors.destructive,
+        ),
+        ButtonVariant::Ghost => (
+            colors.bg_app,
+            colors.bg_element_hover,
+            colors.text_secondary,
+            colors.bg_app,
+        ),
+    };
+
+    let mut el = div()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .justify_center()
+        .h(px(36.0))
+        .px_4()
+        .rounded_md()
+        .text_sm()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(fg)
+        .cursor(CursorStyle::PointingHand)
+        .on_click(on_click)
+        .child(label.into());
+
+    if variant == ButtonVariant::Ghost {
+        el = el.bg(bg).hover(|s| s.bg(hover_bg));
+    } else {
+        el = el
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .hover(|s| s.bg(hover_bg).border_color(hover_bg));
+    }
+
+    el
+}
+
+/// Icon-only button
+pub fn ui_icon_button(
+    id: impl Into<SharedString>,
+    icon: impl IntoElement + 'static,
+    variant: ButtonVariant,
+    colors: &ThemeColors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    _tooltip: Option<&str>,
+) -> impl IntoElement {
+    let (bg, hover_bg, fg, border) = match variant {
+        ButtonVariant::Primary => (
+            colors.accent,
+            colors.accent_hover,
+            colors.text_inverse,
+            colors.accent,
+        ),
+        ButtonVariant::Secondary => (
+            colors.bg_element,
+            colors.bg_element_hover,
+            colors.text_primary,
+            colors.border,
+        ),
+        ButtonVariant::Destructive => (
+            colors.destructive,
+            colors.destructive_hover,
+            colors.text_inverse,
+            colors.destructive,
+        ),
+        ButtonVariant::Danger => (
+            colors.destructive,
+            colors.destructive_hover,
+            colors.text_inverse,
+            colors.destructive,
+        ),
+        ButtonVariant::Ghost => (
+            colors.bg_app,
+            colors.bg_element_hover,
+            colors.text_secondary,
+            colors.bg_app,
+        ),
+    };
+
+    let mut el = div()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(36.0))
+        .h(px(36.0))
+        .rounded_md()
+        .text_color(fg)
+        .cursor(CursorStyle::PointingHand)
+        .on_click(on_click)
+        .child(icon);
+
+    if variant == ButtonVariant::Ghost {
+        el = el.bg(bg).hover(|s| s.bg(hover_bg));
+    } else {
+        el = el
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .hover(|s| s.bg(hover_bg).border_color(hover_bg));
+    }
+
+    el
+}
+
+/// Reusable status/tag pill with optional indicator dot
+pub fn ui_badge(
+    label: impl Into<SharedString>,
+    tint: Rgba,
+    with_dot: bool,
+    _glass_style: GlassStyle,
+) -> impl IntoElement {
+    let mut el = div()
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .px_3()
+        .py_1()
+        .text_xs()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tint)
+        .rounded_full()
+        .bg(with_alpha(tint, 0.15));
+
+    if with_dot {
+        el = el.child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(tint));
+    }
+
+    el.child(label.into())
+}
+
+/// Status badge with semantic colors
+pub fn ui_status_badge(
+    label: impl Into<SharedString>,
+    status: StatusKind,
+    colors: &ThemeColors,
+) -> impl IntoElement {
+    let (tint, bg, dot_color) = match status {
+        StatusKind::Success => (colors.status_ok, colors.accent_subtle, colors.status_ok),
+        StatusKind::Error => (
+            colors.status_error,
+            with_alpha(colors.status_error, 0.15),
+            colors.status_error,
+        ),
+        StatusKind::Warning => (
+            colors.status_warning,
+            with_alpha(colors.status_warning, 0.15),
+            colors.status_warning,
+        ),
+        StatusKind::Info => (
+            colors.status_info,
+            with_alpha(colors.status_info, 0.15),
+            colors.status_info,
+        ),
+        StatusKind::Pending => (
+            colors.status_warning,
+            with_alpha(colors.status_warning, 0.15),
+            colors.status_warning,
+        ),
+        StatusKind::Running => (colors.status_ok, colors.accent_subtle, colors.status_ok),
+        StatusKind::Unknown => (colors.text_muted, colors.bg_element, colors.text_muted),
+    };
+
+    div()
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .px_2p5()
+        .py_1()
+        .text_xs()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tint)
+        .bg(bg)
+        .rounded_full()
+        .child(
+            if matches!(
+                status,
+                StatusKind::Success | StatusKind::Error | StatusKind::Warning | StatusKind::Running
+            ) {
+                div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color)
+            } else {
+                div()
+            },
+        )
+        .child(label.into())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusKind {
+    Success,
+    Error,
+    Warning,
+    Info,
+    Pending,
+    Running,
+    Unknown,
+}
+
+/// Reusable uppercase section header
+pub fn ui_section_header(title: impl Into<SharedString>, colors: &ThemeColors) -> impl IntoElement {
+    div()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(colors.text_muted)
+        .child(title.into().to_uppercase())
+}
+
+/// Reusable key-value metadata row
+pub fn ui_kv_row(
+    key: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    colors: &ThemeColors,
+) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .py_2()
+        .child(
+            div()
+                .text_sm()
+                .text_color(colors.text_muted)
+                .child(key.into()),
+        )
+        .child(
+            div()
+                .text_sm()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(colors.text_primary)
+                .child(value.into()),
+        )
+}
+
+/// Divider with optional label
+pub fn ui_divider(label: Option<&str>, colors: &ThemeColors) -> impl IntoElement {
+    if let Some(text) = label {
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .child(div().flex_1().h(px(1.0)).bg(colors.border_subtle))
+            .child(
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.text_muted)
+                    .child(text.to_uppercase()),
+            )
+            .child(div().flex_1().h(px(1.0)).bg(colors.border_subtle))
+    } else {
+        div().h(px(1.0)).bg(colors.border_subtle)
+    }
+}
+
+/// Tooltip wrapper
+pub trait TooltipExt: Sized {
+    fn tooltip(self, _text: &str) -> Self;
+}
+
+impl TooltipExt for Div {
+    fn tooltip(self, _text: &str) -> Self {
+        self
+    }
+}
+
+/// Empty state component
+pub fn ui_empty_state(
+    icon: impl IntoElement + 'static,
+    title: &str,
+    description: &str,
+    action: Option<(
+        impl Into<SharedString>,
+        impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    )>,
+    colors: &ThemeColors,
+) -> impl IntoElement {
+    let title_owned = title.to_string();
+    let description_owned = description.to_string();
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap_4()
+        .p_8()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(64.0))
+                .h(px(64.0))
+                .rounded_full()
+                .bg(colors.bg_element)
+                .child(icon),
+        )
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(colors.text_primary)
+                .child(title_owned),
+        )
+        .child(
+            div()
+                .text_sm()
+                .text_color(colors.text_secondary)
+                .max_w(px(300.0))
+                .child(description_owned),
+        )
+        .when(action.is_some(), |el| {
+            let (label, on_click) = action.unwrap();
+            el.child(ui_button(
+                "empty-state-action",
+                label,
+                ButtonVariant::Primary,
+                colors,
+                on_click,
+            ))
+        })
+}

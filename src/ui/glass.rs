@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 
-use crate::theme::ThemeColors;
-use gpui::*;
+use gpui::prelude::*;
+use gpui::Div;
 
-/// Glassomorphic styling configuration
+/// Vibrancy / translucency configuration (Apple HIG: navigation & control layer only)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlassStyle {
     pub enabled: bool,
@@ -17,7 +17,7 @@ impl Default for GlassStyle {
         Self {
             enabled: true,
             blur_intensity: 30.0,
-            opacity: 0.70,
+            opacity: 0.78,
             border_opacity: 0.15,
         }
     }
@@ -29,7 +29,7 @@ impl GlassStyle {
             enabled,
             blur_intensity,
             opacity,
-            border_opacity: 0.3,
+            border_opacity: 0.18,
         }
     }
 
@@ -42,154 +42,116 @@ impl GlassStyle {
         }
     }
 
-    /// Apply glassomorphic styling to a panel/card element
-    pub fn apply_to_panel(&self, base_color: Hsla) -> Hsla {
+    /// Sidebar: frosted, high contrast (>= 0.88 alpha)
+    pub fn apply_to_sidebar(&self, base_color: gpui::Hsla) -> gpui::Hsla {
         if !self.enabled {
             return base_color;
         }
-
-        // Adjust the alpha channel based on opacity setting
-        Hsla {
-            h: base_color.h,
-            s: base_color.s,
-            l: base_color.l,
-            a: base_color.a * self.opacity,
+        let alpha = self.opacity.clamp(0.88, 0.95);
+        gpui::Hsla {
+            a: base_color.a * alpha,
+            ..base_color
         }
     }
 
-    /// Apply glassomorphic styling to sidebar
-    pub fn apply_to_sidebar(&self, base_color: Hsla) -> Hsla {
+    /// Popover/modal: slightly more opaque
+    pub fn apply_to_popover(&self, base_color: gpui::Hsla) -> gpui::Hsla {
         if !self.enabled {
             return base_color;
         }
-
-        // Slightly more transparent for sidebar
-        Hsla {
-            h: base_color.h,
-            s: base_color.s,
-            l: base_color.l,
-            a: base_color.a * (self.opacity * 0.95),
-        }
-    }
-
-    /// Apply glassomorphic border styling
-    pub fn apply_to_border(&self, base_color: Hsla) -> Hsla {
-        if !self.enabled {
-            return base_color;
-        }
-
-        Hsla {
-            h: base_color.h,
-            s: base_color.s,
-            l: base_color.l + 0.1, // Slightly lighter
-            a: base_color.a * self.border_opacity,
-        }
-    }
-
-    /// Get backdrop blur value (for future GPUI support)
-    pub fn backdrop_blur(&self) -> f32 {
-        if !self.enabled {
-            0.0
-        } else {
-            self.blur_intensity
+        gpui::Hsla {
+            a: (self.opacity + 0.14).min(0.96),
+            ..base_color
         }
     }
 }
 
-/// Extension trait for applying glass effects to div elements
 pub trait GlassExt: Sized {
-    /// Apply glass panel styling
-    fn glass_panel(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self;
+    /// Translucent macOS source-list sidebar
+    fn glass_sidebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self;
 
-    /// Apply glass sidebar styling
-    fn glass_sidebar(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self;
+    /// Solid, calm content surface (no glass on content per Apple HIG)
+    fn glass_panel(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self;
 
-    /// Apply glass card styling
-    fn glass_card(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self;
+    /// Clean 1px-bordered content card (no glass on cards)
+    fn glass_card(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self;
 
-    /// Apply glass titlebar styling
-    fn glass_titlebar(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self;
+    /// Unified toolbar / header surface
+    fn glass_titlebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self;
+
+    /// Subtle semantic status capsule
+    fn glass_pill(self, glass_style: GlassStyle, tint: gpui::Hsla) -> Self;
 }
 
 impl GlassExt for Div {
-    fn glass_panel(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self {
-        if !glass_style.enabled {
-            return self
-                .bg(colors.bg_panel)
-                .border_1()
-                .border_color(colors.border);
-        }
-
-        // Create semi-transparent background derived from theme panel color
-        let base_core: Hsla = colors.bg_panel.into();
-        let bg_color = glass_style.apply_to_panel(base_core);
-        let border_core: Hsla = colors.border.into();
-        let border_color = glass_style.apply_to_border(border_core);
-
-        self.bg(bg_color).border_1().border_color(border_color)
-    }
-
-    fn glass_sidebar(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self {
+    fn glass_sidebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         if !glass_style.enabled {
             return self
                 .bg(colors.bg_sidebar)
                 .border_r_1()
                 .border_color(colors.border);
         }
-
-        let base_core: Hsla = colors.bg_sidebar.into();
-        let bg_color = glass_style.apply_to_sidebar(base_core);
-        let border_core: Hsla = colors.border.into();
-        let border_color = glass_style.apply_to_border(border_core);
-
-        self.bg(bg_color).border_r_1().border_color(border_color)
+        self.bg(colors.glass_bg)
+            .border_r_1()
+            .border_color(colors.glass_border)
     }
 
-    fn glass_card(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self {
+    fn glass_panel(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         if !glass_style.enabled {
-            return self
-                .bg(colors.bg_element)
-                .border_1()
-                .border_color(colors.border);
+            return self.bg(colors.bg_app);
         }
-
-        let base_core: Hsla = colors.bg_element.into();
-        let bg_color = glass_style.apply_to_panel(base_core);
-        let border_core: Hsla = colors.border.into();
-        let border_color = glass_style.apply_to_border(border_core);
-
-        self.bg(bg_color)
-            .border_1()
-            .border_color(border_color)
-            .rounded_lg()
+        self.bg(colors.glass_bg)
     }
 
-    fn glass_titlebar(self, glass_style: GlassStyle, colors: &ThemeColors) -> Self {
+    fn glass_card(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         if !glass_style.enabled {
             return self
                 .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border)
+                .rounded_lg();
+        }
+        self.bg(colors.glass_bg)
+            .border_1()
+            .border_color(colors.glass_border)
+            .rounded_lg()
+    }
+
+    fn glass_titlebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
+        if !glass_style.enabled {
+            return self
+                .bg(colors.bg_app)
                 .border_b_1()
                 .border_color(colors.border);
         }
+        self.bg(colors.glass_bg)
+            .border_b_1()
+            .border_color(colors.glass_border)
+    }
 
-        // Slightly clearer than panels for better readability of window controls
-        let mut base_core: Hsla = colors.bg_panel.into();
-        base_core.a = 0.9;
-        let bg_color = glass_style.apply_to_panel(base_core);
-        let border_core: Hsla = colors.border.into();
-        let border_color = glass_style.apply_to_border(border_core);
-
-        self.bg(bg_color).border_b_1().border_color(border_color)
+    fn glass_pill(self, _glass_style: GlassStyle, tint: gpui::Hsla) -> Self {
+        self.bg(gpui::Hsla { a: 0.14, ..tint }).rounded_full()
     }
 }
 
-/// Helper function to create glass-styled divider
-pub fn glass_divider(glass_style: GlassStyle) -> impl IntoElement {
-    let color = if glass_style.enabled {
-        glass_style.apply_to_border(hsla(0.0, 0.0, 0.25, 1.0))
-    } else {
-        rgb(0x3e3e3e).into()
-    };
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    div().h(px(1.0)).w_full().bg(color)
+    #[::core::prelude::v1::test]
+    fn glass_style_disabled_preserves_full_opacity() {
+        let style = GlassStyle::disabled();
+        let base = gpui::hsla(0.5, 0.5, 0.5, 1.0);
+        assert_eq!(style.apply_to_sidebar(base).a, 1.0);
+        assert_eq!(style.apply_to_popover(base).a, 1.0);
+    }
+
+    #[::core::prelude::v1::test]
+    fn glass_style_enabled_applies_translucency() {
+        let style = GlassStyle::new(true, 30.0, 0.75);
+        let base = gpui::hsla(0.5, 0.5, 0.5, 1.0);
+        let sidebar_alpha = style.apply_to_sidebar(base).a;
+        assert!((0.88..1.0).contains(&sidebar_alpha));
+        assert!(style.apply_to_popover(base).a > 0.75);
+    }
 }

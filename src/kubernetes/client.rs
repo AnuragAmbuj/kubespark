@@ -2,26 +2,38 @@
 
 use anyhow::{anyhow, Context, Result};
 
+use futures::Stream;
 use k8s_openapi::api::{
     apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet},
     batch::v1::{CronJob, Job},
-    core::v1::{ConfigMap, Namespace, Node, Pod, Secret, Service},
+    core::v1::{
+        ConfigMap, Event, Namespace, Node, PersistentVolume, PersistentVolumeClaim, Pod, Secret,
+        Service,
+    },
     networking::v1::Ingress,
 };
 use kube::{
-    api::{ListParams, LogParams},
+    api::{DeleteParams, DynamicObject, ListParams, LogParams, Patch, PatchParams},
     config::{KubeConfigOptions, Kubeconfig},
+    runtime::watcher::{self, Config as WatcherConfig, Event as WatchEventKube},
     Api, Client, Config,
 };
 use log::{error, info};
+use std::pin::Pin;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use super::{ResourceItem, ResourceKind};
+use super::{ClusterEvent, ClusterOverview, ResourceItem, ResourceKind, WatchEvent};
 
 #[derive(Clone)]
 pub struct KubeClient {
     client: Arc<RwLock<Option<Client>>>,
+}
+
+impl Default for KubeClient {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl KubeClient {
@@ -79,7 +91,7 @@ impl KubeClient {
         self.client.read().await.is_some()
     }
 
-    async fn get_client(&self) -> Result<Client> {
+    pub(crate) async fn get_client(&self) -> Result<Client> {
         self.client
             .read()
             .await
@@ -97,6 +109,104 @@ impl KubeClient {
             .iter()
             .filter_map(|ns| ns.metadata.name.clone())
             .collect())
+    }
+
+    pub async fn get_cluster_overview(&self) -> Result<ClusterOverview> {
+        let client = self.get_client().await?;
+        let nodes_api: Api<Node> = Api::all(client.clone());
+        let pods_api: Api<Pod> = Api::all(client.clone());
+        let namespaces_api: Api<Namespace> = Api::all(client.clone());
+        let events_api: Api<Event> = Api::all(client);
+
+        let list_params = ListParams::default();
+        let (nodes, pods, namespaces, events) = tokio::join!(
+            nodes_api.list(&list_params),
+            pods_api.list(&list_params),
+            namespaces_api.list(&list_params),
+            events_api.list(&list_params),
+        );
+
+        let nodes = nodes?;
+        let pods = pods?;
+        let namespaces = namespaces?;
+        let ready_nodes = nodes
+            .items
+            .iter()
+            .filter(|node| {
+                node.status
+                    .as_ref()
+                    .and_then(|status| status.conditions.as_ref())
+                    .is_some_and(|conditions| {
+                        conditions.iter().any(|condition| {
+                            condition.type_ == "Ready" && condition.status == "True"
+                        })
+                    })
+            })
+            .count();
+        let running_pods = pods
+            .items
+            .iter()
+            .filter(|pod| {
+                pod.status
+                    .as_ref()
+                    .and_then(|status| status.phase.as_deref())
+                    == Some("Running")
+            })
+            .count();
+
+        let (recent_events, events_error) = match events {
+            Ok(events) => {
+                let mut dated_events = events
+                    .items
+                    .into_iter()
+                    .map(|event| {
+                        let timestamp =
+                            event
+                                .last_timestamp
+                                .as_ref()
+                                .map(|time| time.0)
+                                .or_else(|| {
+                                    event
+                                        .metadata
+                                        .creation_timestamp
+                                        .as_ref()
+                                        .map(|time| time.0)
+                                });
+                        let item = ClusterEvent {
+                            reason: event.reason.unwrap_or_else(|| "Event".to_string()),
+                            message: event.message.unwrap_or_default(),
+                            object_name: event.involved_object.name.unwrap_or_default(),
+                            event_type: event.type_.unwrap_or_else(|| "Normal".to_string()),
+                            age: timestamp
+                                .as_ref()
+                                .map(format_age)
+                                .unwrap_or_else(|| "Unknown".to_string()),
+                        };
+                        (timestamp, item)
+                    })
+                    .collect::<Vec<_>>();
+                dated_events.sort_by_key(|event| std::cmp::Reverse(event.0));
+                (
+                    dated_events
+                        .into_iter()
+                        .take(8)
+                        .map(|(_, event)| event)
+                        .collect(),
+                    None,
+                )
+            }
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+
+        Ok(ClusterOverview {
+            total_nodes: nodes.items.len(),
+            ready_nodes,
+            total_pods: pods.items.len(),
+            running_pods,
+            namespace_count: namespaces.items.len(),
+            recent_events,
+            events_error,
+        })
     }
 
     pub async fn list_resources(
@@ -119,8 +229,24 @@ impl KubeClient {
             ResourceKind::ConfigMap => self.list_configmaps(&client, namespace).await,
             ResourceKind::Secret => self.list_secrets(&client, namespace).await,
             ResourceKind::Ingress => self.list_ingresses(&client, namespace).await,
+            ResourceKind::PersistentVolume => self.list_persistent_volumes(&client).await,
+            ResourceKind::PersistentVolumeClaim => {
+                self.list_persistent_volume_claims(&client, namespace).await
+            }
             ResourceKind::Node => self.list_nodes(&client).await,
-            _ => Ok(vec![]),
+            kind @ (ResourceKind::ServiceAccount
+            | ResourceKind::Role
+            | ResourceKind::RoleBinding
+            | ResourceKind::ClusterRole
+            | ResourceKind::ClusterRoleBinding
+            | ResourceKind::NetworkPolicy
+            | ResourceKind::StorageClass
+            | ResourceKind::HorizontalPodAutoscaler
+            | ResourceKind::PodDisruptionBudget
+            | ResourceKind::Event
+            | ResourceKind::CustomResourceDefinition) => {
+                self.list_dynamic_resources(kind, namespace).await
+            }
         }
     }
 
@@ -609,11 +735,7 @@ impl KubeClient {
             .filter_map(|secret| {
                 let name = secret.metadata.name.clone()?;
                 let namespace = secret.metadata.namespace.clone();
-                let status = secret
-                    .type_
-                    .as_ref()
-                    .map(|t| t.clone())
-                    .unwrap_or_else(|| "Opaque".to_string());
+                let status = secret.type_.clone().unwrap_or_else(|| "Opaque".to_string());
                 let age = secret
                     .metadata
                     .creation_timestamp
@@ -682,6 +804,86 @@ impl KubeClient {
             .collect())
     }
 
+    async fn list_persistent_volumes(&self, client: &Client) -> Result<Vec<ResourceItem>> {
+        let api: Api<PersistentVolume> = Api::all(client.clone());
+        let volumes = api.list(&ListParams::default()).await?;
+
+        Ok(volumes
+            .items
+            .iter()
+            .filter_map(|volume| {
+                let name = volume.metadata.name.clone()?;
+                let status = volume
+                    .status
+                    .as_ref()
+                    .and_then(|status| status.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+                let age = volume
+                    .metadata
+                    .creation_timestamp
+                    .as_ref()
+                    .map(|timestamp| format_age(&timestamp.0))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: ResourceKind::PersistentVolume,
+                    name,
+                    namespace: None,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: serde_json::to_value(volume).ok()?,
+                })
+            })
+            .collect())
+    }
+
+    async fn list_persistent_volume_claims(
+        &self,
+        client: &Client,
+        namespace: Option<&str>,
+    ) -> Result<Vec<ResourceItem>> {
+        let api: Api<PersistentVolumeClaim> = if let Some(namespace) = namespace {
+            Api::namespaced(client.clone(), namespace)
+        } else {
+            Api::all(client.clone())
+        };
+        let claims = api.list(&ListParams::default()).await?;
+
+        Ok(claims
+            .items
+            .iter()
+            .filter_map(|claim| {
+                let name = claim.metadata.name.clone()?;
+                let status = claim
+                    .status
+                    .as_ref()
+                    .and_then(|status| status.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+                let age = claim
+                    .metadata
+                    .creation_timestamp
+                    .as_ref()
+                    .map(|timestamp| format_age(&timestamp.0))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: ResourceKind::PersistentVolumeClaim,
+                    name,
+                    namespace: claim.metadata.namespace.clone(),
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: serde_json::to_value(claim).ok()?,
+                })
+            })
+            .collect())
+    }
+
     async fn list_nodes(&self, client: &Client) -> Result<Vec<ResourceItem>> {
         let api: Api<Node> = Api::all(client.clone());
         let nodes = api.list(&ListParams::default()).await?;
@@ -696,10 +898,13 @@ impl KubeClient {
                     .as_ref()
                     .and_then(|s| s.conditions.as_ref())
                     .and_then(|conds| {
-                        conds
-                            .iter()
-                            .find(|c| c.type_ == "Ready")
-                            .map(|c| c.status.clone())
+                        conds.iter().find(|c| c.type_ == "Ready").map(|c| {
+                            if c.status == "True" {
+                                "Ready".to_string()
+                            } else {
+                                "NotReady".to_string()
+                            }
+                        })
                     })
                     .unwrap_or_else(|| "Unknown".to_string());
                 let age = node
@@ -724,27 +929,1019 @@ impl KubeClient {
             .collect())
     }
 
+    /// Get pod logs (snapshot)
     pub async fn get_pod_logs(
         &self,
         namespace: &str,
         pod_name: &str,
         container: Option<&str>,
     ) -> Result<String> {
+        self.get_pod_logs_internal(namespace, pod_name, container, false)
+            .await
+    }
+
+    /// Stream pod logs (follow mode)
+    pub async fn follow_pod_logs(
+        &self,
+        namespace: &str,
+        pod_name: &str,
+        container: Option<&str>,
+    ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
+        self.get_pod_logs_stream(namespace, pod_name, container, true)
+            .await
+    }
+
+    async fn get_pod_logs_internal(
+        &self,
+        namespace: &str,
+        pod_name: &str,
+        container: Option<&str>,
+        follow: bool,
+    ) -> Result<String> {
         let client = self.get_client().await?;
         let api: Api<Pod> = Api::namespaced(client, namespace);
 
-        let mut log_params = LogParams::default();
+        let mut log_params = LogParams {
+            follow,
+            ..Default::default()
+        };
         if let Some(container_name) = container {
             log_params.container = Some(container_name.to_string());
+        }
+        // Limit to last 1000 lines for snapshot
+        if !follow {
+            log_params.tail_lines = Some(1000);
         }
 
         let logs = api.logs(pod_name, &log_params).await?;
         Ok(logs)
     }
+
+    async fn get_pod_logs_stream(
+        &self,
+        namespace: &str,
+        pod_name: &str,
+        container: Option<&str>,
+        follow: bool,
+    ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
+        let client = self.get_client().await?;
+        let api: Api<Pod> = Api::namespaced(client, namespace);
+
+        let mut log_params = LogParams {
+            follow,
+            ..Default::default()
+        };
+        if let Some(container_name) = container {
+            log_params.container = Some(container_name.to_string());
+        }
+
+        let log_stream = api.log_stream(pod_name, &log_params).await?;
+
+        use futures::{io::AsyncBufReadExt, StreamExt};
+        let lines_stream = log_stream
+            .lines()
+            .map(|line| line.map_err(anyhow::Error::from))
+            .boxed();
+
+        Ok(lines_stream)
+    }
+
+    pub async fn delete_resource(
+        &self,
+        kind: ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+    ) -> Result<()> {
+        let client = self.get_client().await?;
+        let dp = DeleteParams::default();
+        let ns = namespace.unwrap_or("default");
+
+        match kind {
+            ResourceKind::Pod => {
+                Api::<Pod>::namespaced(client, ns).delete(name, &dp).await?;
+            }
+            ResourceKind::Deployment => {
+                Api::<Deployment>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::StatefulSet => {
+                Api::<StatefulSet>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::DaemonSet => {
+                Api::<DaemonSet>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::ReplicaSet => {
+                Api::<ReplicaSet>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::Job => {
+                Api::<Job>::namespaced(client, ns).delete(name, &dp).await?;
+            }
+            ResourceKind::CronJob => {
+                Api::<CronJob>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::Service => {
+                Api::<Service>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::Ingress => {
+                Api::<Ingress>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::ConfigMap => {
+                Api::<ConfigMap>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::Secret => {
+                Api::<Secret>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::PersistentVolume => {
+                Api::<PersistentVolume>::all(client)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::PersistentVolumeClaim => {
+                Api::<PersistentVolumeClaim>::namespaced(client, ns)
+                    .delete(name, &dp)
+                    .await?;
+            }
+            ResourceKind::Node => {
+                Api::<Node>::all(client).delete(name, &dp).await?;
+            }
+            ResourceKind::Namespace => {
+                Api::<Namespace>::all(client).delete(name, &dp).await?;
+            }
+            kind @ (ResourceKind::ServiceAccount
+            | ResourceKind::Role
+            | ResourceKind::RoleBinding
+            | ResourceKind::ClusterRole
+            | ResourceKind::ClusterRoleBinding
+            | ResourceKind::NetworkPolicy
+            | ResourceKind::StorageClass
+            | ResourceKind::HorizontalPodAutoscaler
+            | ResourceKind::PodDisruptionBudget
+            | ResourceKind::Event
+            | ResourceKind::CustomResourceDefinition) => {
+                self.delete_dynamic_resource(kind, name, namespace).await?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn restart_workload(
+        &self,
+        kind: ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+    ) -> Result<()> {
+        let client = self.get_client().await?;
+        let ns = namespace.unwrap_or("default");
+        let now = chrono::Utc::now().to_rfc3339();
+        let patch = serde_json::json!({
+            "spec": {
+                "template": {
+                    "metadata": {
+                        "annotations": {
+                            "kubectl.kubernetes.io/restartedAt": now
+                        }
+                    }
+                }
+            }
+        });
+        let pp = PatchParams::apply("kubespark");
+
+        match kind {
+            ResourceKind::Deployment => {
+                Api::<Deployment>::namespaced(client, ns)
+                    .patch(name, &pp, &Patch::Merge(&patch))
+                    .await?;
+            }
+            ResourceKind::StatefulSet => {
+                Api::<StatefulSet>::namespaced(client, ns)
+                    .patch(name, &pp, &Patch::Merge(&patch))
+                    .await?;
+            }
+            ResourceKind::DaemonSet => {
+                Api::<DaemonSet>::namespaced(client, ns)
+                    .patch(name, &pp, &Patch::Merge(&patch))
+                    .await?;
+            }
+            _ => {
+                return Err(anyhow!("Rollout restart is not supported for {:?}", kind));
+            }
+        }
+        Ok(())
+    }
+
+    /// Watch resources of a given kind, optionally in a specific namespace.
+    /// Returns a stream of WatchEvent (Added, Modified, Deleted) with the ResourceItem.
+    /// Uses kube::runtime::watcher with automatic reconnection and backoff.
+    pub fn watch(
+        &self,
+        kind: ResourceKind,
+        namespace: Option<&str>,
+    ) -> Pin<Box<dyn Stream<Item = Result<WatchEvent>> + Send>> {
+        let client = self.client.clone();
+        let kind = kind.clone();
+        let namespace = namespace.map(|s| s.to_string());
+
+        let stream = async_stream::stream! {
+            let client = {
+                let guard = client.read().await;
+                match guard.clone() {
+                    Some(c) => c,
+                    None => {
+                        yield Err(anyhow::anyhow!("Not connected to Kubernetes cluster"));
+                        return;
+                    }
+                }
+            };
+
+            // Create the watcher config with timeout
+            let wc = WatcherConfig::default().timeout(60);
+
+            // Use a loop to handle different resource kinds
+            match kind {
+                ResourceKind::Pod => {
+                    let api: Api<Pod> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Deployment => {
+                    let api: Api<Deployment> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::StatefulSet => {
+                    let api: Api<StatefulSet> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::DaemonSet => {
+                    let api: Api<DaemonSet> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::ReplicaSet => {
+                    let api: Api<ReplicaSet> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Service => {
+                    let api: Api<Service> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Job => {
+                    let api: Api<Job> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::CronJob => {
+                    let api: Api<CronJob> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::ConfigMap => {
+                    let api: Api<ConfigMap> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Secret => {
+                    let api: Api<Secret> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Ingress => {
+                    let api: Api<Ingress> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::PersistentVolume => {
+                    let api: Api<PersistentVolume> = Api::all(client);
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::PersistentVolumeClaim => {
+                    let api: Api<PersistentVolumeClaim> = if let Some(ns) = &namespace {
+                        Api::namespaced(client, ns)
+                    } else {
+                        Api::all(client)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Node => {
+                    let api: Api<Node> = Api::all(client);
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                ResourceKind::Namespace => {
+                    let api: Api<Namespace> = Api::all(client);
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+                kind @ (ResourceKind::ServiceAccount
+                | ResourceKind::Role
+                | ResourceKind::RoleBinding
+                | ResourceKind::ClusterRole
+                | ResourceKind::ClusterRoleBinding
+                | ResourceKind::NetworkPolicy
+                | ResourceKind::StorageClass
+                | ResourceKind::HorizontalPodAutoscaler
+                | ResourceKind::PodDisruptionBudget
+                | ResourceKind::Event
+                | ResourceKind::CustomResourceDefinition) => {
+                    let api_resource = Self::api_resource(&kind);
+                    let api: Api<DynamicObject> = if kind.is_namespaced() {
+                        match &namespace {
+                            Some(ns) => Api::namespaced_with(client, ns, &api_resource),
+                            None => Api::all_with(client, &api_resource),
+                        }
+                    } else {
+                        Api::all_with(client, &api_resource)
+                    };
+                    let watcher = Box::pin(watcher::watcher(api, wc));
+                    let mut watcher = watcher;
+                    while let Some(event) = futures::StreamExt::next(&mut watcher).await {
+                        match event {
+                            Ok(watch_event) => {
+                                if let Some(converted) = Self::convert_watch_event(&kind, watch_event) {
+                                    yield Ok(converted);
+                                }
+                            }
+                            Err(e) => {
+                                error!("Watch error for {:?}: {}", kind, e);
+                                yield Err(anyhow::anyhow!(e));
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        Box::pin(stream)
+    }
+
+    /// Watch resources of a given kind, optionally in a specific namespace.
+    /// Returns a stream of WatchEvent (Added, Modified, Deleted) with the ResourceItem.
+    pub async fn watch_resources(
+        &self,
+        kind: ResourceKind,
+        namespace: Option<&str>,
+    ) -> Result<Pin<Box<dyn Stream<Item = Result<WatchEvent>> + Send + 'static>>> {
+        Ok(self.watch(kind, namespace))
+    }
+
+    /// Convert a kube watcher event to our WatchEvent type
+    fn convert_watch_event<K>(kind: &ResourceKind, event: WatchEventKube<K>) -> Option<WatchEvent>
+    where
+        K: kube::Resource + Clone + Send + Sync + 'static + serde::Serialize,
+    {
+        match event {
+            WatchEventKube::Apply(resource) => {
+                // Apply covers both Added and Modified
+                let metadata_value = serde_json::to_value(&resource).ok()?;
+                let metadata = resource.meta();
+                let name = metadata.name.clone()?;
+                let namespace = metadata.namespace.clone();
+                let item = Self::resource_to_item(kind, metadata_value, name, namespace)?;
+                Some(WatchEvent::Modified(item))
+            }
+            WatchEventKube::Delete(resource) => {
+                let metadata_value = serde_json::to_value(&resource).ok()?;
+                let metadata = resource.meta();
+                let name = metadata.name.clone()?;
+                let namespace = metadata.namespace.clone();
+                let item = Self::resource_to_item(kind, metadata_value, name, namespace)?;
+                Some(WatchEvent::Deleted(item))
+            }
+            WatchEventKube::Init => {
+                // Initialization started, no resource to yield
+                None
+            }
+            WatchEventKube::InitApply(resource) => {
+                // Object during initialization - treat as Added
+                let metadata_value = serde_json::to_value(&resource).ok()?;
+                let metadata = resource.meta();
+                let name = metadata.name.clone()?;
+                let namespace = metadata.namespace.clone();
+                let item = Self::resource_to_item(kind, metadata_value, name, namespace)?;
+                Some(WatchEvent::Added(item))
+            }
+            WatchEventKube::InitDone => {
+                // Initialization complete
+                None
+            }
+        }
+    }
+
+    /// Convert a kube resource to our ResourceItem
+    fn resource_to_item(
+        kind: &ResourceKind,
+        metadata_value: serde_json::Value,
+        name: String,
+        namespace: Option<String>,
+    ) -> Option<ResourceItem> {
+        let metadata =
+            serde_json::from_value::<kube::core::ObjectMeta>(metadata_value.clone()).ok()?;
+        let age = metadata
+            .creation_timestamp
+            .as_ref()
+            .map(|ts| format_age(&ts.0))
+            .unwrap_or_else(|| "Unknown".to_string());
+
+        // Deserialize based on kind to get status and other fields
+        match kind {
+            ResourceKind::Pod => {
+                let pod: Pod = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = pod
+                    .status
+                    .as_ref()
+                    .and_then(|s| s.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+                let restart_count = pod
+                    .status
+                    .as_ref()
+                    .and_then(|s| s.container_statuses.as_ref())
+                    .map(|statuses| statuses.iter().map(|s| s.restart_count).sum());
+                let node_name = pod.spec.as_ref().and_then(|s| s.node_name.clone());
+                let pod_ip = pod.status.as_ref().and_then(|s| s.pod_ip.clone());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count,
+                    node_name,
+                    pod_ip,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Deployment => {
+                let deploy: Deployment = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = deploy
+                    .status
+                    .as_ref()
+                    .map(|s| {
+                        format!(
+                            "{}/{}",
+                            s.ready_replicas.unwrap_or(0),
+                            s.replicas.unwrap_or(0)
+                        )
+                    })
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::StatefulSet => {
+                let ss: StatefulSet = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = ss
+                    .status
+                    .as_ref()
+                    .map(|s| format!("{}/{}", s.ready_replicas.unwrap_or(0), s.replicas))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::DaemonSet => {
+                let ds: DaemonSet = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = ds
+                    .status
+                    .as_ref()
+                    .map(|s| format!("{}/{}", s.number_ready, s.desired_number_scheduled))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::ReplicaSet => {
+                let rs: ReplicaSet = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = rs
+                    .status
+                    .as_ref()
+                    .map(|s| format!("{}/{}", s.ready_replicas.unwrap_or(0), s.replicas))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Service => {
+                let svc: Service = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = svc
+                    .spec
+                    .as_ref()
+                    .and_then(|s| s.type_.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Job => {
+                let job: Job = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = job
+                    .status
+                    .as_ref()
+                    .map(|s| format!("{}/{}", s.succeeded.unwrap_or(0), s.active.unwrap_or(0)))
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::CronJob => {
+                let cj: CronJob = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = cj
+                    .spec
+                    .as_ref()
+                    .map(|s| s.schedule.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::ConfigMap => {
+                let cm: ConfigMap = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = cm
+                    .data
+                    .as_ref()
+                    .map(|d| format!("{} keys", d.len()))
+                    .unwrap_or_else(|| "0 keys".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Secret => {
+                let secret: Secret = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = secret.type_.clone().unwrap_or_else(|| "Opaque".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Ingress => {
+                let ing: Ingress = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = ing
+                    .spec
+                    .as_ref()
+                    .and_then(|s| s.ingress_class_name.clone())
+                    .unwrap_or_else(|| "default".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::PersistentVolume => {
+                let pv: PersistentVolume = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = pv
+                    .status
+                    .as_ref()
+                    .and_then(|status| status.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace: None,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::PersistentVolumeClaim => {
+                let pvc: PersistentVolumeClaim =
+                    serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = pvc
+                    .status
+                    .as_ref()
+                    .and_then(|status| status.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace: pvc.metadata.namespace.clone(),
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Node => {
+                let node: Node = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = node
+                    .status
+                    .as_ref()
+                    .and_then(|s| s.conditions.as_ref())
+                    .and_then(|conds| {
+                        conds.iter().find(|c| c.type_ == "Ready").map(|c| {
+                            if c.status == "True" {
+                                "Ready".to_string()
+                            } else {
+                                "NotReady".to_string()
+                            }
+                        })
+                    })
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace: None,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            ResourceKind::Namespace => {
+                let ns: Namespace = serde_json::from_value(metadata_value.clone()).ok()?;
+                let status = ns
+                    .status
+                    .as_ref()
+                    .and_then(|s| s.phase.clone())
+                    .unwrap_or_else(|| "Unknown".to_string());
+
+                Some(ResourceItem {
+                    kind: kind.clone(),
+                    name,
+                    namespace: None,
+                    status,
+                    age,
+                    restart_count: None,
+                    node_name: None,
+                    pod_ip: None,
+                    metadata: metadata_value,
+                })
+            }
+            kind @ (ResourceKind::ServiceAccount
+            | ResourceKind::Role
+            | ResourceKind::RoleBinding
+            | ResourceKind::ClusterRole
+            | ResourceKind::ClusterRoleBinding
+            | ResourceKind::NetworkPolicy
+            | ResourceKind::StorageClass
+            | ResourceKind::HorizontalPodAutoscaler
+            | ResourceKind::PodDisruptionBudget
+            | ResourceKind::Event
+            | ResourceKind::CustomResourceDefinition) => {
+                super::admin::dynamic_item(kind, metadata_value)
+            }
+        }
+    }
 }
 
-#[allow(dead_code)]
-fn format_age(timestamp: &chrono::DateTime<chrono::Utc>) -> String {
+pub(crate) fn format_age(timestamp: &chrono::DateTime<chrono::Utc>) -> String {
     let now = chrono::Utc::now();
     let duration = now.signed_duration_since(*timestamp);
 
@@ -756,5 +1953,19 @@ fn format_age(timestamp: &chrono::DateTime<chrono::Utc>) -> String {
         format!("{}m", duration.num_minutes())
     } else {
         format!("{}s", duration.num_seconds())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_age;
+    use chrono::{Duration, Utc};
+
+    #[test]
+    fn age_uses_largest_useful_unit() {
+        let now = Utc::now();
+        assert_eq!(format_age(&(now - Duration::days(3))), "3d");
+        assert_eq!(format_age(&(now - Duration::hours(4))), "4h");
+        assert_eq!(format_age(&(now - Duration::minutes(5))), "5m");
     }
 }

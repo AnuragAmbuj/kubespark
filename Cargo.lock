@@ -3376,6 +3376,7 @@ name = "kubespark"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-stream",
  "chrono",
  "dirs 5.0.1",
  "env_logger",

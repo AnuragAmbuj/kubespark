@@ -2,14 +2,16 @@ use crate::kubernetes::ResourceKind;
 use crate::settings::AppearanceSettings;
 use crate::theme::{ThemeColors, ThemeExt};
 use crate::ui::glass::{GlassExt, GlassStyle};
+use crate::ui::icons;
 use crate::ui::ActiveView;
 use gpui::prelude::*;
 use gpui::*;
-use std::collections::HashMap;
 
 pub struct Sidebar;
 
 impl Sidebar {
+    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::new_ret_no_self)]
     pub fn new(
         glass_style: GlassStyle,
         settings: &AppearanceSettings,
@@ -18,328 +20,334 @@ impl Sidebar {
         current_context: String,
         available_contexts: Vec<String>,
         show_context_menu: bool,
+        connection_color: Rgba,
         on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch_context: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
     ) -> impl IntoElement {
-        let categories = Self::categorize_resources();
+        let colors = settings.theme.colors();
         let show_icons = settings.show_sidebar_icons;
         let active_view = active_view.clone();
 
-        // Clone for callbacks
-        let on_select_overview = on_select.clone();
-        let on_toggle_menu = on_toggle_context_menu.clone();
-
-        // Get theme colors
-        let colors = settings.theme.colors();
-
-        div()
+        let mut root = div()
             .flex()
             .flex_col()
             .size_full()
             .glass_sidebar(glass_style, &colors)
-            .bg(colors.bg_sidebar) // Use theme background
-            .pt_3()
-            .pb_2()
-            .px_2()
+            .pt_2()
+            .pb_3()
+            .px_2p5()
             .gap_3()
-            // Header (Cluster label)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .px_3()
-                    .pb_2()
-                    .child(if !is_collapsed {
-                        div()
-                            .text_xs()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(colors.text_muted)
-                            .child("CLUSTER")
-                    } else {
-                        // Empty placeholder or nothing when collapsed
-                        div().h(px(20.0)) // Maintain height
-                    }),
-            )
-            // Context Selector (only if not collapsed)
-            .child(if !is_collapsed {
-                let on_toggle_menu = on_toggle_menu.clone();
-                div()
-                    .flex()
-                    .flex_col()
-                    .px_3()
-                    .gap_1()
-                    .child(
-                        div()
-                            .id("context-selector")
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .bg(colors.bg_element)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(move |style| style.bg(colors.bg_element_hover))
-                            .child(
-                                div().flex().items_center().gap_2().child("☸").child(
-                                    div()
-                                        .text_sm()
-                                        .text_ellipsis()
-                                        .text_color(colors.text_primary)
-                                        .child(current_context.clone()),
-                                ),
-                            )
-                            .child(if show_context_menu { "▲" } else { "▼" })
-                            .on_click(move |_, win, app| on_toggle_menu(win, app)),
-                    )
-                    .children(if show_context_menu {
-                        // Colors for menu
-                        let bg_panel = colors.bg_panel;
-                        let border_color = colors.border;
-                        let bg_element_hover = colors.bg_element_hover;
+            .id("resource-sidebar")
+            .overflow_y_scroll();
 
-                        Some(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .bg(bg_panel)
-                                .rounded_md()
-                                .border_1()
-                                .border_color(border_color)
-                                .p_1()
-                                .mt_1()
-                                .children(available_contexts.into_iter().map(move |ctx| {
-                                    let on_switch = on_switch_context.clone();
-                                    let ctx_name = ctx.clone();
-                                    let is_current = ctx == current_context;
-                                    let item = div()
-                                        .px_2()
-                                        .py_1()
-                                        .rounded_sm()
-                                        .cursor(CursorStyle::PointingHand)
-                                        .hover(move |style| style.bg(bg_element_hover))
-                                        .bg(if is_current {
-                                            bg_element_hover
-                                        } else {
-                                            gpui::rgba(0x00000000)
-                                        })
-                                        .child(ctx);
-
-                                    item.on_mouse_down(
-                                        gpui::MouseButton::Left,
-                                        move |_, win, app| on_switch(ctx_name.clone(), win, app),
-                                    )
-                                })),
-                        )
-                    } else {
-                        None
-                    })
-            } else {
-                div()
-            })
-            // Overview
-            .child(div().flex().flex_col().gap_px().child({
-                let is_active = matches!(active_view, ActiveView::Dashboard);
-
-                // Clone colors
-                let bg_element_active = colors.bg_element_active;
-                let text_inverse = colors.text_inverse;
-                let text_secondary = colors.text_secondary;
-                let ghost_element_hover = colors.ghost_element_hover;
-                let text_primary = colors.text_primary;
-
-                let mut item = div()
-                    .id("overview")
-                    .flex()
-                    .items_center()
-                    .px_3()
-                    .py_1()
-                    .mx_1()
-                    .gap_2()
-                    .text_sm()
-                    .rounded_md()
-                    .cursor(CursorStyle::PointingHand);
-
-                if is_active {
-                    item = item.bg(bg_element_active).text_color(text_inverse);
-                } else {
-                    item = item
-                        .text_color(text_secondary)
-                        .hover(move |style| style.bg(ghost_element_hover).text_color(text_primary));
-                }
-
-                if is_collapsed {
-                    item = item.justify_center().px_0().mx_0();
-                    item.child("📊")
-                } else {
-                    item.child(if show_icons { "📊" } else { "" })
-                        .child("Overview")
-                }
-                .on_click(move |_, win, app| on_select_overview(ActiveView::Dashboard, win, app))
-            }))
-            .child(if !is_collapsed {
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(colors.text_muted)
-                    .px_3()
-                    .pb_1()
-                    .pt_2()
-                    .child("RESOURCES")
-            } else {
-                div().pt_2()
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .children(categories.into_iter().map(move |(category, resources)| {
-                        Self::render_category(
-                            category.to_string(),
-                            resources,
-                            show_icons,
-                            &active_view,
-                            is_collapsed,
-                            on_select.clone(),
-                            &colors,
-                        )
-                    })),
-            )
-    }
-
-    fn categorize_resources() -> Vec<(String, Vec<ResourceKind>)> {
-        let mut categories: HashMap<String, Vec<ResourceKind>> = HashMap::new();
-
-        for kind in ResourceKind::all() {
-            categories
-                .entry(kind.category().to_string())
-                .or_insert_with(Vec::new)
-                .push(kind);
+        if !is_collapsed {
+            root = root.child(Self::render_context_picker(
+                current_context,
+                available_contexts,
+                show_context_menu,
+                connection_color,
+                on_toggle_context_menu,
+                on_switch_context,
+                glass_style,
+                &colors,
+            ));
         }
 
-        let mut result: Vec<_> = categories.into_iter().collect();
-        result.sort_by_key(|(category, _)| match category.as_str() {
-            "Cluster" => 0,
-            "Workloads" => 1,
-            "Network" => 2,
-            "Config" => 3,
-            "Storage" => 4,
-            _ => 5,
-        });
+        // Overview item
+        let is_dashboard = matches!(active_view, ActiveView::Dashboard);
+        let on_dash = on_select.clone();
+        root = root.child(Self::render_row(
+            "nav-dashboard",
+            "Cluster Overview",
+            icons::DASHBOARD,
+            is_dashboard,
+            is_collapsed,
+            show_icons,
+            move |_, win, app| on_dash(ActiveView::Dashboard, win, app),
+            &colors,
+        ));
 
-        result
-    }
+        // Resource groups (Apple HIG 2-level hierarchy)
+        for (group_name, kinds) in Self::resource_groups() {
+            if !is_collapsed {
+                root = root.child(
+                    div()
+                        .px_2p5()
+                        .pt_2()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(colors.text_muted)
+                        .child(group_name),
+                );
+            }
 
-    fn render_category(
-        category: String,
-        resources: Vec<ResourceKind>,
-        show_icons: bool,
-        active_view: &ActiveView,
-        is_collapsed: bool,
-        on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
-        colors: &ThemeColors,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap_px()
-            .child(if !is_collapsed {
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(colors.text_muted)
-                    .px_3()
-                    .pb_1()
-                    .child(category.to_uppercase())
-            } else {
-                div().pb_1()
-            })
-            .children(resources.into_iter().map(move |kind| {
-                Self::render_resource_item(
-                    kind,
-                    show_icons,
-                    active_view,
+            let mut group = div().flex().flex_col().gap_0p5();
+            for (kind, icon_path) in kinds {
+                let is_active = matches!(&active_view, ActiveView::Resources(k) if *k == kind);
+                let on_click = on_select.clone();
+                let k_clone = kind.clone();
+                let label = kind.display_name().to_string();
+                group = group.child(Self::render_row(
+                    SharedString::from(format!("nav-{}", label)),
+                    label,
+                    icon_path,
+                    is_active,
                     is_collapsed,
-                    on_select.clone(),
-                    colors,
-                )
-            }))
+                    show_icons,
+                    move |_, win, app| on_click(ActiveView::Resources(k_clone.clone()), win, app),
+                    &colors,
+                ));
+            }
+            root = root.child(group);
+        }
+
+        root
     }
 
-    fn render_resource_item(
-        kind: ResourceKind,
-        show_icons: bool,
-        active_view: &ActiveView,
-        is_collapsed: bool,
-        on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
+    #[allow(clippy::too_many_arguments)]
+    fn render_context_picker(
+        current_context: String,
+        available_contexts: Vec<String>,
+        show_menu: bool,
+        connection_color: Rgba,
+        on_toggle: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        on_switch: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
+        glass_style: GlassStyle,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        let display_name = kind.display_name().to_string();
-        let icon_str = match kind {
-            ResourceKind::Namespace => "📦",
-            ResourceKind::Pod => "🧊",
-            ResourceKind::Deployment => "🚀",
-            ResourceKind::StatefulSet => "💾",
-            ResourceKind::DaemonSet => "😈",
-            ResourceKind::ReplicaSet => "👯",
-            ResourceKind::Service => "🔌",
-            ResourceKind::Job => "⏱️",
-            ResourceKind::CronJob => "⏰",
-            ResourceKind::ConfigMap => "⚙️",
-            ResourceKind::Secret => "🔒",
-            ResourceKind::Ingress => "🌐",
-            ResourceKind::PersistentVolume => "💿",
-            ResourceKind::PersistentVolumeClaim => "📑",
-            ResourceKind::Node => "🖥️",
-        };
+        let mut container = div().flex().flex_col().gap_1().relative();
 
-        let icon = if show_icons || is_collapsed {
-            Some(icon_str)
-        } else {
-            None
-        };
+        container = container.child(
+            div()
+                .id("context-picker")
+                .flex()
+                .items_center()
+                .justify_between()
+                .h(px(28.0))
+                .px_2p5()
+                .rounded_md()
+                .bg(Hsla::from(colors.bg_element).alpha(0.55))
+                .cursor(CursorStyle::PointingHand)
+                .hover({
+                    let hover_bg = colors.bg_element_hover;
+                    move |s| s.bg(hover_bg)
+                })
+                .on_click(move |_, win, app| on_toggle(win, app))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .w(px(6.0))
+                                .h(px(6.0))
+                                .rounded_full()
+                                .bg(connection_color),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_primary)
+                                .child(current_context.clone()),
+                        ),
+                )
+                .child(icons::icon(
+                    if show_menu {
+                        icons::CHEVRON_UP
+                    } else {
+                        icons::CHEVRON_DOWN
+                    },
+                    12.0,
+                    colors.text_muted,
+                )),
+        );
 
-        let is_active = if let ActiveView::Resources(k) = active_view {
-            k == &kind
-        } else {
-            false
-        };
+        if show_menu && !available_contexts.is_empty() {
+            let mut menu = div()
+                .flex()
+                .flex_col()
+                .p_1()
+                .gap_0p5()
+                .bg(glass_style.apply_to_popover(colors.bg_panel.into()))
+                .border_1()
+                .border_color(colors.border)
+                .rounded_lg()
+                .shadow_md();
 
-        let kind_clone = kind.clone();
+            for ctx in available_contexts {
+                let is_current = ctx == current_context;
+                let ctx_name = ctx.clone();
+                let on_sw = on_switch.clone();
+                menu = menu.child(
+                    div()
+                        .id(SharedString::from(format!("ctx-{}", ctx)))
+                        .flex()
+                        .items_center()
+                        .h(px(26.0))
+                        .px_2()
+                        .rounded_md()
+                        .text_xs()
+                        .cursor(CursorStyle::PointingHand)
+                        .bg(if is_current {
+                            colors.bg_element
+                        } else {
+                            rgb(0x000000)
+                        })
+                        .when(!is_current, |el| el.bg(Hsla::transparent_black()))
+                        .text_color(if is_current {
+                            colors.text_primary
+                        } else {
+                            colors.text_secondary
+                        })
+                        .hover({
+                            let hover_bg = colors.bg_element_hover;
+                            move |s| s.bg(hover_bg)
+                        })
+                        .on_click(move |_, win, app| on_sw(ctx_name.clone(), win, app))
+                        .child(ctx),
+                );
+            }
+            container = container.child(menu);
+        }
 
+        container
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_row(
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        icon_path: &'static str,
+        is_active: bool,
+        is_collapsed: bool,
+        show_icons: bool,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
         let mut item = div()
-            .id(display_name.clone())
+            .id(id.into())
             .flex()
             .items_center()
-            .px_3()
-            .py_1()
-            .mx_1()
-            .gap_2()
-            .text_sm()
+            .when(is_collapsed, |el| el.justify_center())
+            .when(!is_collapsed, |el| el.gap_2p5().px_2p5())
+            .h(px(28.0))
             .rounded_md()
-            .cursor(CursorStyle::PointingHand);
+            .cursor(CursorStyle::PointingHand)
+            .text_sm()
+            .on_click(on_click);
 
         if is_active {
             item = item
-                .bg(colors.bg_element_active)
-                .text_color(colors.text_inverse);
+                .bg(colors.bg_element)
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(colors.text_primary);
         } else {
-            item = item.text_color(colors.text_secondary).hover(move |style| {
-                style
-                    .bg(colors.ghost_element_hover)
-                    .text_color(colors.text_primary)
+            item = item.text_color(colors.text_secondary).hover({
+                let hover_bg = colors.bg_element_hover;
+                let hover_fg = colors.text_primary;
+                move |s| s.bg(hover_bg).text_color(hover_fg)
             });
         }
 
-        if is_collapsed {
-            item = item.justify_center().px_0().mx_0();
-            item.child(icon_str)
-        } else {
-            item.children(icon.map(|i| div().child(i)))
-                .child(display_name)
+        if show_icons {
+            item = item.child(icons::icon(
+                icon_path,
+                14.0,
+                if is_active {
+                    colors.accent
+                } else {
+                    colors.text_muted
+                },
+            ));
         }
-        .on_click(move |_, win, app| on_select(ActiveView::Resources(kind_clone.clone()), win, app))
+
+        if !is_collapsed {
+            item = item.child(label.into());
+        }
+
+        item
+    }
+
+    fn resource_groups() -> Vec<(&'static str, Vec<(ResourceKind, &'static str)>)> {
+        vec![
+            (
+                "Workloads",
+                vec![
+                    (ResourceKind::Pod, icons::POD),
+                    (ResourceKind::Deployment, icons::DEPLOYMENT),
+                    (ResourceKind::StatefulSet, icons::STORAGE),
+                    (ResourceKind::DaemonSet, icons::NODE),
+                    (ResourceKind::ReplicaSet, icons::DEPLOYMENT),
+                    (ResourceKind::Job, icons::TERMINAL),
+                    (ResourceKind::CronJob, icons::TERMINAL),
+                    (ResourceKind::HorizontalPodAutoscaler, icons::STORAGE),
+                    (ResourceKind::PodDisruptionBudget, icons::STORAGE),
+                ],
+            ),
+            (
+                "Network",
+                vec![
+                    (ResourceKind::Service, icons::SERVICE),
+                    (ResourceKind::Ingress, icons::INGRESS),
+                    (ResourceKind::NetworkPolicy, icons::SECRET),
+                ],
+            ),
+            (
+                "Config & Storage",
+                vec![
+                    (ResourceKind::ConfigMap, icons::CONFIG),
+                    (ResourceKind::Secret, icons::SECRET),
+                    (ResourceKind::PersistentVolume, icons::STORAGE),
+                    (ResourceKind::PersistentVolumeClaim, icons::STORAGE),
+                    (ResourceKind::StorageClass, icons::STORAGE),
+                ],
+            ),
+            (
+                "Access Control",
+                vec![
+                    (ResourceKind::ServiceAccount, icons::NODE),
+                    (ResourceKind::Role, icons::SECRET),
+                    (ResourceKind::RoleBinding, icons::CONFIG),
+                    (ResourceKind::ClusterRole, icons::SECRET),
+                    (ResourceKind::ClusterRoleBinding, icons::CONFIG),
+                ],
+            ),
+            (
+                "Cluster",
+                vec![
+                    (ResourceKind::Node, icons::NODE),
+                    (ResourceKind::Namespace, icons::NAMESPACE),
+                    (ResourceKind::Event, icons::TERMINAL),
+                    (ResourceKind::CustomResourceDefinition, icons::CONFIG),
+                ],
+            ),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sidebar;
+    use crate::kubernetes::ResourceKind;
+
+    #[test]
+    fn navigation_exposes_every_supported_resource_kind() {
+        let navigable = Sidebar::resource_groups()
+            .into_iter()
+            .flat_map(|(_, kinds)| kinds)
+            .map(|(kind, _)| kind)
+            .collect::<Vec<_>>();
+
+        for kind in ResourceKind::all() {
+            assert!(
+                navigable.contains(&kind),
+                "{:?} is missing from sidebar navigation",
+                kind
+            );
+        }
+        assert_eq!(navigable.len(), ResourceKind::all().len());
     }
 }

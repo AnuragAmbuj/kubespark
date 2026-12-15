@@ -1,10 +1,8 @@
-mod app;
-mod kubernetes;
-mod settings;
-mod theme;
-mod ui;
+#![recursion_limit = "256"]
 
 use gpui::*;
+use kubespark::app::KubeSparkApp;
+use kubespark::ui;
 
 actions!(kubespark, [Quit, ToggleSettings]);
 
@@ -17,38 +15,48 @@ fn main() {
         .unwrap();
     let _guard = runtime.enter();
 
-    Application::new().run(|cx: &mut App| {
-        cx.activate(true);
-        cx.on_action(quit);
-        cx.on_action(toggle_settings);
-        cx.bind_keys([
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-,", ToggleSettings, None),
-        ]);
+    Application::new()
+        .with_assets(ui::icons::EmbeddedAssets)
+        .run(|cx: &mut App| {
+            gpui_component::init(cx);
+            cx.activate(true);
+            cx.on_action(quit);
+            cx.on_action(toggle_settings);
+            cx.bind_keys([
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-q", Quit, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-,", ToggleSettings, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-q", Quit, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-,", ToggleSettings, None),
+            ]);
 
-        let bounds = Bounds::centered(None, size(px(1400.0), px(900.0)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: None,
-                    appears_transparent: true,
-                    traffic_light_position: if cfg!(target_os = "macos") {
-                        Some(point(px(8.0), px(8.0)))
-                    } else {
-                        None
-                    },
-                }),
-                window_min_size: Some(gpui::Size {
-                    width: px(800.),
-                    height: px(600.),
-                }),
-                ..Default::default()
-            },
-            |_, cx| cx.new(|cx| app::KubeSparkApp::new(cx)),
-        )
-        .unwrap();
-    });
+            let bounds = Bounds::centered(None, size(px(1400.0), px(900.0)), cx);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_background: WindowBackgroundAppearance::Blurred,
+                    titlebar: Some(TitlebarOptions {
+                        title: None,
+                        appears_transparent: true,
+                        traffic_light_position: if cfg!(target_os = "macos") {
+                            Some(point(px(14.0), px(17.0)))
+                        } else {
+                            None
+                        },
+                    }),
+                    window_min_size: Some(gpui::Size {
+                        width: px(800.),
+                        height: px(600.),
+                    }),
+                    ..Default::default()
+                },
+                |_, cx| cx.new(KubeSparkApp::new),
+            )
+            .unwrap();
+        });
 }
 
 fn quit(_: &Quit, cx: &mut App) {

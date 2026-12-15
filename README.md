@@ -14,13 +14,13 @@ Kubespark is a Kubernetes cluster management application that provides a beautif
 ### Screenshots
 
 <div align="center">
-  <img src="assets/screenshots/overview.png" alt="KubeSpark Overview" width="100%" />
-  <p><em>Cluster Overview showing Nodes and System Status</em></p>
+  <img src="assets/screenshots/overview.png" alt="KubeSpark cluster overview" width="100%" />
+  <p><em>Cluster overview with health, namespace and workload metrics</em></p>
 </div>
 <br/>
 <div align="center">
-  <img src="assets/screenshots/podslist.png" alt="KubeSpark Pods List" width="100%" />
-  <p><em>Workloads View - Pods List</em></p>
+  <img src="assets/screenshots/podslist.png" alt="KubeSpark pod list" width="100%" />
+  <p><em>Resource browser with filtering, live status and inline usage</em></p>
 </div>
 
 ### Getting Started
@@ -73,4 +73,4 @@ MIT
 
 ---
 
-**Status**: Active Development | **Version**: 0.1.0 | **Language**: Rust
+**Status**: Active development · **Version**: 0.1.0 · **Language**: Rust

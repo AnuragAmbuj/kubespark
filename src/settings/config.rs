@@ -1,22 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppSettings {
     pub appearance: AppearanceSettings,
     pub kubernetes: KubernetesSettings,
     pub editor: EditorSettings,
     pub window: WindowSettings,
-}
-
-impl Default for AppSettings {
-    fn default() -> Self {
-        Self {
-            appearance: AppearanceSettings::default(),
-            kubernetes: KubernetesSettings::default(),
-            editor: EditorSettings::default(),
-            window: WindowSettings::default(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,18 +76,34 @@ impl Default for AppearanceSettings {
 pub enum Theme {
     Dark,
     Light,
+    TokyoNight,
+    CatppuccinMocha,
+    Dracula,
+    Nord,
     HighContrast,
 }
 
 impl Theme {
     pub fn all() -> Vec<Theme> {
-        vec![Theme::Dark, Theme::Light, Theme::HighContrast]
+        vec![
+            Theme::Dark,
+            Theme::Light,
+            Theme::TokyoNight,
+            Theme::CatppuccinMocha,
+            Theme::Dracula,
+            Theme::Nord,
+            Theme::HighContrast,
+        ]
     }
 
     pub fn name(&self) -> &str {
         match self {
-            Theme::Dark => "Dark",
-            Theme::Light => "Light",
+            Theme::Dark => "Obsidian Dark",
+            Theme::Light => "Alabaster Light",
+            Theme::TokyoNight => "Tokyo Night",
+            Theme::CatppuccinMocha => "Catppuccin Mocha",
+            Theme::Dracula => "Dracula",
+            Theme::Nord => "Nord",
             Theme::HighContrast => "High Contrast",
         }
     }

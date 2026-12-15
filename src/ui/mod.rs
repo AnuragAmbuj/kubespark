@@ -1,18 +1,19 @@
+pub mod components;
 pub mod dashboard;
 pub mod detail_view;
+pub mod editor;
 pub mod glass;
+pub mod icons;
 pub mod logs;
 pub mod resource_list;
 pub mod sidebar;
-pub mod status_bar;
 
 pub use dashboard::DashboardView;
-pub use detail_view::DetailView;
+pub use detail_view::{DetailView, InspectorTab};
 pub use glass::GlassStyle;
 pub use logs::LogView;
 pub use resource_list::ResourceListView;
 pub use sidebar::Sidebar;
-// pub use status_bar::StatusBar;
 
 use crate::kubernetes::ResourceKind;
 
