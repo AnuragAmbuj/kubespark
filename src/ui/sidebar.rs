@@ -22,6 +22,7 @@ impl Sidebar {
         show_context_menu: bool,
         connection_color: Rgba,
         on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
+        on_open_catalog: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch_context: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
     ) -> impl IntoElement {
@@ -65,6 +66,17 @@ impl Sidebar {
             is_collapsed,
             show_icons,
             move |_, win, app| on_dash(ActiveView::Dashboard, win, app),
+            &colors,
+        ));
+
+        root = root.child(Self::render_row(
+            "nav-api-catalog",
+            "API Catalog",
+            icons::CONFIG,
+            false,
+            is_collapsed,
+            show_icons,
+            move |_, win, app| on_open_catalog(win, app),
             &colors,
         ));
 

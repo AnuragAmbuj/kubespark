@@ -149,6 +149,78 @@ async fn live_apply_round_trips_a_manifest() -> Result<()> {
 }
 
 #[tokio::test]
+async fn live_manifest_delete_removes_the_named_object() -> Result<()> {
+    if skip() {
+        return Ok(());
+    }
+    let client = KubeClient::new();
+    client.connect().await?;
+
+    let manifest = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kubespark-delete-test\ndata:\n  hello: world\n";
+    client.apply_yaml(manifest, Some("default")).await?;
+    let removed = client.delete_manifest(manifest, Some("default")).await?;
+    assert_eq!(removed, "ConfigMap/kubespark-delete-test");
+
+    let config_maps = client
+        .list_resources(ResourceKind::ConfigMap, Some("default"))
+        .await?;
+    assert!(
+        !config_maps
+            .iter()
+            .any(|item| item.name == "kubespark-delete-test"),
+        "deleted ConfigMap should no longer be listed"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn live_generic_catalog_reads_any_object() -> Result<()> {
+    if skip() {
+        return Ok(());
+    }
+    let client = KubeClient::new();
+    client.connect().await?;
+
+    let types = client.discover_api_types().await?;
+    assert!(
+        types
+            .first()
+            .is_some_and(|api_type| api_type.group.is_empty()),
+        "core types should sort first"
+    );
+    assert!(
+        types.iter().any(|api_type| api_type.kind == "Pod"),
+        "discovery should expose Pod"
+    );
+    assert!(
+        types
+            .iter()
+            .any(|api_type| api_type.kind == "PodDisruptionBudget"),
+        "discovery should expose policy resources"
+    );
+    assert!(
+        types
+            .iter()
+            .any(|api_type| api_type.kind == "CustomResourceDefinition"),
+        "discovery should expose CRDs"
+    );
+
+    let pod_type = types
+        .iter()
+        .find(|api_type| api_type.kind == "Pod")
+        .expect("Pod should be discoverable");
+    let pods = client.list_api_type_objects(pod_type, None).await?;
+    if let Some(pod) = pods.first() {
+        let yaml = client
+            .api_object_yaml(pod_type, pod.namespace.as_deref(), &pod.name)
+            .await?;
+        assert!(yaml.contains("kind: Pod"));
+        assert!(yaml.contains("apiVersion: v1"));
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn live_yaml_and_command_helpers_stay_consistent() -> Result<()> {
     if skip() {
         return Ok(());

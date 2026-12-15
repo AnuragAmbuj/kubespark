@@ -6,7 +6,7 @@ use log::{error, info};
 use std::sync::Arc;
 
 use crate::kubernetes::admin::{
-    DrainReport, ExecOutput, NodeMetric, PodMetric, PortForwardSession,
+    ApiType, DrainReport, DynamicSummary, ExecOutput, NodeMetric, PodMetric, PortForwardSession,
 };
 use crate::kubernetes::{ClusterOverview, KubeClient, ResourceItem, ResourceKind};
 use crate::settings::manager::SettingsManager;
@@ -82,6 +82,7 @@ enum Overlay {
     PortForward(PortForwardPanel),
     Confirm(ConfirmDialog),
     Namespace(NamespacePicker),
+    Catalog(CatalogBrowser),
 }
 
 impl Overlay {
@@ -94,6 +95,7 @@ impl Overlay {
             Overlay::PortForward(editor) => Some(editor.id),
             Overlay::Confirm(editor) => Some(editor.id),
             Overlay::Namespace(editor) => Some(editor.id),
+            Overlay::Catalog(editor) => Some(editor.id),
         }
     }
 
@@ -106,6 +108,7 @@ impl Overlay {
             Overlay::Exec(editor) => Some(&editor.focus),
             Overlay::PortForward(editor) => Some(&editor.focus),
             Overlay::Namespace(editor) => Some(&editor.focus),
+            Overlay::Catalog(editor) => Some(&editor.focus),
         }
     }
 }
@@ -117,6 +120,8 @@ struct ManifestEditor {
     editor: TextEditor,
     focus: FocusHandle,
     is_busy: bool,
+    can_delete: bool,
+    delete_armed: bool,
     message: Option<String>,
     error: Option<String>,
 }
@@ -151,6 +156,58 @@ struct PortForwardPanel {
     is_busy: bool,
     message: Option<String>,
     error: Option<String>,
+}
+
+struct CatalogBrowser {
+    id: u64,
+    focus: FocusHandle,
+    query: TextEditor,
+    types: Vec<ApiType>,
+    is_loading: bool,
+    error: Option<String>,
+    selected: Option<CatalogObjects>,
+}
+
+struct CatalogObjects {
+    token: u64,
+    api_type: ApiType,
+    namespace: Option<String>,
+    objects: Vec<DynamicSummary>,
+    is_loading: bool,
+    error: Option<String>,
+    busy: bool,
+}
+
+impl CatalogBrowser {
+    fn visible_types(&self) -> Vec<ApiType> {
+        let query = self.query.value().trim().to_lowercase();
+        self.types
+            .iter()
+            .filter(|api_type| {
+                query.is_empty()
+                    || api_type.label().to_lowercase().contains(&query)
+                    || api_type.plural.to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn visible_objects(&self) -> Vec<DynamicSummary> {
+        let query = self.query.value().trim().to_lowercase();
+        let Some(selected) = &self.selected else {
+            return Vec::new();
+        };
+        selected
+            .objects
+            .iter()
+            .filter(|object| {
+                query.is_empty()
+                    || object.name.to_lowercase().contains(&query)
+                    || object.qualified_name().to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect()
+    }
 }
 
 struct NamespacePicker {
@@ -868,6 +925,7 @@ impl KubeSparkApp {
         title: String,
         subtitle: String,
         yaml: String,
+        can_delete: bool,
         cx: &mut Context<Self>,
     ) {
         let id = self.next_overlay_id();
@@ -878,6 +936,8 @@ impl KubeSparkApp {
             editor: TextEditor::new(yaml),
             focus: self.overlay_focus.clone(),
             is_busy: false,
+            can_delete,
+            delete_armed: false,
             message: None,
             error: None,
         });
@@ -898,6 +958,7 @@ impl KubeSparkApp {
             "Apply any manifest the API server understands, including custom resources."
                 .to_string(),
             template,
+            false,
             cx,
         );
     }
@@ -1062,7 +1123,7 @@ impl KubeSparkApp {
                     ),
                     None => format!("{} · applied with server-side apply", resource.name),
                 };
-                self.open_manifest_editor(title, subtitle, yaml, cx);
+                self.open_manifest_editor(title, subtitle, yaml, true, cx);
             }
             AdminAction::Scale => self.open_scale_editor(resource, cx),
             AdminAction::Exec => self.open_exec_panel(resource, cx),
@@ -1148,7 +1209,7 @@ impl KubeSparkApp {
             Overlay::Exec(_) => self.submit_exec(cx),
             Overlay::PortForward(_) => self.submit_port_forward(cx),
             Overlay::Confirm(_) => self.submit_confirm(cx),
-            Overlay::Namespace(_) | Overlay::None => {}
+            Overlay::Namespace(_) | Overlay::Catalog(_) | Overlay::None => {}
         }
     }
 
@@ -1166,6 +1227,7 @@ impl KubeSparkApp {
             return;
         }
         editor.is_busy = true;
+        editor.delete_armed = false;
         editor.error = None;
         editor.message = None;
         let id = editor.id;
@@ -1211,6 +1273,61 @@ impl KubeSparkApp {
                         }
                     }
                     app.refresh(cx);
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn submit_manifest_delete(&mut self, cx: &mut Context<Self>) {
+        let Overlay::Manifest(editor) = &mut self.overlay else {
+            return;
+        };
+        if editor.is_busy || !editor.can_delete {
+            return;
+        }
+        let yaml = editor.editor.value().to_string();
+        if yaml.trim().is_empty() {
+            editor.error = Some("The manifest is empty.".to_string());
+            cx.notify();
+            return;
+        }
+        editor.is_busy = true;
+        editor.delete_armed = false;
+        editor.error = None;
+        editor.message = Some("Deleting…".to_string());
+        let id = editor.id;
+        let generation = self.context_generation;
+        let default_namespace = self.selected_namespace.clone();
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = client
+                    .delete_manifest(&yaml, default_namespace.as_deref())
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    match result {
+                        Ok(removed) => {
+                            app.last_error = None;
+                            app.close_overlay();
+                            app.refresh(cx);
+                            info!("Deleted {removed}");
+                        }
+                        Err(error) => {
+                            if let Overlay::Manifest(editor) = &mut app.overlay {
+                                editor.is_busy = false;
+                                editor.message = None;
+                                editor.error = Some(format!("{error:#}"));
+                            }
+                        }
+                    }
                     cx.notify();
                 });
             },
@@ -1455,6 +1572,201 @@ impl KubeSparkApp {
         .detach();
     }
 
+    fn open_catalog(&mut self, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::Catalog(CatalogBrowser {
+            id,
+            focus: self.overlay_focus.clone(),
+            query: TextEditor::single_line(""),
+            types: Vec::new(),
+            is_loading: false,
+            error: None,
+            selected: None,
+        });
+        self.pending_focus = Some(PendingFocus::Overlay);
+        self.load_catalog_types(cx);
+    }
+
+    fn load_catalog_types(&mut self, cx: &mut Context<Self>) {
+        let Overlay::Catalog(browser) = &mut self.overlay else {
+            return;
+        };
+        if browser.is_loading {
+            return;
+        }
+        browser.is_loading = true;
+        browser.error = None;
+        let id = browser.id;
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = client.discover_api_types().await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    if let Overlay::Catalog(browser) = &mut app.overlay {
+                        browser.is_loading = false;
+                        match result {
+                            Ok(types) => {
+                                browser.types = types;
+                                browser.error = None;
+                            }
+                            Err(error) => browser.error = Some(format!("{error:#}")),
+                        }
+                    }
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn catalog_back(&mut self) {
+        if let Overlay::Catalog(browser) = &mut self.overlay {
+            browser.selected = None;
+            browser.query = TextEditor::single_line("");
+        }
+    }
+
+    fn open_catalog_type(&mut self, api_type: ApiType, cx: &mut Context<Self>) {
+        if !matches!(self.overlay, Overlay::Catalog(_)) {
+            return;
+        }
+        let token = self.next_overlay_id();
+        let Overlay::Catalog(browser) = &mut self.overlay else {
+            return;
+        };
+        let id = browser.id;
+        let namespace = api_type
+            .namespaced
+            .then(|| self.selected_namespace.clone())
+            .flatten();
+        browser.query = TextEditor::single_line("");
+        browser.selected = Some(CatalogObjects {
+            token,
+            namespace: namespace.clone(),
+            api_type,
+            objects: Vec::new(),
+            is_loading: true,
+            error: None,
+            busy: false,
+        });
+        let api_type = match &browser.selected {
+            Some(selected) => selected.api_type.clone(),
+            None => return,
+        };
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = client
+                    .list_api_type_objects(&api_type, namespace.as_deref())
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    if let Overlay::Catalog(browser) = &mut app.overlay {
+                        if let Some(selected) = &mut browser.selected {
+                            if selected.token != token {
+                                return;
+                            }
+                            selected.is_loading = false;
+                            match result {
+                                Ok(objects) => selected.objects = objects,
+                                Err(error) => selected.error = Some(format!("{error:#}")),
+                            }
+                        }
+                    }
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn open_catalog_object(&mut self, object: DynamicSummary, cx: &mut Context<Self>) {
+        let Overlay::Catalog(browser) = &mut self.overlay else {
+            return;
+        };
+        let Some(selected) = &mut browser.selected else {
+            return;
+        };
+        if selected.busy {
+            return;
+        }
+        selected.busy = true;
+        selected.error = None;
+        let id = browser.id;
+        let token = selected.token;
+        let api_type = selected.api_type.clone();
+        let namespace = object
+            .namespace
+            .clone()
+            .or_else(|| selected.namespace.clone());
+        let name = object.name.clone();
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = client
+                    .api_object_yaml(&api_type, namespace.as_deref(), &name)
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    let still_current = matches!(
+                        &app.overlay,
+                        Overlay::Catalog(browser)
+                            if browser.selected.as_ref().is_some_and(|selected| selected.token == token)
+                    );
+                    if !still_current {
+                        return;
+                    }
+                    match result {
+                        Ok(yaml) => {
+                            let qualified = match &namespace {
+                                Some(namespace) => format!("{namespace}/{name}"),
+                                None => name.clone(),
+                            };
+                            app.open_manifest_editor(
+                                format!("Edit {}", api_type.kind),
+                                format!("{qualified} · applied with server-side apply"),
+                                yaml,
+                                true,
+                                cx,
+                            );
+                        }
+                        Err(error) => {
+                            if let Overlay::Catalog(browser) = &mut app.overlay {
+                                if let Some(selected) = &mut browser.selected {
+                                    if selected.token != token {
+                                        return;
+                                    }
+                                    selected.busy = false;
+                                    selected.error = Some(format!("{error:#}"));
+                                }
+                            }
+                            cx.notify();
+                        }
+                    }
+                });
+            },
+        )
+        .detach();
+    }
     fn render_overlay(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.overlay {
             Overlay::None => None,
@@ -1471,6 +1783,7 @@ impl KubeSparkApp {
                     }
                     if let Overlay::Manifest(editor) = &mut this.overlay {
                         if editor.editor.handle_key(event) {
+                            editor.delete_armed = false;
                             cx.notify();
                         }
                     }
@@ -1498,6 +1811,33 @@ impl KubeSparkApp {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .children(editor.can_delete.then(|| {
+                                ui_button(
+                                    "manifest-delete",
+                                    if editor.delete_armed {
+                                        "Confirm Delete"
+                                    } else {
+                                        "Delete"
+                                    },
+                                    ButtonVariant::Danger,
+                                    colors,
+                                    cx.listener(|this, _, _, cx| {
+                                        let armed = matches!(
+                                            &this.overlay,
+                                            Overlay::Manifest(editor) if editor.delete_armed
+                                        );
+                                        if armed {
+                                            this.submit_manifest_delete(cx);
+                                        } else if let Overlay::Manifest(editor) = &mut this.overlay
+                                        {
+                                            editor.delete_armed = true;
+                                            editor.message = None;
+                                            editor.error = None;
+                                        }
+                                        cx.notify();
+                                    }),
+                                )
+                            }))
                             .child(ui_secondary_button(
                                 "manifest-close",
                                 "Close",
@@ -2015,6 +2355,333 @@ impl KubeSparkApp {
                     colors,
                     None,
                     content.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
+            Overlay::Catalog(browser) => {
+                let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        let has_selection = matches!(
+                            &this.overlay,
+                            Overlay::Catalog(browser) if browser.selected.is_some()
+                        );
+                        if has_selection {
+                            this.catalog_back();
+                        } else {
+                            this.close_overlay();
+                        }
+                        cx.notify();
+                        return;
+                    }
+                    if let Overlay::Catalog(browser) = &mut this.overlay {
+                        if browser.query.handle_key(event) {
+                            cx.notify();
+                        }
+                    }
+                });
+
+                let hover_bg = colors.bg_element_hover;
+                let mut body = div().flex().flex_col().gap_3().w_full();
+
+                if let Some(selected) = &browser.selected {
+                    let objects = browser.visible_objects();
+                    let total = selected.objects.len();
+                    let rows: Vec<AnyElement> = objects
+                        .iter()
+                        .take(300)
+                        .enumerate()
+                        .map(|(index, object)| {
+                            let target = object.clone();
+                            div()
+                                .id(SharedString::from(format!("catalog-object-{index}")))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .px_2p5()
+                                .py_2()
+                                .rounded_md()
+                                .cursor(CursorStyle::PointingHand)
+                                .hover(move |style| style.bg(hover_bg))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_catalog_object(target.clone(), cx);
+                                }))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .truncate()
+                                        .text_sm()
+                                        .text_color(colors.text_primary)
+                                        .child(object.qualified_name()),
+                                )
+                                .child(div().text_xs().text_color(colors.text_muted).child("Edit"))
+                                .into_any_element()
+                        })
+                        .collect();
+
+                    let mut hint = format!(
+                        "{} · {}",
+                        selected.api_type.api_version(),
+                        if selected.api_type.namespaced {
+                            selected
+                                .namespace
+                                .clone()
+                                .unwrap_or_else(|| "all namespaces".to_string())
+                        } else {
+                            "cluster scoped".to_string()
+                        }
+                    );
+                    if !objects.is_empty() {
+                        hint.push_str(&format!(" · {} object(s)", objects.len()));
+                        if objects.len() < total {
+                            hint.push_str(&format!(" of {total}"));
+                        }
+                    }
+
+                    let empty_message = if selected.is_loading {
+                        "Loading objects…".to_string()
+                    } else if let Some(error) = &selected.error {
+                        error.clone()
+                    } else if browser.query.value().trim().is_empty() {
+                        "This type has no objects in the current scope.".to_string()
+                    } else {
+                        "Nothing matches the current filter.".to_string()
+                    };
+
+                    let list = if rows.is_empty() {
+                        div()
+                            .py_6()
+                            .flex()
+                            .justify_center()
+                            .text_sm()
+                            .text_color(colors.text_muted)
+                            .child(empty_message)
+                            .into_any_element()
+                    } else {
+                        div()
+                            .id("catalog-object-list")
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .max_h(px(420.0))
+                            .overflow_y_scroll()
+                            .children(rows)
+                            .into_any_element()
+                    };
+
+                    body = body
+                        .child(render_input(
+                            "catalog-object-search",
+                            &browser.query,
+                            &browser.focus,
+                            "Filter objects by name or namespace",
+                            colors,
+                            on_key,
+                        ))
+                        .child(div().text_xs().text_color(colors.text_muted).child(hint))
+                        .child(list);
+                } else {
+                    let types = browser.visible_types();
+                    let total = browser.types.len();
+                    let rows: Vec<AnyElement> = types
+                        .iter()
+                        .take(220)
+                        .enumerate()
+                        .map(|(index, api_type)| {
+                            let target = api_type.clone();
+                            let kind = api_type.kind.clone();
+                            let group_line = if api_type.group.is_empty() {
+                                format!("core/{} · {}", api_type.version, api_type.plural)
+                            } else {
+                                format!(
+                                    "{}/{} · {}",
+                                    api_type.group, api_type.version, api_type.plural
+                                )
+                            };
+                            let scope = if api_type.namespaced {
+                                "namespaced"
+                            } else {
+                                "cluster"
+                            };
+                            div()
+                                .id(SharedString::from(format!("catalog-type-{index}")))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .px_2p5()
+                                .py_2()
+                                .rounded_md()
+                                .cursor(CursorStyle::PointingHand)
+                                .hover(move |style| style.bg(hover_bg))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_catalog_type(target.clone(), cx);
+                                }))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_0p5()
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(colors.text_primary)
+                                                .child(kind),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(colors.text_muted)
+                                                .child(group_line),
+                                        ),
+                                )
+                                .child(div().text_xs().text_color(colors.text_muted).child(scope))
+                                .into_any_element()
+                        })
+                        .collect();
+
+                    let empty_message = if browser.is_loading {
+                        "Discovering API resources…".to_string()
+                    } else if let Some(error) = &browser.error {
+                        error.clone()
+                    } else if total == 0 {
+                        "The API server did not report any resource types.".to_string()
+                    } else {
+                        "Nothing matches the current filter.".to_string()
+                    };
+
+                    let list = if rows.is_empty() {
+                        div()
+                            .py_6()
+                            .flex()
+                            .justify_center()
+                            .text_sm()
+                            .text_color(colors.text_muted)
+                            .child(empty_message)
+                            .into_any_element()
+                    } else {
+                        div()
+                            .id("catalog-type-list")
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .max_h(px(420.0))
+                            .overflow_y_scroll()
+                            .children(rows)
+                            .into_any_element()
+                    };
+
+                    body = body
+                        .child(render_input(
+                            "catalog-type-search",
+                            &browser.query,
+                            &browser.focus,
+                            "Filter API types by kind, group or plural",
+                            colors,
+                            on_key,
+                        ))
+                        .child(div().text_xs().text_color(colors.text_muted).child(format!(
+                            "{total} resource types reported by the API server{}",
+                            if types.len() > 220 {
+                                " · showing the first 220, keep typing to narrow"
+                            } else {
+                                ""
+                            }
+                        )))
+                        .child(list);
+                }
+
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .when(browser.selected.is_some(), |element| {
+                                element.child(ui_secondary_button(
+                                    "catalog-back",
+                                    "Back",
+                                    colors,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.catalog_back();
+                                        this.pending_focus = Some(PendingFocus::Overlay);
+                                        cx.notify();
+                                    }),
+                                ))
+                            })
+                            .when(
+                                browser.selected.is_none() && browser.error.is_some(),
+                                |element| {
+                                    element.child(ui_secondary_button(
+                                        "catalog-retry",
+                                        "Retry",
+                                        colors,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.load_catalog_types(cx);
+                                            cx.notify();
+                                        }),
+                                    ))
+                                },
+                            ),
+                    )
+                    .child(ui_secondary_button(
+                        "catalog-close",
+                        "Close",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ));
+
+                let status = if let Some(selected) = &browser.selected {
+                    overlay_status(
+                        if selected.busy {
+                            Some("Loading manifest…")
+                        } else if selected.is_loading {
+                            Some("Loading objects…")
+                        } else {
+                            None
+                        },
+                        selected.error.as_deref(),
+                    )
+                } else {
+                    overlay_status(
+                        if browser.is_loading {
+                            Some("Discovering API resources…")
+                        } else {
+                            None
+                        },
+                        browser.error.as_deref(),
+                    )
+                };
+
+                let subtitle = match &browser.selected {
+                    Some(selected) => format!(
+                        "{} · choose an object to edit its manifest",
+                        selected.api_type.kind
+                    ),
+                    None => "Every resource type the cluster exposes, including custom resources."
+                        .to_string(),
+                };
+
+                Some(self.modal_shell(
+                    "API Catalog".to_string(),
+                    subtitle,
+                    720.0,
+                    None,
+                    colors,
+                    status,
+                    body.into_any_element(),
                     footer,
                     cx.listener(|this, _, _, cx| {
                         this.close_overlay();
@@ -2691,6 +3358,7 @@ impl Render for KubeSparkApp {
                     .flex_1()
                     .child(div().w(sidebar_width).h_full().child({
                         let weak = cx.entity().downgrade();
+                        let weak_catalog = weak.clone();
                         let weak_ctx_menu = weak.clone();
                         let weak_switch = weak.clone();
 
@@ -2716,6 +3384,12 @@ impl Render for KubeSparkApp {
                                         }
                                         ActiveView::Logs(_) => {}
                                     }
+                                });
+                            },
+                            move |_win, cx| {
+                                let _ = weak_catalog.update(cx, |this, cx| {
+                                    this.open_catalog(cx);
+                                    cx.notify();
                                 });
                             },
                             move |_win, cx| {

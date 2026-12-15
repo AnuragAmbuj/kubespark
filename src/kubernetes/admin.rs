@@ -259,6 +259,61 @@ impl KubeClient {
         })
     }
 
+    /// Delete an object described by a manifest. The manifest only needs to
+    /// identify the object (`apiVersion`, `kind`, `metadata.name`, and a
+    /// namespace for namespaced kinds); the rest is resolved through discovery.
+    pub async fn delete_manifest(
+        &self,
+        yaml: &str,
+        default_namespace: Option<&str>,
+    ) -> Result<String> {
+        let document = split_yaml_documents(yaml)
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow!("No Kubernetes resource found in the provided YAML"))?;
+        let value: serde_json::Value =
+            serde_yaml::from_str(&document).context("Invalid YAML in manifest")?;
+        let summary = manifest_summary_from_value(&value)?;
+        let type_meta = kube::core::TypeMeta {
+            api_version: summary.api_version.clone(),
+            kind: summary.kind.clone(),
+        };
+        let gvk = kube::core::GroupVersionKind::try_from(&type_meta).map_err(|_| {
+            anyhow!(
+                "Invalid apiVersion/kind: {}/{}",
+                summary.api_version,
+                summary.kind
+            )
+        })?;
+        let client = self.get_client().await?;
+        let discovery = Discovery::new(client.clone())
+            .run()
+            .await
+            .context("Unable to discover API resources")?;
+        let (api_resource, capabilities) = discovery
+            .resolve_gvk(&gvk)
+            .ok_or_else(|| anyhow!("The API server does not expose {}/{}", gvk.group, gvk.kind))?;
+        let api: Api<DynamicObject> = if capabilities.scope == Scope::Namespaced {
+            let namespace = summary
+                .namespace
+                .as_deref()
+                .or(default_namespace)
+                .ok_or_else(|| {
+                    anyhow!(
+                        "{} is namespaced; metadata.namespace is required",
+                        summary.kind
+                    )
+                })?;
+            Api::namespaced_with(client, namespace, &api_resource)
+        } else {
+            Api::all_with(client, &api_resource)
+        };
+        api.delete(&summary.name, &DeleteParams::default())
+            .await
+            .with_context(|| format!("Failed to delete {} {}", summary.kind, summary.name))?;
+        Ok(format!("{}/{}", summary.kind, summary.name))
+    }
+
     /// Render a resource as YAML. The identifying `apiVersion` and `kind` are
     /// injected when the API response omitted them (list responses often do), so
     /// the result can be edited and applied without further work.
@@ -751,6 +806,187 @@ fn manifest_value(resource: &ResourceItem) -> serde_json::Value {
     value
 }
 
+/// A resource type exposed by the API server's discovery document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApiType {
+    pub group: String,
+    pub version: String,
+    pub kind: String,
+    pub plural: String,
+    pub namespaced: bool,
+}
+
+impl ApiType {
+    pub fn api_version(&self) -> String {
+        if self.group.is_empty() {
+            self.version.clone()
+        } else {
+            format!("{}/{}", self.group, self.version)
+        }
+    }
+
+    /// Human-readable identifier, e.g. `apps/v1 · Deployment`.
+    pub fn label(&self) -> String {
+        if self.group.is_empty() {
+            format!("core/{} · {}", self.version, self.kind)
+        } else {
+            format!("{}/{} · {}", self.group, self.version, self.kind)
+        }
+    }
+
+    fn api_resource(&self) -> ApiResource {
+        ApiResource {
+            group: self.group.clone(),
+            version: self.version.clone(),
+            api_version: self.api_version(),
+            kind: self.kind.clone(),
+            plural: self.plural.clone(),
+        }
+    }
+
+    fn api(&self, client: Client, namespace: Option<&str>) -> Api<DynamicObject> {
+        let api_resource = self.api_resource();
+        if self.namespaced {
+            match namespace {
+                Some(namespace) => Api::namespaced_with(client, namespace, &api_resource),
+                None => Api::all_with(client, &api_resource),
+            }
+        } else {
+            Api::all_with(client, &api_resource)
+        }
+    }
+}
+
+/// A single object inside an arbitrary API type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DynamicSummary {
+    pub name: String,
+    pub namespace: Option<String>,
+}
+
+impl DynamicSummary {
+    pub fn qualified_name(&self) -> String {
+        match &self.namespace {
+            Some(namespace) => format!("{namespace}/{}", self.name),
+            None => self.name.clone(),
+        }
+    }
+}
+
+impl KubeClient {
+    /// List every resource type the API server advertises, including custom
+    /// resources. Subresources (such as `pods/status`) are not addressable as
+    /// objects and are filtered out.
+    pub async fn discover_api_types(&self) -> Result<Vec<ApiType>> {
+        let client = self.get_client().await?;
+        let discovery = Discovery::new(client)
+            .run()
+            .await
+            .context("Unable to discover API resources")?;
+        let mut types = Vec::new();
+        for group in discovery.groups() {
+            for (api_resource, capabilities) in group.recommended_resources() {
+                if api_resource.plural.contains('/') {
+                    continue;
+                }
+                types.push(ApiType {
+                    group: api_resource.group.clone(),
+                    version: api_resource.version.clone(),
+                    kind: api_resource.kind.clone(),
+                    plural: api_resource.plural.clone(),
+                    namespaced: capabilities.scope == Scope::Namespaced,
+                });
+            }
+        }
+        types.sort_by(|left, right| {
+            left.group
+                .is_empty()
+                .cmp(&right.group.is_empty())
+                .reverse()
+                .then_with(|| left.group.cmp(&right.group))
+                .then_with(|| left.kind.cmp(&right.kind))
+        });
+        types.dedup_by(|left, right| {
+            left.group == right.group && left.version == right.version && left.kind == right.kind
+        });
+        Ok(types)
+    }
+
+    /// List the objects of an arbitrary API type, optionally scoped to a namespace.
+    pub async fn list_api_type_objects(
+        &self,
+        api_type: &ApiType,
+        namespace: Option<&str>,
+    ) -> Result<Vec<DynamicSummary>> {
+        let client = self.get_client().await?;
+        let api = api_type.api(client, namespace);
+        let list = api.list(&ListParams::default()).await.with_context(|| {
+            format!(
+                "Failed to list {}{}",
+                api_type.kind,
+                namespace
+                    .map(|namespace| format!(" in {namespace}"))
+                    .unwrap_or_default()
+            )
+        })?;
+        let mut objects: Vec<DynamicSummary> = list
+            .items
+            .iter()
+            .map(|object| DynamicSummary {
+                name: object.metadata.name.clone().unwrap_or_default(),
+                namespace: object.metadata.namespace.clone(),
+            })
+            .collect();
+        objects.sort_by(|left, right| {
+            left.namespace
+                .cmp(&right.namespace)
+                .then_with(|| left.name.cmp(&right.name))
+        });
+        Ok(objects)
+    }
+
+    /// Fetch one arbitrary object as editable YAML.
+    pub async fn api_object_yaml(
+        &self,
+        api_type: &ApiType,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> Result<String> {
+        let client = self.get_client().await?;
+        let api = api_type.api(client, namespace);
+        let object = api
+            .get(name)
+            .await
+            .with_context(|| format!("Failed to read {} {}", api_type.kind, name))?;
+        let mut value = serde_json::to_value(&object)
+            .context("Failed to serialize the object returned by the API server")?;
+        if let Some(map) = value.as_object_mut() {
+            map.entry("apiVersion")
+                .or_insert_with(|| serde_json::Value::String(api_type.api_version()));
+            map.entry("kind")
+                .or_insert_with(|| serde_json::Value::String(api_type.kind.clone()));
+            map.remove("status");
+            if let Some(metadata) = map
+                .get_mut("metadata")
+                .and_then(|metadata| metadata.as_object_mut())
+            {
+                for field in [
+                    "managedFields",
+                    "resourceVersion",
+                    "uid",
+                    "creationTimestamp",
+                    "generation",
+                    "selfLink",
+                ] {
+                    metadata.remove(field);
+                }
+            }
+        }
+        serde_yaml::to_string(&value)
+            .context("Failed to serialize object as YAML")
+            .map(|yaml| normalize_yaml(&yaml))
+    }
+}
 /// Build a `ResourceItem` from a dynamic object value.
 pub(crate) fn dynamic_item(kind: &ResourceKind, value: serde_json::Value) -> Option<ResourceItem> {
     let name = value.get("metadata")?.get("name")?.as_str()?.to_string();
@@ -1138,6 +1374,29 @@ mod tests {
         assert_eq!(parse_memory("1Gi"), 1024 * 1024 * 1024);
         assert_eq!(parse_memory("1000000"), 1_000_000);
         assert_eq!(parse_memory("128974848Ki"), 128974848 * 1024);
+    }
+
+    #[test]
+    fn api_types_render_their_identity() {
+        let deployment = ApiType {
+            group: "apps".to_string(),
+            version: "v1".to_string(),
+            kind: "Deployment".to_string(),
+            plural: "deployments".to_string(),
+            namespaced: true,
+        };
+        assert_eq!(deployment.api_version(), "apps/v1");
+        assert_eq!(deployment.label(), "apps/v1 · Deployment");
+
+        let node = ApiType {
+            group: String::new(),
+            version: "v1".to_string(),
+            kind: "Node".to_string(),
+            plural: "nodes".to_string(),
+            namespaced: false,
+        };
+        assert_eq!(node.api_version(), "v1");
+        assert_eq!(node.label(), "core/v1 · Node");
     }
 
     #[test]

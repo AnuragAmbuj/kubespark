@@ -74,7 +74,11 @@ impl AssetSource for EmbeddedAssets {
 
 /// Render an embedded planar SVG icon at `size_px` points, tinted with `color`.
 pub fn icon(path: &'static str, size_px: f32, color: Rgba) -> Svg {
-    svg().path(path).size(px(size_px)).text_color(color)
+    svg()
+        .flex_none()
+        .path(path)
+        .size(px(size_px))
+        .text_color(color)
 }
 
 #[cfg(test)]
