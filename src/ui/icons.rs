@@ -21,6 +21,7 @@ pub const NODE: &str = "icons/node.svg";
 pub const NAMESPACE: &str = "icons/namespace.svg";
 pub const THEME: &str = "icons/theme.svg";
 pub const TERMINAL: &str = "icons/terminal.svg";
+pub const SEARCH: &str = "icons/search.svg";
 
 pub struct EmbeddedAssets;
 
@@ -44,6 +45,7 @@ impl AssetSource for EmbeddedAssets {
             NAMESPACE => Some(include_bytes!("../../assets/icons/namespace.svg")),
             THEME => Some(include_bytes!("../../assets/icons/theme.svg")),
             TERMINAL => Some(include_bytes!("../../assets/icons/terminal.svg")),
+            SEARCH => Some(include_bytes!("../../assets/icons/search.svg")),
             _ => None,
         };
         Ok(bytes.map(Cow::Borrowed))
@@ -68,6 +70,7 @@ impl AssetSource for EmbeddedAssets {
             NAMESPACE.into(),
             THEME.into(),
             TERMINAL.into(),
+            SEARCH.into(),
         ])
     }
 }
@@ -89,7 +92,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 17);
+        assert_eq!(paths.len(), 18);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())

@@ -3,8 +3,9 @@
 use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
+use kubespark::{ToggleCommandPalette, ToggleSettings};
 
-actions!(kubespark, [Quit, ToggleSettings]);
+actions!(kubespark, [Quit]);
 
 fn main() {
     env_logger::init();
@@ -21,16 +22,19 @@ fn main() {
             gpui_component::init(cx);
             cx.activate(true);
             cx.on_action(quit);
-            cx.on_action(toggle_settings);
             cx.bind_keys([
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-q", Quit, None),
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-,", ToggleSettings, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-k", ToggleCommandPalette, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-q", Quit, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-,", ToggleSettings, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
             ]);
 
             let bounds = Bounds::centered(None, size(px(1400.0), px(900.0)), cx);
@@ -61,9 +65,4 @@ fn main() {
 
 fn quit(_: &Quit, cx: &mut App) {
     cx.quit();
-}
-
-fn toggle_settings(_: &ToggleSettings, _cx: &mut App) {
-    // This action is handled by the KubeSparkApp instance
-    // Actions propagate to focused views automatically
 }

@@ -83,6 +83,7 @@ enum Overlay {
     Confirm(ConfirmDialog),
     Namespace(NamespacePicker),
     Catalog(CatalogBrowser),
+    Palette(CommandPalette),
 }
 
 impl Overlay {
@@ -96,6 +97,7 @@ impl Overlay {
             Overlay::Confirm(editor) => Some(editor.id),
             Overlay::Namespace(editor) => Some(editor.id),
             Overlay::Catalog(editor) => Some(editor.id),
+            Overlay::Palette(editor) => Some(editor.id),
         }
     }
 
@@ -109,6 +111,7 @@ impl Overlay {
             Overlay::PortForward(editor) => Some(&editor.focus),
             Overlay::Namespace(editor) => Some(&editor.focus),
             Overlay::Catalog(editor) => Some(&editor.focus),
+            Overlay::Palette(editor) => Some(&editor.focus),
         }
     }
 }
@@ -210,6 +213,65 @@ impl CatalogBrowser {
     }
 }
 
+#[derive(Clone)]
+enum PaletteAction {
+    Dashboard,
+    Resource(ResourceKind),
+    Catalog,
+    Settings,
+    Namespace(Option<String>),
+    Context(String),
+}
+
+struct PaletteEntry {
+    label: String,
+    hint: String,
+    search: String,
+    action: PaletteAction,
+}
+
+impl PaletteEntry {
+    fn new(
+        label: String,
+        hint: impl Into<String>,
+        search: impl Into<String>,
+        action: PaletteAction,
+    ) -> Self {
+        Self {
+            label,
+            hint: hint.into(),
+            search: search.into(),
+            action,
+        }
+    }
+}
+
+struct CommandPalette {
+    id: u64,
+    focus: FocusHandle,
+    query: TextEditor,
+    entries: Vec<PaletteEntry>,
+    selected: usize,
+}
+
+impl CommandPalette {
+    fn visible(&self) -> Vec<&PaletteEntry> {
+        filter_palette_entries(self.query.value(), &self.entries)
+    }
+}
+
+/// Case-insensitive filter shared by the palette's rendering and selection.
+fn filter_palette_entries<'a>(query: &str, entries: &'a [PaletteEntry]) -> Vec<&'a PaletteEntry> {
+    let query = query.trim().to_lowercase();
+    entries
+        .iter()
+        .filter(|entry| {
+            query.is_empty()
+                || entry.label.to_lowercase().contains(&query)
+                || entry.search.to_lowercase().contains(&query)
+        })
+        .collect()
+}
 struct NamespacePicker {
     id: u64,
     focus: FocusHandle,
@@ -327,7 +389,24 @@ impl KubeSparkApp {
         )
         .detach();
 
-        // 5. Return Initial State
+        // 5. Global shortcuts. Actions are listened for at the app level so
+        // they work no matter which element currently holds keyboard focus.
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleCommandPalette, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.toggle_command_palette(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleSettings, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.toggle_settings();
+                cx.notify();
+            });
+        });
+
+        // 6. Return Initial State
         let settings_manager = Arc::new(SettingsManager::new());
         let is_sidebar_collapsed = settings_manager.get_settings().appearance.sidebar_collapsed;
 
@@ -1046,11 +1125,7 @@ impl KubeSparkApp {
                 .and_then(|spec| spec.get("ports"))
                 .and_then(|ports| ports.as_array())
                 .and_then(|ports| ports.first())
-                .and_then(|port| {
-                    port.get("targetPort")
-                        .and_then(|value| value.as_u64())
-                        .or_else(|| port.get("port").and_then(|value| value.as_u64()))
-                })
+                .and_then(|port| port.get("port").and_then(|value| value.as_u64()))
                 .map(|port| port.to_string())
                 .unwrap_or_else(|| "80".to_string()),
             _ => resource
@@ -1236,7 +1311,7 @@ impl KubeSparkApp {
             Overlay::Exec(_) => self.submit_exec(cx),
             Overlay::PortForward(_) => self.submit_port_forward(cx),
             Overlay::Confirm(_) => self.submit_confirm(cx),
-            Overlay::Namespace(_) | Overlay::Catalog(_) | Overlay::None => {}
+            Overlay::Namespace(_) | Overlay::Catalog(_) | Overlay::Palette(_) | Overlay::None => {}
         }
     }
 
@@ -1794,6 +1869,140 @@ impl KubeSparkApp {
         )
         .detach();
     }
+    fn toggle_command_palette(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.overlay, Overlay::Palette(_)) {
+            self.close_overlay();
+            cx.notify();
+            return;
+        }
+        if !matches!(self.overlay, Overlay::None) {
+            // A modal is already asking for attention; do not stack another one.
+            return;
+        }
+        self.show_settings = false;
+        self.open_command_palette(cx);
+    }
+
+    fn open_command_palette(&mut self, cx: &mut Context<Self>) {
+        let entries = self.palette_entries();
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::Palette(CommandPalette {
+            id,
+            focus: self.overlay_focus.clone(),
+            query: TextEditor::single_line(""),
+            entries,
+            selected: 0,
+        });
+        self.pending_focus = Some(PendingFocus::Overlay);
+        cx.notify();
+    }
+
+    /// Everything the palette can jump to: screens, namespaces and contexts.
+    /// Entries are built once when the palette opens so typing stays cheap.
+    fn palette_entries(&self) -> Vec<PaletteEntry> {
+        let mut entries = vec![PaletteEntry::new(
+            "Cluster Overview".to_string(),
+            "Dashboard",
+            "dashboard overview cluster home health",
+            PaletteAction::Dashboard,
+        )];
+
+        for kind in ResourceKind::all() {
+            let label = kind.display_name().to_string();
+            let category = kind.category().to_string();
+            let search = format!("{label} {category}");
+            entries.push(PaletteEntry::new(
+                label,
+                category,
+                search,
+                PaletteAction::Resource(kind),
+            ));
+        }
+
+        entries.push(PaletteEntry::new(
+            "API Catalog".to_string(),
+            "Explore",
+            "api catalog discovery custom resource generic",
+            PaletteAction::Catalog,
+        ));
+        entries.push(PaletteEntry::new(
+            "Settings".to_string(),
+            "Preferences",
+            "settings preferences appearance fonts",
+            PaletteAction::Settings,
+        ));
+
+        entries.push(PaletteEntry::new(
+            "All Namespaces".to_string(),
+            "Namespace",
+            "namespace all cluster wide",
+            PaletteAction::Namespace(None),
+        ));
+        for namespace in &self.available_namespaces {
+            entries.push(PaletteEntry::new(
+                namespace.clone(),
+                "Namespace",
+                format!("namespace {namespace}"),
+                PaletteAction::Namespace(Some(namespace.clone())),
+            ));
+        }
+
+        for context in &self.available_contexts {
+            if context == &self.current_context {
+                continue;
+            }
+            entries.push(PaletteEntry::new(
+                context.clone(),
+                "Switch context",
+                format!("context cluster {context}"),
+                PaletteAction::Context(context.clone()),
+            ));
+        }
+
+        entries
+    }
+
+    fn move_palette_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if let Overlay::Palette(palette) = &mut self.overlay {
+            let len = palette.visible().len();
+            if len == 0 {
+                return;
+            }
+            let current = palette.selected.min(len - 1) as isize;
+            palette.selected = (current + delta).rem_euclid(len as isize) as usize;
+            cx.notify();
+        }
+    }
+
+    fn run_palette_selection(&mut self, cx: &mut Context<Self>) {
+        let action = match &self.overlay {
+            Overlay::Palette(palette) => palette
+                .visible()
+                .get(palette.selected)
+                .map(|entry| entry.action.clone()),
+            _ => None,
+        };
+        match action {
+            Some(action) => self.run_palette_action(action, cx),
+            None => {
+                self.close_overlay();
+                cx.notify();
+            }
+        }
+    }
+
+    fn run_palette_action(&mut self, action: PaletteAction, cx: &mut Context<Self>) {
+        self.close_overlay();
+        match action {
+            PaletteAction::Dashboard => self.select_dashboard(cx),
+            PaletteAction::Resource(kind) => self.select_resource_kind(kind, cx),
+            PaletteAction::Catalog => self.open_catalog(cx),
+            PaletteAction::Settings => self.show_settings = true,
+            PaletteAction::Namespace(namespace) => self.select_namespace(namespace, cx),
+            PaletteAction::Context(context) => self.switch_context(context, cx),
+        }
+        cx.notify();
+    }
     fn render_overlay(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.overlay {
             Overlay::None => None,
@@ -2154,6 +2363,11 @@ impl KubeSparkApp {
                         }
                     }
                 });
+                let port_label = if editor.resource.kind == ResourceKind::Service {
+                    "Service port (resolved to the pod's target port)"
+                } else {
+                    "Remote container port"
+                };
                 let mut body = div()
                     .flex()
                     .flex_col()
@@ -2163,7 +2377,7 @@ impl KubeSparkApp {
                         div()
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("Remote container port"),
+                            .child(port_label),
                     )
                     .child(render_input(
                         "overlay-port-input",
@@ -2716,6 +2930,155 @@ impl KubeSparkApp {
                     }),
                 ))
             }
+            Overlay::Palette(palette) => {
+                let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    match event.keystroke.key.as_str() {
+                        "escape" => {
+                            this.close_overlay();
+                            cx.notify();
+                            return;
+                        }
+                        "enter" => {
+                            this.run_palette_selection(cx);
+                            return;
+                        }
+                        "up" => {
+                            this.move_palette_selection(-1, cx);
+                            return;
+                        }
+                        "down" => {
+                            this.move_palette_selection(1, cx);
+                            return;
+                        }
+                        _ => {}
+                    }
+                    if let Overlay::Palette(palette) = &mut this.overlay {
+                        if palette.query.handle_key(event) {
+                            palette.selected = 0;
+                            cx.notify();
+                        }
+                    }
+                });
+
+                let hover_bg = colors.bg_element_hover;
+                let visible = palette.visible();
+                let rows: Vec<AnyElement> = visible
+                    .iter()
+                    .take(40)
+                    .enumerate()
+                    .map(|(index, entry)| {
+                        let is_selected = index == palette.selected;
+                        let action = entry.action.clone();
+                        div()
+                            .id(SharedString::from(format!("palette-row-{index}")))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_2p5()
+                            .py_2()
+                            .rounded_md()
+                            .cursor(CursorStyle::PointingHand)
+                            .when(is_selected, |element| element.bg(colors.bg_element_active))
+                            .hover(move |style| style.bg(hover_bg))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.run_palette_action(action.clone(), cx);
+                            }))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(colors.text_primary)
+                                    .truncate()
+                                    .child(entry.label.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(entry.hint.clone()),
+                            )
+                            .into_any_element()
+                    })
+                    .collect();
+
+                let empty_message = if palette.query.value().trim().is_empty() {
+                    "Nothing to jump to yet. Connect to a cluster first.".to_string()
+                } else {
+                    format!("No command matches “{}”.", palette.query.value().trim())
+                };
+
+                let list = if rows.is_empty() {
+                    div()
+                        .py_6()
+                        .flex()
+                        .justify_center()
+                        .text_sm()
+                        .text_color(colors.text_muted)
+                        .child(empty_message)
+                        .into_any_element()
+                } else {
+                    div()
+                        .id("palette-list")
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .max_h(px(360.0))
+                        .overflow_y_scroll()
+                        .children(rows)
+                        .into_any_element()
+                };
+
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .w_full()
+                    .child(render_input(
+                        "palette-search",
+                        &palette.query,
+                        &palette.focus,
+                        "Search resources, namespaces and contexts",
+                        colors,
+                        on_key,
+                    ))
+                    .child(list);
+
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("Type to filter · ↑↓ to move · ↵ to open · Esc to close"),
+                    )
+                    .child(ui_secondary_button(
+                        "palette-close",
+                        "Close",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ));
+
+                Some(self.modal_shell(
+                    "Search".to_string(),
+                    "Jump to any screen, namespace or context.".to_string(),
+                    560.0,
+                    None,
+                    colors,
+                    None,
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
             Overlay::Confirm(dialog) => {
                 let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" {
@@ -2987,6 +3350,36 @@ impl KubeSparkApp {
                             .flex()
                             .items_center()
                             .gap_1p5()
+                            .child(
+                                div()
+                                    .id("command-palette-button")
+                                    .h(px(26.0))
+                                    .px_2p5()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1p5()
+                                    .rounded_md()
+                                    .cursor(CursorStyle::PointingHand)
+                                    .text_color(colors.text_secondary)
+                                    .hover({
+                                        let cloned = colors.clone();
+                                        move |style| style.bg(cloned.bg_element_hover)
+                                    })
+                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                        window.prevent_default();
+                                        cx.stop_propagation();
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_command_palette(cx);
+                                    }))
+                                    .child(icons::icon(icons::SEARCH, 13.0, colors.text_secondary))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(if is_macos { "⌘K" } else { "Ctrl K" }),
+                                    ),
+                            )
                             .child(
                                 div()
                                     .id("create-button")
@@ -3791,7 +4184,10 @@ fn format_exec_output(output: &ExecOutput) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{describe_drain, format_exec_output, overlay_status, visible_namespaces};
+    use super::{
+        describe_drain, filter_palette_entries, format_exec_output, overlay_status,
+        visible_namespaces, PaletteAction, PaletteEntry,
+    };
     use crate::kubernetes::admin::{DrainReport, ExecOutput};
     use crate::settings::Theme;
     use crate::theme::ThemeExt;
@@ -3802,6 +4198,46 @@ mod tests {
         let collapsed_sidebar = px(52.0);
         let toolbar_leading = collapsed_sidebar.max(px(116.0));
         assert!(toolbar_leading >= px(116.0));
+    }
+
+    #[test]
+    fn palette_filters_by_label_and_keywords() {
+        let entries = vec![
+            PaletteEntry::new(
+                "Pods".to_string(),
+                "Workloads",
+                "pods workloads",
+                PaletteAction::Dashboard,
+            ),
+            PaletteEntry::new(
+                "Namespace: chesster".to_string(),
+                "Namespace",
+                "namespace chesster",
+                PaletteAction::Dashboard,
+            ),
+            PaletteEntry::new(
+                "Logs".to_string(),
+                "View",
+                "logs view follow",
+                PaletteAction::Dashboard,
+            ),
+        ];
+
+        assert_eq!(filter_palette_entries("", &entries).len(), 3);
+        assert_eq!(filter_palette_entries("pod", &entries).len(), 1);
+        assert_eq!(
+            filter_palette_entries("  CHESS  ", &entries)
+                .first()
+                .map(|entry| entry.label.clone()),
+            Some("Namespace: chesster".to_string())
+        );
+        assert_eq!(
+            filter_palette_entries("workloads", &entries)
+                .first()
+                .map(|entry| entry.label.clone()),
+            Some("Pods".to_string())
+        );
+        assert!(filter_palette_entries("nosuchthing", &entries).is_empty());
     }
 
     #[test]
