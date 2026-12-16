@@ -149,6 +149,58 @@ async fn live_apply_round_trips_a_manifest() -> Result<()> {
 }
 
 #[tokio::test]
+async fn live_service_port_forward_resolves_a_pod() -> Result<()> {
+    if skip() {
+        return Ok(());
+    }
+    let client = KubeClient::new();
+    client.connect().await?;
+
+    let services = client
+        .list_resources(ResourceKind::Service, Some("kube-system"))
+        .await?;
+    // k3s names the cluster DNS service `kube-dns`; upstream clusters call it
+    // `coredns`. Both select a running CoreDNS pod.
+    let Some(service) = services
+        .iter()
+        .find(|service| matches!(service.name.as_str(), "kube-dns" | "coredns"))
+    else {
+        eprintln!("skipping port-forward check: cluster DNS service not found");
+        return Ok(());
+    };
+    let ports = service
+        .metadata
+        .get("spec")
+        .and_then(|spec| spec.get("ports"))
+        .and_then(|ports| ports.as_array())
+        .expect("cluster DNS exposes service ports");
+    // Prefer the metrics port: it is TCP and always open on a healthy pod.
+    let port = ports
+        .iter()
+        .find(|port| port.get("port").and_then(|value| value.as_u64()) == Some(9153))
+        .or_else(|| {
+            ports
+                .iter()
+                .find(|port| port.get("protocol").and_then(|value| value.as_str()) == Some("TCP"))
+        })
+        .or_else(|| ports.first())
+        .and_then(|port| port.get("port"))
+        .and_then(|port| port.as_u64())
+        .expect("cluster DNS exposes a numeric service port") as u16;
+
+    let session = client
+        .start_service_port_forward("kube-system", &service.name, port)
+        .await?;
+    println!(
+        "forwarding localhost:{} to kube-system/{}:{port}",
+        session.local_port, service.name
+    );
+    assert!(session.local_port > 0);
+    session.stop();
+    Ok(())
+}
+
+#[tokio::test]
 async fn live_manifest_delete_removes_the_named_object() -> Result<()> {
     if skip() {
         return Ok(());

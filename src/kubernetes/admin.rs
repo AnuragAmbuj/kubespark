@@ -3,6 +3,7 @@ use k8s_openapi::api::{
     apps::v1::{Deployment, ReplicaSet, StatefulSet},
     core::v1::{Namespace, Node, Pod, Service, ServiceAccount},
 };
+use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use kube::{
     api::{
         ApiResource, AttachParams, DeleteParams, DynamicObject, EvictParams, ListParams, Patch,
@@ -587,12 +588,13 @@ impl KubeClient {
     /// Start a local port-forward to a pod. Returns once the listener is bound.
     /// Forward a local port to whichever running pod currently backs a Service.
     /// Kubernetes has no Service-level port-forward: kubectl resolves the
-    /// selector to a pod first, and so do we.
+    /// selector to a pod first, and so do we. The requested port is the Service
+    /// port; it is mapped to the pod's target port (which may be a named port).
     pub async fn start_service_port_forward(
         &self,
         namespace: &str,
         service: &str,
-        remote_port: u16,
+        service_port: u16,
     ) -> Result<PortForwardSession> {
         let client = self.get_client().await?;
         let services: Api<Service> = Api::namespaced(client.clone(), namespace);
@@ -618,7 +620,7 @@ impl KubeClient {
             .list(&ListParams::default().labels(&label_selector))
             .await
             .with_context(|| format!("Failed to list pods for Service {service}"))?;
-        let pod = list
+        let pod_object = list
             .items
             .iter()
             .find(|pod| {
@@ -627,8 +629,47 @@ impl KubeClient {
                     .and_then(|status| status.phase.as_ref())
                     .is_some_and(|phase| phase == "Running")
             })
-            .and_then(|pod| pod.metadata.name.clone())
             .ok_or_else(|| anyhow!("No running pod currently backs Service {service}"))?;
+        let pod = pod_object
+            .metadata
+            .name
+            .clone()
+            .ok_or_else(|| anyhow!("Service {service} resolved to an unnamed pod"))?;
+
+        let port_spec = service_object
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.ports.as_ref())
+            .and_then(|ports| {
+                ports
+                    .iter()
+                    .find(|port| port.port == i32::from(service_port))
+            })
+            .ok_or_else(|| anyhow!("Service {service} does not expose port {service_port}"))?;
+
+        let remote_port = match port_spec.target_port.as_ref() {
+            Some(IntOrString::Int(target)) if *target > 0 && *target <= i32::from(u16::MAX) => {
+                *target as u16
+            }
+            Some(IntOrString::String(name)) => pod_object
+                .spec
+                .as_ref()
+                .and_then(|spec| spec.containers.iter().find_map(|container| {
+                    container
+                        .ports
+                        .as_ref()?
+                        .iter()
+                        .find(|port| port.name.as_deref() == Some(name.as_str()))
+                        .map(|port| port.container_port as u16)
+                }))
+                .ok_or_else(|| {
+                    anyhow!(
+                        "Service {service} targets named port '{name}', but no running pod exposes it"
+                    )
+                })?,
+            _ => service_port,
+        };
+
         self.start_port_forward(namespace, &pod, remote_port).await
     }
 
