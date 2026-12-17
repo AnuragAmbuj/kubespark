@@ -42,6 +42,11 @@ fn main() {
             ]);
 
             let mut options = TitleBar::window_options();
+            if let Some(titlebar) = options.titlebar.as_mut() {
+                // Center the native traffic lights inside the custom title bar.
+                titlebar.traffic_light_position =
+                    Some(point(px(9.0), kubespark::app::TRAFFIC_LIGHT_Y));
+            }
             options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
                 None,
                 size(px(1400.0), px(900.0)),

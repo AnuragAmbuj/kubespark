@@ -22,6 +22,12 @@ use crate::ui::{
     ResourceListView, Sidebar,
 };
 
+/// Height of the custom title bar shared by the renderer and the window setup.
+pub const TITLEBAR_HEIGHT: Pixels = px(44.0);
+/// macOS traffic-light inset that vertically centers the 14px native buttons
+/// inside the 44px title bar: (44 - 14) / 2 = 15.
+pub const TRAFFIC_LIGHT_Y: Pixels = px(15.0);
+
 pub struct KubeSparkApp {
     kube_client: Arc<KubeClient>,
     active_view: ActiveView,
@@ -3389,7 +3395,7 @@ impl KubeSparkApp {
             );
 
         TitleBar::new()
-            .h(px(44.0))
+            .h(TITLEBAR_HEIGHT)
             .bg(colors.bg_app)
             .border_color(colors.border)
             .text_color(colors.text_primary)
@@ -3407,13 +3413,15 @@ impl KubeSparkApp {
                             .flex_shrink_0()
                             .flex()
                             .items_center()
-                            .justify_between()
                             .gap_2()
-                            .pr(px(10.0))
                             .when(sidebar_zone > px(0.0), |el| {
-                                el.border_r_1().border_color(colors.border)
+                                el.pr(px(10.0)).border_r_1().border_color(colors.border)
                             })
                             .when(!is_macos && sidebar_zone >= px(120.0), |el| el.child(brand))
+                            // Keep the toggle anchored to the sidebar's trailing
+                            // edge so it lines up with the sidebar content inset
+                            // and the divider below, with or without a brand.
+                            .child(div().flex_1())
                             .when(sidebar_zone >= px(36.0), |el| {
                                 el.child(Self::sidebar_toggle_button(cx, colors))
                             }),
@@ -3426,8 +3434,7 @@ impl KubeSparkApp {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .pl(px(16.0))
-                            .pr(px(12.0))
+                            .px_5()
                             .child(
                                 div()
                                     .flex()
@@ -4365,6 +4372,15 @@ mod tests {
     use crate::settings::Theme;
     use crate::theme::ThemeExt;
     use gpui::px;
+
+    #[::core::prelude::v1::test]
+    fn traffic_lights_center_in_the_titlebar() {
+        // Native macOS traffic-light buttons are 14px tall.
+        assert_eq!(
+            super::TRAFFIC_LIGHT_Y + px(7.0),
+            super::TITLEBAR_HEIGHT / 2.0
+        );
+    }
 
     #[::core::prelude::v1::test]
     fn titlebar_sidebar_zone_aligns_with_the_sidebar_divider() {
