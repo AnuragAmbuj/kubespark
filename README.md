@@ -35,15 +35,10 @@
   <br><em>Cluster Overview — health gauges, recent events and live Top Pods / Node Usage charts from metrics-server</em>
 </p>
 
-| | |
-|---|---|
-| ![Pods list](assets/screenshots/pods.png) **Pods** — workloads across namespaces with status, restarts and age | ![Filtered pods](assets/screenshots/pods-filter.png) **Filter** — instant client-side search by name, namespace or status |
-| ![Pod inspector](assets/screenshots/pod-detail.png) **Inspector** — Summary, YAML and Logs tabs with pod actions | ![Deployments](assets/screenshots/deployments.png) **Deployments** — workloads view |
-| ![Deployment inspector](assets/screenshots/deployment-detail.png) **Deployment actions** — Restart Rollout, Scale Replicas, Rollback Revision | ![Services](assets/screenshots/services.png) **Services** — network resources |
-| ![Exec dialog](assets/screenshots/exec.png) **Exec Command** — run a command in a container and capture output | ![Port forward](assets/screenshots/port-forward.png) **Port Forward** — bind a local port through the API server |
-| ![API Catalog types](assets/screenshots/api-catalog.png) **API Catalog** — every API type reported by the server, including CRDs | ![API Catalog objects](assets/screenshots/catalog-objects.png) **Catalog objects** — browse and filter objects of any type |
-| ![Command palette](assets/screenshots/command-palette.png) **Command Palette** — jump to screens, namespaces and contexts (Double Shift or ⌘K) | ![Manifest editor](assets/screenshots/manifest-editor.png) **Create Resources** — apply single or multi-document YAML with validation |
-| ![Settings panel](assets/screenshots/settings.png) **Settings** — themes, sidebar options and Kubernetes preferences | ![Collapsed sidebar](assets/screenshots/collapsed.png) **Collapsed sidebar** — bold, family-tinted icons keep every resource kind recognizable |
+<p align="center">
+  <img src="assets/screenshots/collapsed.png" alt="KubeSpark collapsed sidebar with bold resource icons" width="100%">
+  <br><em>Collapsed sidebar — every resource kind keeps its own bold, family-tinted icon</em>
+</p>
 
 ## Features
 
