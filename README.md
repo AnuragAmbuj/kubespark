@@ -210,7 +210,7 @@ tests/                   # live-cluster integration tests
 
 ### Documentation site
 
-The product website and detailed guides live in [`docs/`](docs/) and are deployed to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
+The product website and detailed guides live in [`docs/`](docs/) and are published with GitHub Pages from the `master` branch `/docs` folder:
 
 - [Home](https://anuragambuj.github.io/kubespark/)
 - [Features](https://anuragambuj.github.io/kubespark/features.html)
