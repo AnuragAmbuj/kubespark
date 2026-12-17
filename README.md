@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://anuragambuj.github.io/kubespark/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-22C55E?style=flat-square" alt="Documentation"></a>
   <a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3282F6?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-334155?style=flat-square" alt="Platforms">
   <img src="https://img.shields.io/badge/Rust-2021%20edition-FF8800?style=flat-square" alt="Rust 2021">
@@ -27,8 +26,6 @@
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
 - **Keyboard-first** — a command palette (⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
 - **Polished by default** — seven built-in themes, a collapsible resizable sidebar, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
-
-**Full documentation website:** <https://anuragambuj.github.io/kubespark/> (source in [`docs/`](docs/))
 
 ## Screenshots
 
@@ -107,7 +104,7 @@ The launcher scripts build a complete native application bundle with the KubeSpa
 ./run-app-linux.sh release
 ```
 
-Install the required system libraries first — see **[INSTALL.md](INSTALL.md)** or the [installation guide](https://anuragambuj.github.io/kubespark/installation.html) (Ubuntu/Debian, Fedora/RHEL and Arch commands).
+Install the required system libraries first — see **[INSTALL.md](INSTALL.md)** (Ubuntu/Debian, Fedora/RHEL and Arch commands).
 
 **Windows** — produces `dist\windows\<mode>\KubeSpark\KubeSpark.exe` with the icon and version metadata embedded via `build.rs`:
 
@@ -149,7 +146,7 @@ Settings are stored as JSON at `<config_dir>/kubespark/settings.json`:
 | Palette move / open | `↑` `↓` / `↵` | `↑` `↓` / `↵` |
 | Close palette, dialog or editor | `Esc` | `Esc` |
 
-See the [configuration reference](https://anuragambuj.github.io/kubespark/configuration.html) for the full settings schema and defaults.
+See [SETTINGS.md](SETTINGS.md) for the full settings schema and defaults.
 
 ## App Icon
 
@@ -202,21 +199,10 @@ assets/
 ├── app-icon/            # SVG logo sources + .icns, .ico, PNG icon set
 ├── icons/               # embedded SVG UI icons
 └── screenshots/         # README screenshots
-docs/                    # GitHub Pages documentation site
 packaging/linux/         # desktop entry
 scripts/                 # icon generation
 tests/                   # live-cluster integration tests
 ```
-
-### Documentation site
-
-The product website and detailed guides live in [`docs/`](docs/) and are published with GitHub Pages from the `master` branch `/docs` folder:
-
-- [Home](https://anuragambuj.github.io/kubespark/)
-- [Features](https://anuragambuj.github.io/kubespark/features.html)
-- [Installation](https://anuragambuj.github.io/kubespark/installation.html)
-- [Configuration](https://anuragambuj.github.io/kubespark/configuration.html)
-- [Architecture](https://anuragambuj.github.io/kubespark/architecture.html)
 
 ## License
 
