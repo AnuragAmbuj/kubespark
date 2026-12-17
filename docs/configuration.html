@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration — KubeSpark</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="KubeSpark icon">
+        <span>Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="installation.html">Install</a>
+        <a href="configuration.html" class="active">Configuration</a>
+        <a href="architecture.html">Architecture</a>
+        <a class="gh" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="container">
+      <div class="page-header">
+        <span class="eyebrow">Reference</span>
+        <h1>Configuration</h1>
+        <p>Kubeconfig, keyboard shortcuts, settings persisted to disk and the complete <code>settings.json</code> schema.</p>
+      </div>
+      <div class="doc-layout">
+        <aside class="toc">
+          <div class="toc-title">On this page</div>
+          <a href="#kubeconfig">Kubeconfig</a>
+          <a href="#shortcuts">Keyboard shortcuts</a>
+          <a href="#settings-ui">Settings panel</a>
+          <a href="#settings-file">Settings file</a>
+          <a href="#schema">Schema &amp; defaults</a>
+          <a href="#themes">Themes</a>
+          <a href="#palette">Command palette</a>
+        </aside>
+        <div class="doc-content">
+          <h2 id="kubeconfig">Kubeconfig &amp; contexts</h2>
+          <p>KubeSpark uses the standard kubeconfig resolution from the kube-rs client: <code>~/.kube/config</code> by default, or the path in the <code>KUBECONFIG</code> environment variable. The sidebar's context picker lists every context in the kubeconfig and switches the active cluster (and refreshes all data) without restarting.</p>
+          <p>A <strong>namespace picker</strong> sits above the navigation; choose a specific namespace or <em>All Namespaces</em>. <em>Show System Namespaces</em> in Settings controls whether <code>kube-system</code> and <code>kube-public</code> appear in namespace filters.</p>
+
+          <h2 id="shortcuts">Keyboard shortcuts</h2>
+          <table>
+            <thead><tr><th>Action</th><th>macOS</th><th>Linux / Windows</th></tr></thead>
+            <tbody>
+              <tr><td>Open command palette / search</td><td><code>⌘K</code></td><td><code>Ctrl+K</code></td></tr>
+              <tr><td>Open Settings</td><td><code>⌘,</code></td><td><code>Ctrl+,</code></td></tr>
+              <tr><td>Quit</td><td><code>⌘Q</code></td><td><code>Ctrl+Q</code></td></tr>
+              <tr><td>Apply manifest (in Create Resources)</td><td><code>⌘↵</code></td><td><code>Ctrl+↵</code></td></tr>
+              <tr><td>Move selection in palette</td><td colspan="2"><code>↑</code> / <code>↓</code></td></tr>
+              <tr><td>Run palette entry / submit dialog</td><td colspan="2"><code>↵</code></td></tr>
+              <tr><td>Close palette / dialog / inline editor</td><td colspan="2"><code>Esc</code></td></tr>
+            </tbody>
+          </table>
+
+          <h2 id="settings-ui">Settings panel</h2>
+          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button in the title bar. Changes are saved automatically; <strong>Done</strong> closes the panel and <strong>Reset to Defaults</strong> restores every value.</p>
+          <ul>
+            <li><strong>Theme</strong> — seven built-in themes (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast). The toolbar theme button also cycles themes.</li>
+            <li><strong>Sidebar &amp; Window</strong> — Translucent Sidebar (macOS vibrancy-style glass behind the navigation), Sidebar Icons.</li>
+            <li><strong>Kubernetes</strong> — Show System Namespaces, Auto-Refresh Interval (Off / 5s / 15s / 30s / 60s).</li>
+          </ul>
+          <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
+          <p class="cap">Settings panel showing themes and sidebar options</p>
+
+          <h2 id="settings-file">Settings file</h2>
+          <p>Settings are stored as JSON in the platform config directory under <code>kubespark/settings.json</code>:</p>
+          <table>
+            <thead><tr><th>Platform</th><th>Path</th></tr></thead>
+            <tbody>
+              <tr><td>macOS</td><td><code>~/Library/Application Support/kubespark/settings.json</code></td></tr>
+              <tr><td>Linux</td><td><code>~/.config/kubespark/settings.json</code></td></tr>
+              <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
+            </tbody>
+          </table>
+          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
+
+          <h2 id="schema">Schema &amp; defaults</h2>
+          <pre><code>{
+  "appearance": {
+    "glassomorphism_enabled": true,
+    "blur_intensity": 20.0,
+    "glass_opacity": 0.85,
+    "theme": "Dark",
+    "ui_font_size": 13.0,
+    "code_font_size": 12.0,
+    "ui_font_family": "'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif",
+    "code_font_family": "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace",
+    "show_sidebar_icons": true,
+    "sidebar_width": 220.0,
+    "animations_enabled": true,
+    "animation_duration": 200,
+    "sidebar_collapsed": false
+  },
+  "kubernetes": {
+    "auto_refresh_interval": 30,
+    "default_namespace": "default",
+    "show_system_namespaces": true,
+    "max_items_per_page": 100,
+    "watch_mode_enabled": true,
+    "kubeconfig_path": "",
+    "context": "default",
+    "show_metrics": true,
+    "enable_notifications": true
+  },
+  "editor": {
+    "syntax_highlighting": true,
+    "show_line_numbers": true,
+    "tab_size": 2,
+    "use_spaces": true,
+    "yaml_validation": true,
+    "word_wrap": false,
+    "show_whitespace": false
+  },
+  "window": {
+    "remember_window_state": true,
+    "start_fullscreen": false,
+    "show_traffic_lights": true,
+    "traffic_light_x": 20.0,
+    "traffic_light_y": 24.0,
+    "transparent_titlebar": true,
+    "show_status_bar": true
+  }
+}</code></pre>
+          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme.</p>
+
+          <h2 id="themes">Themes</h2>
+          <table>
+            <thead><tr><th>Name</th><th>Serialized value</th><th>Mood</th></tr></thead>
+            <tbody>
+              <tr><td>Obsidian Dark</td><td><code>Dark</code></td><td>Default. Slate-950 OLED surfaces with green accent (<code>#22C55E</code>).</td></tr>
+              <tr><td>Alabaster Light</td><td><code>Light</code></td><td>Light slate surfaces with the same green accent.</td></tr>
+              <tr><td>Tokyo Night</td><td><code>TokyoNight</code></td><td>Deep navy with blue accent.</td></tr>
+              <tr><td>Catppuccin Mocha</td><td><code>CatppuccinMocha</code></td><td>Soft mauve dark palette.</td></tr>
+              <tr><td>Dracula</td><td><code>Dracula</code></td><td>Purple-tinted dark palette.</td></tr>
+              <tr><td>Nord</td><td><code>Nord</code></td><td>Arctic blue-grey palette.</td></tr>
+              <tr><td>High Contrast</td><td><code>HighContrast</code></td><td>Maximum legibility, yellow accent.</td></tr>
+            </tbody>
+          </table>
+
+          <h2 id="palette">Command palette</h2>
+          <p><code>⌘K</code> / <code>Ctrl+K</code> focuses the palette input. Type to fuzzy-filter screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run the highlighted entry, and <code>Esc</code> to dismiss. The palette button in the toolbar (magnifier with <code>⌘K</code>) opens the same overlay.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="inner">
+      <div>© 2026 KubeSpark · MIT License · Built in Rust with GPUI</div>
+      <div class="footer-links">
+        <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="features.html">Features</a>
+        <a href="installation.html">Install</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

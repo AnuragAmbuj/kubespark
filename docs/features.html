@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features — KubeSpark</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="KubeSpark icon">
+        <span>Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav">
+        <a href="index.html">Home</a>
+        <a href="features.html" class="active">Features</a>
+        <a href="installation.html">Install</a>
+        <a href="configuration.html">Configuration</a>
+        <a href="architecture.html">Architecture</a>
+        <a class="gh" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="container">
+      <div class="page-header">
+        <span class="eyebrow">Product tour</span>
+        <h1>Features</h1>
+        <p>KubeSpark wraps the Kubernetes API in a fast, native interface designed for day-to-day cluster operations.</p>
+      </div>
+      <div class="doc-layout">
+        <aside class="toc">
+          <div class="toc-title">On this page</div>
+          <a href="#dashboard">Cluster Overview</a>
+          <a href="#browser">Resource Browser</a>
+          <a href="#inspector">Inspector &amp; Actions</a>
+          <a href="#actions">Admin Operations</a>
+          <a href="#manifests">Manifest Editing</a>
+          <a href="#catalog">API Catalog</a>
+          <a href="#palette">Command Palette</a>
+          <a href="#themes">Themes &amp; Layout</a>
+          <a href="#gallery">All screenshots</a>
+        </aside>
+        <div class="doc-content">
+          <h2 id="dashboard">Cluster Overview</h2>
+          <p>The landing screen summarises the selected context: node readiness, pod counts, namespaces, recent events and live resource usage. When <strong>metrics-server</strong> is available, KubeSpark shows <strong>Top Pods by CPU</strong> and <strong>Top Nodes by CPU</strong> with CPU and memory values; otherwise it shows a clear empty state. Data refreshes automatically on the interval chosen in Settings.</p>
+          <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster overview">
+          <p class="cap">Cluster Overview with metrics-server data</p>
+
+          <h2 id="browser">Resource Browser</h2>
+          <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups:</p>
+          <ul>
+            <li><strong>Workloads</strong> — Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets</li>
+            <li><strong>Network</strong> — Services, Ingresses, NetworkPolicies</li>
+            <li><strong>Config &amp; Storage</strong> — ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses</li>
+            <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
+            <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
+          </ul>
+          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.</p>
+          <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
+          <p class="cap">Instant client-side filtering by name, namespace or status</p>
+
+          <h2 id="inspector">Inspector &amp; Actions</h2>
+          <p>Selecting a row opens a right-hand inspector with three tabs:</p>
+          <ul>
+            <li><strong>Summary</strong> — metadata, labels, status and key fields</li>
+            <li><strong>YAML</strong> — the live object rendered as YAML</li>
+            <li><strong>Logs</strong> — container logs for pods, with follow support</li>
+          </ul>
+          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step).</p>
+          <img class="doc-shot" src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector">
+          <p class="cap">Pod inspector with contextual actions</p>
+          <img class="doc-shot" src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail inspector">
+          <p class="cap">Deployments expose Restart Rollout, Scale Replicas and Rollback Revision in the inspector</p>
+
+          <h2 id="actions">Admin Operations</h2>
+          <p>KubeSpark performs mutations through the Kubernetes API and reports API errors inline in the dialog:</p>
+          <table>
+            <thead><tr><th>Operation</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td>Scale</td><td>Scales Deployments, StatefulSets, ReplicaSets and other scalable workloads; validates the replica count and confirms the result.</td></tr>
+              <tr><td>Exec</td><td>Runs a command in a pod container and displays stdout/stderr in a result panel.</td></tr>
+              <tr><td>Port Forward</td><td>Opens an ephemeral local listener tunnelled to a pod or service port through the API server.</td></tr>
+              <tr><td>Logs</td><td>Fetches container logs and can follow them live from the inspector Logs tab.</td></tr>
+              <tr><td>Restart / Rollout undo</td><td>Restarts workloads and rolls back Deployments to a previous revision.</td></tr>
+              <tr><td>Node operations</td><td>Cordons, uncordons and drains nodes with a structured drain report.</td></tr>
+              <tr><td>Delete</td><td>Deletes any resource after a confirmation dialog; multi-document manifests can be deleted together.</td></tr>
+            </tbody>
+          </table>
+          <img class="doc-shot" src="assets/screenshots/port-forward.jpg" alt="Port forward dialog">
+          <p class="cap">Port Forward dialog with inline validation</p>
+          <img class="doc-shot" src="assets/screenshots/exec.jpg" alt="Exec command dialog">
+          <p class="cap">Exec Command inside a running container</p>
+
+          <h2 id="manifests">Manifest Editing</h2>
+          <p><strong>+ Create</strong> opens a YAML editor pre-filled with a Deployment example. Paste or write one or more documents, then apply with <code>⌘↵</code> / <code>Ctrl+↵</code>. KubeSpark parses each document, validates identity fields, shows a summary of what will be created or updated, and surfaces API server validation errors without closing the editor. Use <strong>Edit YAML</strong> on any resource to modify it in place, and the API Catalog to edit arbitrary objects.</p>
+          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor">
+          <p class="cap">Create Resources manifest editor</p>
+
+          <h2 id="catalog">API Catalog</h2>
+          <p>The API Catalog discovers every resource type the current cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.</p>
+          <img class="doc-shot" src="assets/screenshots/api-catalog.jpg" alt="API Catalog types">
+          <p class="cap">API Catalog — discovered API types</p>
+          <img class="doc-shot" src="assets/screenshots/catalog-objects.jpg" alt="API Catalog objects">
+          <p class="cap">Objects of a type across namespaces, ready to edit</p>
+
+          <h2 id="palette">Command Palette</h2>
+          <p>Press <code>⌘K</code> (macOS) or <code>Ctrl+K</code> to open the search palette. It fuzzy-filters screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run, and <code>Esc</code> to close.</p>
+          <img class="doc-shot" src="assets/screenshots/command-palette.jpg" alt="Command palette">
+          <p class="cap">Search palette filtering for services</p>
+
+          <h2 id="themes">Themes &amp; Layout</h2>
+          <p>The default <strong>Obsidian Dark</strong> theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Seven themes are built in and switch live from Settings or the toolbar theme button:</p>
+          <p><span class="pill">Obsidian Dark</span><span class="pill blue">Alabaster Light</span><span class="pill orange">Tokyo Night</span><span class="pill">Catppuccin Mocha</span><span class="pill">Dracula</span><span class="pill blue">Nord</span><span class="pill">High Contrast</span></p>
+          <ul>
+            <li>Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows.</li>
+            <li>Collapsible sidebar rail and draggable, persisted sidebar width.</li>
+            <li>Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code.</li>
+            <li>Window state: 1400×900 default, minimum 800×600.</li>
+          </ul>
+          <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
+          <p class="cap">Settings — themes, sidebar, Kubernetes preferences</p>
+          <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
+          <p class="cap">The sidebar collapses into a compact icon rail; resource kinds remain available at a glance</p>
+
+          <h2 id="gallery">All screenshots</h2>
+          <div class="gallery">
+            <figure class="shot"><a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Dashboard"></a><figcaption>Cluster Overview</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a><figcaption>Pods</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a><figcaption>Pods filtered</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail"></a><figcaption>Pod inspector</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/deployments.jpg"><img src="assets/screenshots/deployments.jpg" alt="Deployments"></a><figcaption>Deployments</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a><figcaption>Deployment inspector</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a><figcaption>Collapsed sidebar</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a><figcaption>Services</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/exec.jpg"><img src="assets/screenshots/exec.jpg" alt="Exec"></a><figcaption>Exec Command</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward"></a><figcaption>Port Forward</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a><figcaption>API Catalog</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/catalog-objects.jpg"><img src="assets/screenshots/catalog-objects.jpg" alt="Catalog objects"></a><figcaption>Catalog objects</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a><figcaption>Command Palette</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Manifest editor"></a><figcaption>Manifest editor</figcaption></figure>
+            <figure class="shot"><a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings"></a><figcaption>Settings</figcaption></figure>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="inner">
+      <div>© 2026 KubeSpark · MIT License · Built in Rust with GPUI</div>
+      <div class="footer-links">
+        <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="features.html">Features</a>
+        <a href="installation.html">Install</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
