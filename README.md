@@ -24,7 +24,7 @@
 - **Native & fast** — rendered by GPUI (the UI framework behind Zed), running on a Tokio async runtime with a kube-rs API layer.
 - **Complete resource coverage** — 26 built-in Kubernetes resource kinds plus an API Catalog that discovers every type (including CRDs) the cluster serves.
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
-- **Keyboard-first** — a command palette (⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
+- **Keyboard-first** — a command palette (Double Shift, or ⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
 - **Polished by default** — seven built-in themes, a collapsible resizable sidebar, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
 
 ## Screenshots
@@ -41,7 +41,7 @@
 | ![Deployment inspector](assets/screenshots/deployment-detail.png) **Deployment actions** — Restart Rollout, Scale Replicas, Rollback Revision | ![Services](assets/screenshots/services.png) **Services** — network resources |
 | ![Exec dialog](assets/screenshots/exec.png) **Exec Command** — run a command in a container and capture output | ![Port forward](assets/screenshots/port-forward.png) **Port Forward** — bind a local port through the API server |
 | ![API Catalog types](assets/screenshots/api-catalog.png) **API Catalog** — every API type reported by the server, including CRDs | ![API Catalog objects](assets/screenshots/catalog-objects.png) **Catalog objects** — browse and filter objects of any type |
-| ![Command palette](assets/screenshots/command-palette.png) **Command Palette** — jump to screens, namespaces and contexts (⌘K) | ![Manifest editor](assets/screenshots/manifest-editor.png) **Create Resources** — apply single or multi-document YAML with validation |
+| ![Command palette](assets/screenshots/command-palette.png) **Command Palette** — jump to screens, namespaces and contexts (Double Shift or ⌘K) | ![Manifest editor](assets/screenshots/manifest-editor.png) **Create Resources** — apply single or multi-document YAML with validation |
 | ![Settings panel](assets/screenshots/settings.png) **Settings** — themes, sidebar options and Kubernetes preferences | ![Collapsed sidebar](assets/screenshots/collapsed.png) **Collapsed sidebar** — compact icon rail preserves quick navigation |
 
 ## Features
@@ -74,7 +74,7 @@
 - **API Catalog** uses Kubernetes discovery to list every API type the cluster exposes (core, groups and CRDs), lets you drill into objects across all namespaces, filter them, and edit their manifests.
 
 ### Command Palette & Themes
-- **Search palette** (⌘K / Ctrl+K) fuzzy-filters screens, actions, namespaces and contexts; navigate with ↑/↓, open with ↵, close with Esc.
+- **Search palette** (double-tap Shift, or ⌘K / Ctrl+K) fuzzy-filters screens, actions, namespaces and contexts; navigate with ↑/↓, open with ↵, close with Esc.
 - **7 built-in themes**: Obsidian Dark (default, slate + green accent), Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast. Switch from Settings or the toolbar theme button.
 - **Settings panel** (⌘, / Ctrl+,): theme picker, translucent sidebar, sidebar icons, show system namespaces, auto-refresh interval; changes save automatically and **Reset to Defaults** restores everything.
 
@@ -139,7 +139,7 @@ Settings are stored as JSON at `<config_dir>/kubespark/settings.json`:
 
 | Action | macOS | Linux / Windows |
 |---|---|---|
-| Command palette / search | `⌘K` | `Ctrl+K` |
+| Command palette / search | `Double Shift` or `⌘K` | `Double Shift` or `Ctrl+K` |
 | Settings | `⌘,` | `Ctrl+,` |
 | Quit | `⌘Q` | `Ctrl+Q` |
 | Apply manifest | `⌘↵` | `Ctrl+↵` |

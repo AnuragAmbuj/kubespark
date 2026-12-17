@@ -1,6 +1,9 @@
 #![recursion_limit = "256"]
 
-gpui::actions!(kubespark, [ToggleSettings, ToggleCommandPalette]);
+gpui::actions!(
+    kubespark,
+    [ToggleSettings, ToggleCommandPalette, OpenCommandPalette]
+);
 
 pub mod app;
 pub mod kubernetes;

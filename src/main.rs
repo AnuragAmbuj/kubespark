@@ -4,7 +4,7 @@ use gpui::component::{Theme, ThemeMode, TitleBar};
 use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
-use kubespark::{ToggleCommandPalette, ToggleSettings};
+use kubespark::{OpenCommandPalette, ToggleCommandPalette, ToggleSettings};
 use std::sync::Arc;
 
 actions!(kubespark, [Quit]);
@@ -44,6 +44,9 @@ fn main() {
                 KeyBinding::new("ctrl-,", ToggleSettings, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
+                // Double-tap Shift opens the palette. GPUI turns a standalone
+                // Shift tap into a "shift" keystroke, so two taps form a chord.
+                KeyBinding::new("shift shift", OpenCommandPalette, None),
             ]);
 
             let mut options = TitleBar::window_options();

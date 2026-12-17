@@ -384,6 +384,13 @@ impl KubeSparkApp {
             });
         });
         let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenCommandPalette, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.open_command_palette_shortcut(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
         App::on_action(&mut *cx, move |_: &crate::ToggleSettings, cx| {
             let _ = weak_actions.update(cx, |app, cx| {
                 app.toggle_settings();
@@ -1984,6 +1991,17 @@ impl KubeSparkApp {
         )
         .detach();
     }
+
+    /// Double-tapping Shift opens the palette without closing it when it is
+    /// already visible and without stacking on another modal.
+    fn open_command_palette_shortcut(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.overlay, Overlay::None) {
+            return;
+        }
+        self.show_settings = false;
+        self.open_command_palette(cx);
+    }
+
     fn toggle_command_palette(&mut self, cx: &mut Context<Self>) {
         if matches!(self.overlay, Overlay::Palette(_)) {
             self.close_overlay();
@@ -3490,9 +3508,9 @@ impl KubeSparkApp {
                                                     .text_xs()
                                                     .text_color(colors.text_muted)
                                                     .child(if is_macos {
-                                                        "⌘K"
+                                                        "⇧⇧ / ⌘K"
                                                     } else {
-                                                        "Ctrl K"
+                                                        "⇧⇧ / Ctrl K"
                                                     }),
                                             ),
                                     )
