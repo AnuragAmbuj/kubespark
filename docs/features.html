@@ -66,9 +66,9 @@
         </aside>
         <div class="doc-content">
           <h2 id="dashboard">Cluster Overview</h2>
-          <p>The landing screen summarises the selected context: node readiness, pod counts, namespaces, recent events and live resource usage. When <strong>metrics-server</strong> is available, KubeSpark shows <strong>Top Pods by CPU</strong> and <strong>Top Nodes by CPU</strong> with CPU and memory values; otherwise it shows a clear empty state. Data refreshes automatically on the interval chosen in Settings.</p>
+          <p>The landing screen summarises the selected context with counts for nodes, pods, namespaces and recent events, then <strong>Cluster Health</strong> donut gauges for pod readiness, node readiness and cluster CPU/memory against allocatable capacity. When <strong>metrics-server</strong> is available, <strong>Top Pods</strong> and <strong>Node Usage</strong> charts plot live CPU and memory with hover tooltips; otherwise they show a clear empty state. Data refreshes automatically on the interval chosen in Settings.</p>
           <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster overview">
-          <p class="cap">Cluster Overview with metrics-server data</p>
+          <p class="cap">Cluster Health gauges, Top Pods and Node Usage charts from metrics-server</p>
 
           <h2 id="browser">Resource Browser</h2>
           <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups:</p>
@@ -79,7 +79,7 @@
             <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
             <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
           </ul>
-          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.</p>
+          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind has its own bold, family-tinted icon. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.</p>
           <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
           <p class="cap">Instant client-side filtering by name, namespace or status</p>
 
@@ -137,14 +137,14 @@
           <p><span class="pill">Obsidian Dark</span><span class="pill blue">Alabaster Light</span><span class="pill orange">Tokyo Night</span><span class="pill">Catppuccin Mocha</span><span class="pill">Dracula</span><span class="pill blue">Nord</span><span class="pill">High Contrast</span></p>
           <ul>
             <li>Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows.</li>
-            <li>Collapsible sidebar rail and draggable, persisted sidebar width.</li>
+            <li>Collapsible sidebar rail with a unique bold icon for every resource kind, plus a draggable, persisted sidebar width.</li>
             <li>Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code.</li>
             <li>Window state: 1400×900 default, minimum 800×600.</li>
           </ul>
           <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
           <p class="cap">Settings — themes, sidebar, Kubernetes preferences</p>
           <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
-          <p class="cap">The sidebar collapses into a compact icon rail; resource kinds remain available at a glance</p>
+          <p class="cap">The sidebar collapses into a compact icon rail; bold, family-tinted glyphs keep each resource kind recognizable at a glance</p>
 
           <h2 id="gallery">All screenshots</h2>
           <div class="plates">

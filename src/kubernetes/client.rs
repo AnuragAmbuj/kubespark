@@ -23,6 +23,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+use super::admin::{parse_cpu, parse_memory};
 use super::{ClusterEvent, ClusterOverview, ResourceItem, ResourceKind, WatchEvent};
 
 #[derive(Clone)]
@@ -153,6 +154,22 @@ impl KubeClient {
                     == Some("Running")
             })
             .count();
+        let (cpu_capacity_millicores, memory_capacity_bytes) =
+            nodes
+                .items
+                .iter()
+                .fold((0u64, 0u64), |(cpu, memory), node| {
+                    let allocatable = node.status.as_ref().and_then(|s| s.allocatable.as_ref());
+                    let node_cpu = allocatable
+                        .and_then(|values| values.get("cpu"))
+                        .map(|quantity| parse_cpu(&quantity.0))
+                        .unwrap_or(0);
+                    let node_memory = allocatable
+                        .and_then(|values| values.get("memory"))
+                        .map(|quantity| parse_memory(&quantity.0))
+                        .unwrap_or(0);
+                    (cpu + node_cpu, memory + node_memory)
+                });
 
         let (recent_events, events_error) = match events {
             Ok(events) => {
@@ -204,6 +221,8 @@ impl KubeClient {
             total_pods: pods.items.len(),
             running_pods,
             namespace_count: namespaces.items.len(),
+            cpu_capacity_millicores,
+            memory_capacity_bytes,
             recent_events,
             events_error,
         })

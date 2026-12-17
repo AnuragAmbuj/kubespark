@@ -12,11 +12,30 @@ pub const CHEVRON_UP: &str = "icons/chevron-up.svg";
 pub const DASHBOARD: &str = "icons/dashboard.svg";
 pub const POD: &str = "icons/pod.svg";
 pub const DEPLOYMENT: &str = "icons/deployment.svg";
+pub const STATEFULSET: &str = "icons/statefulset.svg";
+pub const DAEMONSET: &str = "icons/daemonset.svg";
+pub const REPLICASET: &str = "icons/replicaset.svg";
+pub const JOB: &str = "icons/job.svg";
+pub const CRONJOB: &str = "icons/cronjob.svg";
+pub const HPA: &str = "icons/hpa.svg";
+pub const PDB: &str = "icons/pdb.svg";
 pub const SERVICE: &str = "icons/service.svg";
 pub const INGRESS: &str = "icons/ingress.svg";
+pub const NETWORK_POLICY: &str = "icons/networkpolicy.svg";
 pub const CONFIG: &str = "icons/config.svg";
 pub const SECRET: &str = "icons/secret.svg";
 pub const STORAGE: &str = "icons/storage.svg";
+pub const PERSISTENT_VOLUME: &str = "icons/persistentvolume.svg";
+pub const PERSISTENT_VOLUME_CLAIM: &str = "icons/persistentvolumeclaim.svg";
+pub const STORAGE_CLASS: &str = "icons/storageclass.svg";
+pub const SERVICE_ACCOUNT: &str = "icons/serviceaccount.svg";
+pub const ROLE: &str = "icons/role.svg";
+pub const ROLE_BINDING: &str = "icons/rolebinding.svg";
+pub const CLUSTER_ROLE: &str = "icons/clusterrole.svg";
+pub const CLUSTER_ROLE_BINDING: &str = "icons/clusterrolebinding.svg";
+pub const EVENT: &str = "icons/event.svg";
+pub const CRD: &str = "icons/crd.svg";
+pub const CATALOG: &str = "icons/catalog.svg";
 pub const NODE: &str = "icons/node.svg";
 pub const NAMESPACE: &str = "icons/namespace.svg";
 pub const THEME: &str = "icons/theme.svg";
@@ -55,11 +74,34 @@ impl AssetSource for EmbeddedAssets {
             DASHBOARD => Some(include_bytes!("../../assets/icons/dashboard.svg")),
             POD => Some(include_bytes!("../../assets/icons/pod.svg")),
             DEPLOYMENT => Some(include_bytes!("../../assets/icons/deployment.svg")),
+            STATEFULSET => Some(include_bytes!("../../assets/icons/statefulset.svg")),
+            DAEMONSET => Some(include_bytes!("../../assets/icons/daemonset.svg")),
+            REPLICASET => Some(include_bytes!("../../assets/icons/replicaset.svg")),
+            JOB => Some(include_bytes!("../../assets/icons/job.svg")),
+            CRONJOB => Some(include_bytes!("../../assets/icons/cronjob.svg")),
+            HPA => Some(include_bytes!("../../assets/icons/hpa.svg")),
+            PDB => Some(include_bytes!("../../assets/icons/pdb.svg")),
             SERVICE => Some(include_bytes!("../../assets/icons/service.svg")),
             INGRESS => Some(include_bytes!("../../assets/icons/ingress.svg")),
+            NETWORK_POLICY => Some(include_bytes!("../../assets/icons/networkpolicy.svg")),
             CONFIG => Some(include_bytes!("../../assets/icons/config.svg")),
             SECRET => Some(include_bytes!("../../assets/icons/secret.svg")),
             STORAGE => Some(include_bytes!("../../assets/icons/storage.svg")),
+            PERSISTENT_VOLUME => Some(include_bytes!("../../assets/icons/persistentvolume.svg")),
+            PERSISTENT_VOLUME_CLAIM => Some(include_bytes!(
+                "../../assets/icons/persistentvolumeclaim.svg"
+            )),
+            STORAGE_CLASS => Some(include_bytes!("../../assets/icons/storageclass.svg")),
+            SERVICE_ACCOUNT => Some(include_bytes!("../../assets/icons/serviceaccount.svg")),
+            ROLE => Some(include_bytes!("../../assets/icons/role.svg")),
+            ROLE_BINDING => Some(include_bytes!("../../assets/icons/rolebinding.svg")),
+            CLUSTER_ROLE => Some(include_bytes!("../../assets/icons/clusterrole.svg")),
+            CLUSTER_ROLE_BINDING => {
+                Some(include_bytes!("../../assets/icons/clusterrolebinding.svg"))
+            }
+            EVENT => Some(include_bytes!("../../assets/icons/event.svg")),
+            CRD => Some(include_bytes!("../../assets/icons/crd.svg")),
+            CATALOG => Some(include_bytes!("../../assets/icons/catalog.svg")),
             NODE => Some(include_bytes!("../../assets/icons/node.svg")),
             NAMESPACE => Some(include_bytes!("../../assets/icons/namespace.svg")),
             THEME => Some(include_bytes!("../../assets/icons/theme.svg")),
@@ -80,11 +122,30 @@ impl AssetSource for EmbeddedAssets {
             DASHBOARD.into(),
             POD.into(),
             DEPLOYMENT.into(),
+            STATEFULSET.into(),
+            DAEMONSET.into(),
+            REPLICASET.into(),
+            JOB.into(),
+            CRONJOB.into(),
+            HPA.into(),
+            PDB.into(),
             SERVICE.into(),
             INGRESS.into(),
+            NETWORK_POLICY.into(),
             CONFIG.into(),
             SECRET.into(),
             STORAGE.into(),
+            PERSISTENT_VOLUME.into(),
+            PERSISTENT_VOLUME_CLAIM.into(),
+            STORAGE_CLASS.into(),
+            SERVICE_ACCOUNT.into(),
+            ROLE.into(),
+            ROLE_BINDING.into(),
+            CLUSTER_ROLE.into(),
+            CLUSTER_ROLE_BINDING.into(),
+            EVENT.into(),
+            CRD.into(),
+            CATALOG.into(),
             NODE.into(),
             NAMESPACE.into(),
             THEME.into(),
@@ -111,7 +172,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 18);
+        assert_eq!(paths.len(), 37);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())

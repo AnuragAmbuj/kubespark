@@ -1,6 +1,6 @@
 use crate::settings::Theme;
 use gpui::component::{Theme as ComponentTheme, ThemeMode};
-use gpui::Rgba;
+use gpui::{Hsla, Rgba};
 
 /// Sans-serif stack used by every screen.
 pub const FONT_SANS: &str =
@@ -334,4 +334,18 @@ pub fn sync_component_theme(theme: Theme, cx: &mut gpui::App) {
         _ => ThemeMode::Dark,
     };
     ComponentTheme::change(mode, None, cx);
+
+    // Keep gpui-component's chart palette and axis ink aligned with the
+    // KubeSpark theme so charts, gauges and tooltips sit inside the same look.
+    let colors = theme.colors();
+    let component = ComponentTheme::global_mut(cx);
+    component.chart_1 = Hsla::from(colors.accent);
+    component.chart_2 = Hsla::from(colors.status_info);
+    component.chart_3 = Hsla::from(colors.status_warning);
+    component.chart_4 = Hsla::from(colors.status_error);
+    component.chart_5 = Hsla::from(colors.text_secondary);
+    component.chart_grid = Hsla::from(colors.border_subtle);
+    component.border = Hsla::from(colors.border_subtle);
+    component.foreground = Hsla::from(colors.text_primary);
+    component.muted_foreground = Hsla::from(colors.text_muted);
 }

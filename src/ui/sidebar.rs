@@ -58,6 +58,7 @@ impl Sidebar {
             is_dashboard,
             is_collapsed,
             show_icons,
+            None,
             move |_, win, app| on_dash(ActiveView::Dashboard, win, app),
             &colors,
         ));
@@ -65,10 +66,11 @@ impl Sidebar {
         items = items.child(Self::render_row(
             "nav-api-catalog",
             "API Catalog",
-            icons::CONFIG,
+            icons::CATALOG,
             false,
             is_collapsed,
             show_icons,
+            None,
             move |_, win, app| on_open_catalog(win, app),
             &colors,
         ));
@@ -88,6 +90,7 @@ impl Sidebar {
             }
 
             let mut group = div().flex().flex_col().gap_0p5();
+            let tint = Self::group_tint(group_name, &colors);
             for (kind, icon_path) in kinds {
                 let is_active = matches!(&active_view, ActiveView::Resources(k) if *k == kind);
                 let on_click = on_select.clone();
@@ -100,6 +103,7 @@ impl Sidebar {
                     is_active,
                     is_collapsed,
                     show_icons,
+                    Some(tint),
                     move |_, win, app| on_click(ActiveView::Resources(k_clone.clone()), win, app),
                     &colors,
                 ));
@@ -241,6 +245,7 @@ impl Sidebar {
         is_active: bool,
         is_collapsed: bool,
         show_icons: bool,
+        icon_tint: Option<Rgba>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         colors: &ThemeColors,
     ) -> impl IntoElement {
@@ -270,13 +275,15 @@ impl Sidebar {
         }
 
         if show_icons {
+            // Icons are the only navigation cue once the sidebar collapses, so
+            // they are drawn large, bold and tinted by resource family.
             item = item.child(icons::icon(
                 icon_path,
-                14.0,
+                16.0,
                 if is_active {
                     colors.accent
                 } else {
-                    colors.text_muted
+                    icon_tint.unwrap_or(colors.text_secondary)
                 },
             ));
         }
@@ -288,6 +295,19 @@ impl Sidebar {
         item
     }
 
+    /// Family colour for navigation icons, so a collapsed sidebar still shows
+    /// what kind of resource each glyph belongs to.
+    fn group_tint(group: &str, colors: &ThemeColors) -> Rgba {
+        match group {
+            "Workloads" => colors.accent,
+            "Network" => colors.status_info,
+            "Config & Storage" => colors.status_warning,
+            "Access Control" => colors.text_secondary,
+            "Cluster" => colors.status_ok,
+            _ => colors.text_muted,
+        }
+    }
+
     fn resource_groups() -> Vec<(&'static str, Vec<(ResourceKind, &'static str)>)> {
         vec![
             (
@@ -295,13 +315,13 @@ impl Sidebar {
                 vec![
                     (ResourceKind::Pod, icons::POD),
                     (ResourceKind::Deployment, icons::DEPLOYMENT),
-                    (ResourceKind::StatefulSet, icons::STORAGE),
-                    (ResourceKind::DaemonSet, icons::NODE),
-                    (ResourceKind::ReplicaSet, icons::DEPLOYMENT),
-                    (ResourceKind::Job, icons::TERMINAL),
-                    (ResourceKind::CronJob, icons::TERMINAL),
-                    (ResourceKind::HorizontalPodAutoscaler, icons::STORAGE),
-                    (ResourceKind::PodDisruptionBudget, icons::STORAGE),
+                    (ResourceKind::StatefulSet, icons::STATEFULSET),
+                    (ResourceKind::DaemonSet, icons::DAEMONSET),
+                    (ResourceKind::ReplicaSet, icons::REPLICASET),
+                    (ResourceKind::Job, icons::JOB),
+                    (ResourceKind::CronJob, icons::CRONJOB),
+                    (ResourceKind::HorizontalPodAutoscaler, icons::HPA),
+                    (ResourceKind::PodDisruptionBudget, icons::PDB),
                 ],
             ),
             (
@@ -309,7 +329,7 @@ impl Sidebar {
                 vec![
                     (ResourceKind::Service, icons::SERVICE),
                     (ResourceKind::Ingress, icons::INGRESS),
-                    (ResourceKind::NetworkPolicy, icons::SECRET),
+                    (ResourceKind::NetworkPolicy, icons::NETWORK_POLICY),
                 ],
             ),
             (
@@ -317,19 +337,25 @@ impl Sidebar {
                 vec![
                     (ResourceKind::ConfigMap, icons::CONFIG),
                     (ResourceKind::Secret, icons::SECRET),
-                    (ResourceKind::PersistentVolume, icons::STORAGE),
-                    (ResourceKind::PersistentVolumeClaim, icons::STORAGE),
-                    (ResourceKind::StorageClass, icons::STORAGE),
+                    (ResourceKind::PersistentVolume, icons::PERSISTENT_VOLUME),
+                    (
+                        ResourceKind::PersistentVolumeClaim,
+                        icons::PERSISTENT_VOLUME_CLAIM,
+                    ),
+                    (ResourceKind::StorageClass, icons::STORAGE_CLASS),
                 ],
             ),
             (
                 "Access Control",
                 vec![
-                    (ResourceKind::ServiceAccount, icons::NODE),
-                    (ResourceKind::Role, icons::SECRET),
-                    (ResourceKind::RoleBinding, icons::CONFIG),
-                    (ResourceKind::ClusterRole, icons::SECRET),
-                    (ResourceKind::ClusterRoleBinding, icons::CONFIG),
+                    (ResourceKind::ServiceAccount, icons::SERVICE_ACCOUNT),
+                    (ResourceKind::Role, icons::ROLE),
+                    (ResourceKind::RoleBinding, icons::ROLE_BINDING),
+                    (ResourceKind::ClusterRole, icons::CLUSTER_ROLE),
+                    (
+                        ResourceKind::ClusterRoleBinding,
+                        icons::CLUSTER_ROLE_BINDING,
+                    ),
                 ],
             ),
             (
@@ -337,8 +363,8 @@ impl Sidebar {
                 vec![
                     (ResourceKind::Node, icons::NODE),
                     (ResourceKind::Namespace, icons::NAMESPACE),
-                    (ResourceKind::Event, icons::TERMINAL),
-                    (ResourceKind::CustomResourceDefinition, icons::CONFIG),
+                    (ResourceKind::Event, icons::EVENT),
+                    (ResourceKind::CustomResourceDefinition, icons::CRD),
                 ],
             ),
         ]

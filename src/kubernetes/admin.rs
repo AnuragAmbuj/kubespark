@@ -57,6 +57,8 @@ pub struct NodeMetric {
     pub name: String,
     pub cpu_millicores: u64,
     pub memory_bytes: u64,
+    pub cpu_capacity_millicores: u64,
+    pub memory_capacity_bytes: u64,
 }
 
 /// Result of draining a node.
@@ -774,16 +776,48 @@ impl KubeClient {
     /// CPU and memory usage for nodes (kubectl top nodes). Requires metrics-server.
     pub async fn top_nodes(&self) -> Result<Vec<NodeMetric>> {
         let client = self.get_client().await?;
-        let api = Self::resource_metrics_api(client, "nodes");
-        let list = api.list(&ListParams::default()).await?;
+        let metrics_api = Self::resource_metrics_api(client.clone(), "nodes");
+        let nodes_api: Api<Node> = Api::all(client);
+        let list_params = ListParams::default();
+        let (list, nodes) =
+            tokio::join!(metrics_api.list(&list_params), nodes_api.list(&list_params),);
+        let list = list?;
+        let capacities: std::collections::HashMap<String, (u64, u64)> = nodes
+            .map(|nodes| {
+                nodes
+                    .items
+                    .into_iter()
+                    .filter_map(|node| {
+                        let name = node.metadata.name?;
+                        let allocatable = node
+                            .status
+                            .as_ref()
+                            .and_then(|status| status.allocatable.as_ref())?;
+                        let cpu = allocatable
+                            .get("cpu")
+                            .map(|quantity| parse_cpu(&quantity.0))
+                            .unwrap_or(0);
+                        let memory = allocatable
+                            .get("memory")
+                            .map(|quantity| parse_memory(&quantity.0))
+                            .unwrap_or(0);
+                        Some((name, (cpu, memory)))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut metrics = Vec::new();
         for item in list.items {
             let name = item.metadata.name.clone().unwrap_or_default();
             let (cpu, memory) = sum_usage(&item.data);
+            let (cpu_capacity_millicores, memory_capacity_bytes) =
+                capacities.get(&name).copied().unwrap_or_default();
             metrics.push(NodeMetric {
                 name,
                 cpu_millicores: cpu,
                 memory_bytes: memory,
+                cpu_capacity_millicores,
+                memory_capacity_bytes,
             });
         }
         metrics.sort_by_key(|metric| std::cmp::Reverse(metric.cpu_millicores));

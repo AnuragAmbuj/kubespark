@@ -225,6 +225,10 @@ pub struct ClusterOverview {
     pub total_pods: usize,
     pub running_pods: usize,
     pub namespace_count: usize,
+    /// Total allocatable CPU across all nodes, in millicores.
+    pub cpu_capacity_millicores: u64,
+    /// Total allocatable memory across all nodes, in bytes.
+    pub memory_capacity_bytes: u64,
     pub recent_events: Vec<ClusterEvent>,
     pub events_error: Option<String>,
 }
