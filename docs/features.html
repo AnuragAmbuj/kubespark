@@ -4,30 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Features — KubeSpark</title>
+  <meta name="description" content="KubeSpark feature tour: cluster overview, resource browser, inspector, admin operations, manifest editor, API catalog, command palette and themes.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="topbar">
     <div class="inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="KubeSpark icon">
-        <span>Kube<span class="spark">Spark</span></span>
+        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
       </a>
       <nav class="nav">
-        <a href="index.html">Home</a>
+        <a href="index.html">Index</a>
         <a href="features.html" class="active">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Configuration</a>
+        <a href="configuration.html">Config</a>
         <a href="architecture.html">Architecture</a>
-        <a class="gh" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
   </header>
+  <div class="ticker" aria-hidden="true">
+    <div class="track">
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+    </div>
+  </div>
   <main class="page">
     <div class="container">
       <div class="page-header">
-        <span class="eyebrow">Product tour</span>
+        <span class="tag orange">Product tour</span>
         <h1>Features</h1>
         <p>KubeSpark wraps the Kubernetes API in a fast, native interface designed for day-to-day cluster operations.</p>
       </div>
@@ -127,22 +147,67 @@
           <p class="cap">The sidebar collapses into a compact icon rail; resource kinds remain available at a glance</p>
 
           <h2 id="gallery">All screenshots</h2>
-          <div class="gallery">
-            <figure class="shot"><a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Dashboard"></a><figcaption>Cluster Overview</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a><figcaption>Pods</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a><figcaption>Pods filtered</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail"></a><figcaption>Pod inspector</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/deployments.jpg"><img src="assets/screenshots/deployments.jpg" alt="Deployments"></a><figcaption>Deployments</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a><figcaption>Deployment inspector</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a><figcaption>Collapsed sidebar</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a><figcaption>Services</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/exec.jpg"><img src="assets/screenshots/exec.jpg" alt="Exec"></a><figcaption>Exec Command</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward"></a><figcaption>Port Forward</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a><figcaption>API Catalog</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/catalog-objects.jpg"><img src="assets/screenshots/catalog-objects.jpg" alt="Catalog objects"></a><figcaption>Catalog objects</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a><figcaption>Command Palette</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Manifest editor"></a><figcaption>Manifest editor</figcaption></figure>
-            <figure class="shot"><a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings"></a><figcaption>Settings</figcaption></figure>
+          <div class="plates">
+            <figure class="plate wide">
+              <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Dashboard"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Pods</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods filtered</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>Pod inspector</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/deployments.jpg"><img src="assets/screenshots/deployments.jpg" alt="Deployments"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Deployments</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Deployment inspector</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Collapsed sidebar</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Services</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/exec.jpg"><img src="assets/screenshots/exec.jpg" alt="Exec"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Exec Command</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 10</span><span><strong>Port Forward</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 11</span><span><strong>API Catalog</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/catalog-objects.jpg"><img src="assets/screenshots/catalog-objects.jpg" alt="Catalog objects"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 12</span><span><strong>Catalog objects</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 13</span><span><strong>Command Palette</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Manifest editor"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 14</span><span><strong>Manifest editor</strong></span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 15</span><span><strong>Settings</strong></span></figcaption>
+            </figure>
           </div>
         </div>
       </div>
@@ -150,12 +215,15 @@
   </main>
   <footer class="site-footer">
     <div class="inner">
-      <div>© 2026 KubeSpark · MIT License · Built in Rust with GPUI</div>
-      <div class="footer-links">
-        <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source</a>
-        <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a>
-        <a href="features.html">Features</a>
-        <a href="installation.html">Install</a>
+      <div class="footer-word">KUBESPARK</div>
+      <div class="footer-row">
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div class="footer-links">
+          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
+          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="features.html">FEATURES</a>
+          <a href="installation.html">INSTALL</a>
+        </div>
       </div>
     </div>
   </footer>

@@ -3,39 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KubeSpark — A fast, native Kubernetes client</title>
+  <title>KubeSpark — Kubernetes, in focus.</title>
   <meta name="description" content="KubeSpark is a fast, native Kubernetes client for macOS, Linux and Windows, built in Rust with GPUI.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="topbar">
     <div class="inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="KubeSpark icon">
-        <span>Kube<span class="spark">Spark</span></span>
+        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
       </a>
       <nav class="nav">
-        <a href="index.html" class="active">Home</a>
+        <a href="index.html" class="active">Index</a>
         <a href="features.html">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Configuration</a>
+        <a href="configuration.html">Config</a>
         <a href="architecture.html">Architecture</a>
-        <a class="gh" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
   </header>
+  <div class="ticker" aria-hidden="true">
+    <div class="track">
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+    </div>
+  </div>
   <main>
     <section class="hero">
-      <div class="container grid">
+      <div class="container hero-grid">
         <div>
-          <span class="eyebrow">Kubernetes client · Rust + GPUI</span>
-          <h1>Manage Kubernetes at <span class="spark">spark</span> speed.</h1>
-          <p class="lead">KubeSpark is a native, GPU-accelerated Kubernetes client for macOS, Linux and Windows. Browse every resource kind, inspect live workloads, run admin actions and edit anything the API server understands — all in one keyboard-friendly window.</p>
+          <span class="tag orange">Field Manual · Vol. 01</span>
+          <h1>Kubernetes,<br><span class="flame">in</span> <span class="boxed">focus.</span></h1>
+          <p class="lead">KubeSpark is a <strong>native, GPU-accelerated Kubernetes client</strong> for macOS, Linux and Windows. Browse every resource kind, inspect live workloads, run admin actions and edit anything the API server understands — in one fast, keyboard-friendly window.</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="installation.html">Get started →</a>
             <a class="btn btn-ghost" href="features.html">Explore features</a>
-            <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">View on GitHub</a>
+            <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source ↗</a>
           </div>
           <div class="stats">
             <div class="stat"><div class="num">26</div><div class="lbl">Resource kinds</div></div>
@@ -44,58 +63,88 @@
             <div class="stat"><div class="num">3</div><div class="lbl">Platforms</div></div>
           </div>
         </div>
-        <div class="hero-logo">
+        <div class="mark-stage">
+          <span class="stage-tag">Fig. 00 / The Mark</span>
           <img src="assets/icon-large.png" alt="KubeSpark logo: a blue Kubernetes helm with an orange spark">
+          <span class="stage-cap">Helm + Spark / KubeSpark</span>
+          <span class="stage-star">✦</span>
         </div>
       </div>
     </section>
 
-    <section>
+    <section class="section" id="features">
       <div class="container">
         <div class="section-head">
-          <h2>Everything you need in a cluster client</h2>
-          <p>A focused, native alternative to sprawling dashboards — built on kube-rs and rendered with GPUI, the GPU-accelerated UI framework from Zed.</p>
+          <div class="sec-kicker"><span class="n">01</span><span class="line"></span>Capabilities</div>
+          <h2>Built for the cluster in front of you.</h2>
+          <p>A focused native alternative to sprawling dashboards — powered by kube-rs and rendered with GPUI, the GPU-accelerated UI framework from Zed.</p>
         </div>
         <div class="cards">
-          <div class="card"><div class="ico">◈</div><h3>Cluster Overview</h3><p>Node, pod, namespace and event counts at a glance, plus Top Pods and Top Nodes by CPU from metrics-server.</p></div>
-          <div class="card"><div class="ico">☰</div><h3>Full Resource Browser</h3><p>26 built-in kinds grouped by Workloads, Network, Config &amp; Storage, Access Control and Cluster — with instant filtering.</p></div>
-          <div class="card"><div class="ico">⌘</div><h3>Command Palette</h3><p>Press ⌘K / Ctrl+K to jump to any screen, namespace or context without leaving the keyboard.</p></div>
-          <div class="card"><div class="ico">✎</div><h3>Manifest Editor</h3><p>Apply single or multi-document YAML, edit any resource in place and see server-side validation errors immediately.</p></div>
-          <div class="card"><div class="ico">⚡</div><h3>Admin Actions</h3><p>Scale, restart, rollout undo, exec, port-forward, view logs, cordon/drain nodes and delete with confirmation.</p></div>
-          <div class="card"><div class="ico">◇</div><h3>API Catalog</h3><p>Discover every API type the cluster serves — including CRDs — browse objects across namespaces and edit them as YAML.</p></div>
+          <div class="card"><div class="top"><div class="ico">◈</div><div class="idx">/ 01</div></div><h3>Cluster Overview</h3><p>Node, pod, namespace and event counts at a glance, plus Top Pods and Top Nodes by CPU from metrics-server.</p></div>
+          <div class="card"><div class="top"><div class="ico">☰</div><div class="idx">/ 02</div></div><h3>Full Resource Browser</h3><p>26 built-in kinds grouped by Workloads, Network, Config &amp; Storage, Access Control and Cluster — with instant filtering.</p></div>
+          <div class="card"><div class="top"><div class="ico">⌘</div><div class="idx">/ 03</div></div><h3>Command Palette</h3><p>Press ⌘K / Ctrl+K to jump to any screen, namespace or context without leaving the keyboard.</p></div>
+          <div class="card"><div class="top"><div class="ico">✎</div><div class="idx">/ 04</div></div><h3>Manifest Editor</h3><p>Apply single or multi-document YAML, edit any resource in place and see server-side validation errors immediately.</p></div>
+          <div class="card"><div class="top"><div class="ico">⚡</div><div class="idx">/ 05</div></div><h3>Admin Actions</h3><p>Scale, restart, rollout undo, exec, port-forward, view logs, cordon/drain nodes and delete with confirmation.</p></div>
+          <div class="card"><div class="top"><div class="ico">◇</div><div class="idx">/ 06</div></div><h3>API Catalog</h3><p>Discover every API type the cluster serves — including CRDs — browse objects across namespaces and edit them as YAML.</p></div>
         </div>
       </div>
     </section>
 
-    <section>
+    <section class="section alt" id="plates">
       <div class="container">
         <div class="section-head">
+          <div class="sec-kicker"><span class="n">02</span><span class="line"></span>Plates</div>
           <h2>Screenshots</h2>
           <p>A tour of the current UI — dark by default with six additional themes in Settings.</p>
         </div>
-        <div class="gallery">
-          <figure class="shot wide"><a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="KubeSpark cluster overview dashboard"></a><figcaption>Cluster Overview — counts, activity, recent events and Top Pods / Top Nodes by CPU</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods list"></a><figcaption>Workloads — Pods list with namespace, status, restarts and age</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a><figcaption>Inspector — Summary, YAML and Logs tabs with contextual actions</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a><figcaption>API Catalog — discover API types and browse objects</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a><figcaption>Command Palette — jump to screens, namespaces and contexts</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor"></a><figcaption>Create Resources — apply any manifest the API server understands</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings panel"></a><figcaption>Settings — themes, sidebar options and Kubernetes preferences</figcaption></figure>
-          <figure class="shot"><a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward dialog"></a><figcaption>Port Forward — ephemeral local port bound through the API server</figcaption></figure>
+        <div class="plates">
+          <figure class="plate wide">
+            <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="KubeSpark cluster overview dashboard"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong> — counts, activity, recent events and Top Pods / Top Nodes by CPU from metrics-server</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods list"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Workloads</strong> — Pods list with namespace, status, restarts and age</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Inspector</strong> — Summary, YAML and Logs tabs with contextual actions</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>API Catalog</strong> — discover API types and browse objects</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Command Palette</strong> — jump to screens, namespaces and contexts</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Create Resources</strong> — apply any manifest the API server understands</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings panel"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Settings</strong> — themes, sidebar options and Kubernetes preferences</span></figcaption>
+          </figure>
+          <figure class="plate">
+            <a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward dialog"></a>
+            <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Port Forward</strong> — ephemeral local port bound through the API server</span></figcaption>
+          </figure>
         </div>
-        <p style="margin-top:22px"><a href="features.html#gallery">See all screenshots →</a></p>
+        <p style="margin-top:26px"><a class="btn btn-dark" href="features.html#gallery">See all 15 plates →</a></p>
       </div>
     </section>
 
-    <section>
+    <section class="section" id="start">
       <div class="container">
         <div class="section-head">
-          <h2>Up and running in seconds</h2>
+          <div class="sec-kicker"><span class="n">03</span><span class="line"></span>Quick start</div>
+          <h2>Up and running in seconds.</h2>
           <p>Bring your existing kubeconfig. KubeSpark builds a complete native bundle with icon and metadata and launches it with one command.</p>
         </div>
         <div class="terminal-window">
-          <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-          <pre><code>git clone https://github.com/AnuragAmbuj/kubespark.git &amp;&amp; cd kubespark
+          <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span><span class="title">kubespark — build &amp; run</span></div>
+          <pre><code class="cmd">git clone https://github.com/AnuragAmbuj/kubespark.git &amp;&amp; cd kubespark
 
 # macOS   → dist/macos/&lt;mode&gt;/KubeSpark.app
 ./run-app-mac.sh release
@@ -106,21 +155,25 @@
 # Windows → dist\windows\&lt;mode&gt;\KubeSpark\KubeSpark.exe
 .\run-app-windows.ps1 release</code></pre>
         </div>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="installation.html">Installation guide →</a>
-          <a class="btn btn-ghost" href="configuration.html">Configuration reference</a>
+        <div class="steps">
+          <div class="step"><div class="n">Step 01</div><h3>Read the manual</h3><p>The installation guide covers system libraries and platform packaging.</p><a href="installation.html">Installation →</a></div>
+          <div class="step"><div class="n">Step 02</div><h3>Tune it</h3><p>Themes, kubeconfig contexts, settings file and keyboard shortcuts.</p><a href="configuration.html">Configuration →</a></div>
+          <div class="step"><div class="n">Step 03</div><h3>Look inside</h3><p>Tech stack, module layout, data flow and the build pipeline.</p><a href="architecture.html">Architecture →</a></div>
         </div>
       </div>
     </section>
   </main>
   <footer class="site-footer">
     <div class="inner">
-      <div>© 2026 KubeSpark · MIT License · Built in Rust with GPUI</div>
-      <div class="footer-links">
-        <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source</a>
-        <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a>
-        <a href="features.html">Features</a>
-        <a href="installation.html">Install</a>
+      <div class="footer-word">KUBESPARK</div>
+      <div class="footer-row">
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div class="footer-links">
+          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
+          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="features.html">FEATURES</a>
+          <a href="installation.html">INSTALL</a>
+        </div>
       </div>
     </div>
   </footer>

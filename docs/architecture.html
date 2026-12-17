@@ -4,30 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Architecture — KubeSpark</title>
+  <meta name="description" content="KubeSpark architecture: GPUI rendering, kube-rs data layer, module layout, design system and build pipeline.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="topbar">
     <div class="inner">
       <a class="brand" href="index.html">
         <img src="assets/icon.png" alt="KubeSpark icon">
-        <span>Kube<span class="spark">Spark</span></span>
+        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
       </a>
       <nav class="nav">
-        <a href="index.html">Home</a>
+        <a href="index.html">Index</a>
         <a href="features.html">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Configuration</a>
+        <a href="configuration.html">Config</a>
         <a href="architecture.html" class="active">Architecture</a>
-        <a class="gh" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
   </header>
+  <div class="ticker" aria-hidden="true">
+    <div class="track">
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
+      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
+      <span>7 THEMES</span><span class="spark">✦</span>
+      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
+      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+    </div>
+  </div>
   <main class="page">
     <div class="container">
       <div class="page-header">
-        <span class="eyebrow">Under the hood</span>
+        <span class="tag orange">Under the hood</span>
         <h1>Architecture</h1>
         <p>How KubeSpark is put together: GPUI rendering, the kube-rs data layer, module layout and the build pipeline.</p>
       </div>
@@ -149,12 +169,15 @@
   </main>
   <footer class="site-footer">
     <div class="inner">
-      <div>© 2026 KubeSpark · MIT License · Built in Rust with GPUI</div>
-      <div class="footer-links">
-        <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source</a>
-        <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a>
-        <a href="features.html">Features</a>
-        <a href="installation.html">Install</a>
+      <div class="footer-word">KUBESPARK</div>
+      <div class="footer-row">
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div class="footer-links">
+          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
+          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="features.html">FEATURES</a>
+          <a href="installation.html">INSTALL</a>
+        </div>
       </div>
     </div>
   </footer>
