@@ -5,8 +5,13 @@ use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
 use kubespark::{ToggleCommandPalette, ToggleSettings};
+use std::sync::Arc;
 
 actions!(kubespark, [Quit]);
+
+/// Reverse-DNS identifier shared with the macOS bundle, Linux desktop entry and
+/// Windows executable metadata.
+pub const APP_ID: &str = "com.kubespark.KubeSpark";
 
 fn main() {
     env_logger::init();
@@ -54,6 +59,14 @@ fn main() {
             )));
             options.window_min_size = Some(size(px(800.0), px(600.0)));
             options.window_background = WindowBackgroundAppearance::Blurred;
+            // Groups the window with its .desktop entry on Wayland/X11 and
+            // gives the X11 backend the window icon (Wayland uses the icon
+            // theme entry installed by run-app-linux.sh).
+            options.app_id = Some(APP_ID.to_string());
+            options.icon =
+                image::load_from_memory(include_bytes!("../assets/app-icon/png/kubespark-256.png"))
+                    .ok()
+                    .map(|image| Arc::new(image.to_rgba8()));
 
             gpui::open_window(options, cx, |window, cx| {
                 cx.new(|cx| KubeSparkApp::new(window, cx))

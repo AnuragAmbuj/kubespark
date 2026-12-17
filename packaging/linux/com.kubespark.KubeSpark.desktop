@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=KubeSpark
+GenericName=Kubernetes Client
+Comment=Fast, native Kubernetes cluster client
+Exec=kubespark
+TryExec=kubespark
+Icon=kubespark
+Terminal=false
+Categories=Development;Utility;
+Keywords=kubernetes;k8s;cluster;containers;
+StartupNotify=true
+StartupWMClass=com.kubespark.KubeSpark

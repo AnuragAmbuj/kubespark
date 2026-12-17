@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 530" width="500" height="530" role="img" aria-label="KubeSpark Kubernetes Client Logo">
+  <defs>
+    <!-- Gradients for the Kubernetes Helm -->
+    <linearGradient id="helmBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3282F6"/>
+      <stop offset="100%" stop-color="#1D56C2"/>
+    </linearGradient>
+
+    <!-- Gradients for the Spark -->
+    <linearGradient id="sparkOuter" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FF5500"/>
+      <stop offset="100%" stop-color="#FF8800"/>
+    </linearGradient>
+
+    <linearGradient id="sparkInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFB300"/>
+      <stop offset="100%" stop-color="#FFD426"/>
+    </linearGradient>
+
+    <!-- Single Helm Spoke & Handle (repeated 7 times) -->
+    <g id="helm-spoke">
+      <!-- Inner spoke bar -->
+      <rect x="-5.5" y="-102" width="11" height="102" fill="url(#helmBlue)" stroke="#153E90" stroke-width="3"/>
+      <!-- Outer turned handle -->
+      <path d="M -9,-110 C -9,-122 -5,-132 -5.5,-140 C -6,-150 -12,-156 -10.5,-164 C -9,-170 -4,-173 0,-173 C 4,-173 9,-170 10.5,-164 C 12,-156 6,-150 5.5,-140 C 5,-132 9,-122 9,-110 Z"
+            fill="url(#helmBlue)" stroke="#153E90" stroke-width="3.5" stroke-linejoin="round"/>
+      <!-- Subtle cyan highlight on handle -->
+      <path d="M -3.5,-142 C -4,-150 -7.5,-156 -6.5,-162 C -5.5,-166 -2.5,-168 0,-168"
+            fill="none" stroke="#4FD1F9" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    </g>
+
+    <!-- 1/7th Sector of the Outer Spark -->
+    <polygon id="spark-sector"
+             points="0,0 -8,-35.1 0,-116 8,-35.1 27.8,-57.7 22.4,-28.1"
+             stroke-linejoin="miter"/>
+
+    <!-- 1/7th Sector of the White Core -->
+    <polygon id="core-sector"
+             points="0,0 -7.8,-16.2 0,-54 7.8,-16.2"/>
+  </defs>
+
+  <!-- Logo Mark Centered at (250, 210) -->
+  <g transform="translate(250, 210)">
+    <!-- 7 Spokes (360 / 7 = 51.4286 deg) -->
+    <g id="spokes">
+      <use href="#helm-spoke" transform="rotate(0)"/>
+      <use href="#helm-spoke" transform="rotate(51.4286)"/>
+      <use href="#helm-spoke" transform="rotate(102.8571)"/>
+      <use href="#helm-spoke" transform="rotate(154.2857)"/>
+      <use href="#helm-spoke" transform="rotate(205.7143)"/>
+      <use href="#helm-spoke" transform="rotate(257.1429)"/>
+      <use href="#helm-spoke" transform="rotate(308.5714)"/>
+    </g>
+
+    <!-- Helm Wheel Ring -->
+    <circle cx="0" cy="0" r="104" fill="none" stroke="#153E90" stroke-width="25"/>
+    <circle cx="0" cy="0" r="104" fill="none" stroke="url(#helmBlue)" stroke-width="18"/>
+    <!-- Inner Cyan Rim Highlight -->
+    <circle cx="0" cy="0" r="96.5" fill="none" stroke="#22D3EE" stroke-width="2.8" opacity="0.85"/>
+
+    <!-- Outer Orange Spark -->
+    <g fill="url(#sparkOuter)" stroke="#FF5E00" stroke-width="0.6">
+      <use href="#spark-sector" transform="rotate(0)"/>
+      <use href="#spark-sector" transform="rotate(51.4286)"/>
+      <use href="#spark-sector" transform="rotate(102.8571)"/>
+      <use href="#spark-sector" transform="rotate(154.2857)"/>
+      <use href="#spark-sector" transform="rotate(205.7143)"/>
+      <use href="#spark-sector" transform="rotate(257.1429)"/>
+      <use href="#spark-sector" transform="rotate(308.5714)"/>
+      <circle cx="0" cy="0" r="32"/>
+    </g>
+
+    <!-- Middle Golden-Yellow Spark -->
+    <g transform="scale(0.75)" fill="url(#sparkInner)" stroke="#FFB300" stroke-width="0.6">
+      <use href="#spark-sector" transform="rotate(0)"/>
+      <use href="#spark-sector" transform="rotate(51.4286)"/>
+      <use href="#spark-sector" transform="rotate(102.8571)"/>
+      <use href="#spark-sector" transform="rotate(154.2857)"/>
+      <use href="#spark-sector" transform="rotate(205.7143)"/>
+      <use href="#spark-sector" transform="rotate(257.1429)"/>
+      <use href="#spark-sector" transform="rotate(308.5714)"/>
+      <circle cx="0" cy="0" r="30"/>
+    </g>
+
+    <!-- Crisp White Spark Core -->
+    <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.5">
+      <use href="#core-sector" transform="rotate(0)"/>
+      <use href="#core-sector" transform="rotate(51.4286)"/>
+      <use href="#core-sector" transform="rotate(102.8571)"/>
+      <use href="#core-sector" transform="rotate(154.2857)"/>
+      <use href="#core-sector" transform="rotate(205.7143)"/>
+      <use href="#core-sector" transform="rotate(257.1429)"/>
+      <use href="#core-sector" transform="rotate(308.5714)"/>
+      <circle cx="0" cy="0" r="14"/>
+    </g>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="250" y="445" text-anchor="middle"
+        font-family="'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="68" font-weight="800" letter-spacing="-1.5">
+    <tspan fill="#14284B">Kube</tspan><tspan fill="#FF6B00">Spark</tspan>
+  </text>
+
+  <!-- Subtitle -->
+  <text x="250" y="486" text-anchor="middle"
+        font-family="'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="21" font-weight="600" letter-spacing="6" fill="#5A6B82">
+    KUBERNETES CLIENT
+  </text>
+</svg>

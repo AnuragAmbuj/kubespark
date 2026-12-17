@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="KubeSpark">
+  <defs>
+    <linearGradient id="iconBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1220"/>
+    </linearGradient>
+    <linearGradient id="helmBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3282F6"/>
+      <stop offset="100%" stop-color="#1D56C2"/>
+    </linearGradient>
+    <linearGradient id="sparkOuter" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FF5500"/>
+      <stop offset="100%" stop-color="#FF8800"/>
+    </linearGradient>
+    <linearGradient id="sparkInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFB300"/>
+      <stop offset="100%" stop-color="#FFD426"/>
+    </linearGradient>
+    <filter id="iconShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <g id="helm-spoke">
+      <rect x="-5.5" y="-102" width="11" height="102" fill="url(#helmBlue)" stroke="#153E90" stroke-width="3"/>
+      <path d="M -9,-110 C -9,-122 -5,-132 -5.5,-140 C -6,-150 -12,-156 -10.5,-164 C -9,-170 -4,-173 0,-173 C 4,-173 9,-170 10.5,-164 C 12,-156 6,-150 5.5,-140 C 5,-132 9,-122 9,-110 Z" fill="url(#helmBlue)" stroke="#153E90" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M -3.5,-142 C -4,-150 -7.5,-156 -6.5,-162 C -5.5,-166 -2.5,-168 0,-168" fill="none" stroke="#4FD1F9" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    </g>
+    <polygon id="spark-sector" points="0,0 -8,-35.1 0,-116 8,-35.1 27.8,-57.7 22.4,-28.1" stroke-linejoin="miter"/>
+    <polygon id="core-sector" points="0,0 -7.8,-16.2 0,-54 7.8,-16.2"/>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="115.2" fill="url(#iconBg)"/>
+  <rect x="1" y="1" width="510" height="510" rx="114.2" fill="none" stroke="#334155" stroke-width="2"/>
+  <g transform="translate(256 256) scale(1.01)">
+  <g id="spokes">
+    <use href="#helm-spoke" transform="rotate(0)"/><use href="#helm-spoke" transform="rotate(51.4286)"/><use href="#helm-spoke" transform="rotate(102.8571)"/><use href="#helm-spoke" transform="rotate(154.2857)"/><use href="#helm-spoke" transform="rotate(205.7143)"/><use href="#helm-spoke" transform="rotate(257.1429)"/><use href="#helm-spoke" transform="rotate(308.5714)"/>
+  </g>
+  <circle cx="0" cy="0" r="104" fill="none" stroke="#153E90" stroke-width="25"/>
+  <circle cx="0" cy="0" r="104" fill="none" stroke="url(#helmBlue)" stroke-width="18"/>
+  <circle cx="0" cy="0" r="96.5" fill="none" stroke="#22D3EE" stroke-width="2.8" opacity="0.85"/>
+  <g fill="url(#sparkOuter)" stroke="#FF5E00" stroke-width="0.6">
+    <use href="#spark-sector" transform="rotate(0)"/><use href="#spark-sector" transform="rotate(51.4286)"/><use href="#spark-sector" transform="rotate(102.8571)"/><use href="#spark-sector" transform="rotate(154.2857)"/><use href="#spark-sector" transform="rotate(205.7143)"/><use href="#spark-sector" transform="rotate(257.1429)"/><use href="#spark-sector" transform="rotate(308.5714)"/>
+    <circle cx="0" cy="0" r="32"/>
+  </g>
+  <g transform="scale(0.75)" fill="url(#sparkInner)" stroke="#FFB300" stroke-width="0.6">
+    <use href="#spark-sector" transform="rotate(0)"/><use href="#spark-sector" transform="rotate(51.4286)"/><use href="#spark-sector" transform="rotate(102.8571)"/><use href="#spark-sector" transform="rotate(154.2857)"/><use href="#spark-sector" transform="rotate(205.7143)"/><use href="#spark-sector" transform="rotate(257.1429)"/><use href="#spark-sector" transform="rotate(308.5714)"/>
+    <circle cx="0" cy="0" r="30"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.5">
+    <use href="#core-sector" transform="rotate(0)"/><use href="#core-sector" transform="rotate(51.4286)"/><use href="#core-sector" transform="rotate(102.8571)"/><use href="#core-sector" transform="rotate(154.2857)"/><use href="#core-sector" transform="rotate(205.7143)"/><use href="#core-sector" transform="rotate(257.1429)"/><use href="#core-sector" transform="rotate(308.5714)"/>
+    <circle cx="0" cy="0" r="14"/>
+  </g>
+  </g>
+</svg>

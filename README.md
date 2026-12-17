@@ -1,5 +1,9 @@
 # Kubespark - Kubernetes GUI Client
 
+<p align="center">
+  <img src="assets/app-icon/png/kubespark-256.png" width="120" alt="KubeSpark app icon">
+</p>
+
 A modern, sleek Kubernetes UI.
 
 ### Overview
@@ -29,21 +33,51 @@ Kubespark is a Kubernetes cluster management application that provides a beautif
 
 - Rust 1.70+ (2021 edition)
 - kubectl configured with access to a Kubernetes cluster
-- Linux and macOS
-- Windows (even with WSL/WSL2) is not supported, and will not be supported in the future
+- macOS, Linux or Windows (Windows packaging is best effort)
 
-#### Building
+#### Building and running
+
+The launcher scripts build a complete application bundle with the KubeSpark
+icon and platform metadata, then run it.
+
+macOS:
 
 ```bash
-# Install dependencies (this will take a while for first build)
+./run-app-mac.sh debug      # build debug and run
+./run-app-mac.sh release    # build release and run
+# Bundle: dist/macos/<mode>/KubeSpark.app
+```
+
+Linux:
+
+```bash
+./run-app-linux.sh debug
+./run-app-linux.sh release
+# Staged app: dist/linux/<mode>/KubeSpark
+```
+
+Windows (PowerShell; the `.cmd` wrapper is provided for Command Prompt):
+
+```powershell
+.\run-app-windows.ps1 debug
+.\run-app-windows.ps1 release
+# Staged app: dist\windows\<mode>\KubeSpark\KubeSpark.exe
+```
+
+All launchers accept `--no-run` (Windows: `-NoRun`) to package without
+launching. The macOS script also accepts `--open` to launch through
+LaunchServices.
+
+Plain Cargo still works too:
+
+```bash
 cargo build
-
-# Run the application
 cargo run
-
-# Build optimized release version
 cargo build --release
 ```
+
+The app icon sources and generated `.icns`, `.ico` and Linux PNGs live in
+`assets/app-icon/`; regenerate them with `scripts/generate-app-icons.sh`.
 
 #### Configuration
 
