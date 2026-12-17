@@ -1,7 +1,6 @@
 pub mod components;
 pub mod dashboard;
 pub mod detail_view;
-pub mod editor;
 pub mod glass;
 pub mod icons;
 pub mod logs;

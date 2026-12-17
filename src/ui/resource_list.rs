@@ -1,7 +1,7 @@
 use crate::kubernetes::{ResourceItem, ResourceKind};
 use crate::theme::ThemeColors;
-use crate::ui::editor::{render_input, TextEditor};
 use crate::ui::glass::{GlassExt, GlassStyle};
+use gpui::component::input::{Input, InputState};
 use gpui::prelude::*;
 use gpui::*;
 
@@ -16,13 +16,11 @@ impl ResourceListView {
         total: usize,
         is_loading: bool,
         glass_style: GlassStyle,
-        filter: &TextEditor,
-        filter_focus: &FocusHandle,
-        on_filter_key: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+        filter: &Entity<InputState>,
+        has_query: bool,
         on_select: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        let has_query = !filter.value().trim().is_empty();
         let (empty_title, empty_subtitle) = if is_loading {
             (
                 "Loading Resources…",
@@ -57,14 +55,17 @@ impl ResourceListView {
                     .py_2p5()
                     .border_b_1()
                     .border_color(colors.border)
-                    .child(div().flex_1().child(render_input(
-                        "resource-filter",
-                        filter,
-                        filter_focus,
-                        "Filter by name, namespace or status",
-                        colors,
-                        on_filter_key,
-                    )))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(filter)
+                                .id("resource-filter")
+                                .h(px(32.0))
+                                .w_full()
+                                .bg(colors.bg_app)
+                                .text_color(colors.text_primary)
+                                .border_color(colors.border),
+                        ),
+                    )
                     .child(
                         div()
                             .text_xs()

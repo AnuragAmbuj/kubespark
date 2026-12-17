@@ -1,4 +1,5 @@
 use crate::settings::Theme;
+use gpui::component::{Theme as ComponentTheme, ThemeMode};
 use gpui::Rgba;
 
 /// Sans-serif stack used by every screen.
@@ -323,4 +324,14 @@ impl ThemeExt for Theme {
             },
         }
     }
+}
+
+/// Keep gpui-component widgets (inputs, scrollbars, focus rings) in the same
+/// light/dark family as the app's own theme palette.
+pub fn sync_component_theme(theme: Theme, cx: &mut gpui::App) {
+    let mode = match theme {
+        Theme::Light => ThemeMode::Light,
+        _ => ThemeMode::Dark,
+    };
+    ComponentTheme::change(mode, None, cx);
 }

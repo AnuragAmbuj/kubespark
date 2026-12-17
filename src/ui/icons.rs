@@ -25,6 +25,25 @@ pub const SEARCH: &str = "icons/search.svg";
 
 pub struct EmbeddedAssets;
 
+/// The application asset source: the interface icons in this crate first, then
+/// GPUI Kit's bundled icon set so every kit component can draw its glyphs.
+pub struct AppAssets;
+
+impl AssetSource for AppAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some(bytes) = EmbeddedAssets.load(path)? {
+            return Ok(Some(bytes));
+        }
+        gpui::assets::Assets.load(path)
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut paths = EmbeddedAssets.list(path)?;
+        paths.extend(gpui::assets::Assets.list(path)?);
+        Ok(paths)
+    }
+}
+
 impl AssetSource for EmbeddedAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let bytes: Option<&'static [u8]> = match path {

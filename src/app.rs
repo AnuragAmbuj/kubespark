@@ -1,4 +1,6 @@
 use futures::channel::oneshot;
+use gpui::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui::component::{h_resizable, resizable_panel, ResizableState, TitleBar};
 use gpui::prelude::*;
 use gpui::*;
 use gpui::{AsyncApp, Context, InteractiveElement, Task, WeakEntity};
@@ -12,10 +14,9 @@ use crate::kubernetes::{ClusterOverview, KubeClient, ResourceItem, ResourceKind}
 use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
-use crate::theme::{ThemeColors, ThemeExt};
+use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
 use crate::ui::components::{ui_button, ButtonVariant};
 use crate::ui::detail_view::AdminAction;
-use crate::ui::editor::{render_editor, render_input, TextEditor};
 use crate::ui::{
     icons, ActiveView, DashboardView, DetailView, GlassStyle, InspectorTab, LogView,
     ResourceListView, Sidebar,
@@ -37,6 +38,7 @@ pub struct KubeSparkApp {
     is_deleting: bool,
     connection_status: ConnectionStatus,
     sidebar_width: Pixels,
+    resizable_state: Entity<ResizableState>,
     is_sidebar_collapsed: bool,
     detail_width: Pixels,
     show_detail: bool,
@@ -46,7 +48,6 @@ pub struct KubeSparkApp {
     available_namespaces: Vec<String>,
     current_context: String,
     show_context_menu: bool,
-    window_drag_pending: bool,
     inspector_tab: InspectorTab,
     last_error: Option<String>,
     // Watch streams for real-time updates
@@ -56,10 +57,17 @@ pub struct KubeSparkApp {
     // Administrative surfaces
     overlay: Overlay,
     overlay_seq: u64,
-    pending_focus: Option<PendingFocus>,
+    initialized_overlay_id: Option<u64>,
     overlay_focus: FocusHandle,
-    filter: TextEditor,
-    filter_focus: FocusHandle,
+    filter: Entity<InputState>,
+    manifest_input: Entity<TextareaState>,
+    scale_input: Entity<InputState>,
+    exec_input: Entity<InputState>,
+    port_input: Entity<InputState>,
+    catalog_input: Entity<InputState>,
+    palette_input: Entity<InputState>,
+    pending_filter_clear: bool,
+    _subscriptions: Vec<Subscription>,
     pod_metrics: Vec<PodMetric>,
     node_metrics: Vec<NodeMetric>,
     port_forwards: Vec<PortForwardSession>,
@@ -100,28 +108,13 @@ impl Overlay {
             Overlay::Palette(editor) => Some(editor.id),
         }
     }
-
-    fn focus_handle(&self) -> Option<&FocusHandle> {
-        match self {
-            Overlay::None => None,
-            Overlay::Confirm(dialog) => Some(&dialog.focus),
-            Overlay::Manifest(editor) => Some(&editor.focus),
-            Overlay::Scale(editor) => Some(&editor.focus),
-            Overlay::Exec(editor) => Some(&editor.focus),
-            Overlay::PortForward(editor) => Some(&editor.focus),
-            Overlay::Namespace(editor) => Some(&editor.focus),
-            Overlay::Catalog(editor) => Some(&editor.focus),
-            Overlay::Palette(editor) => Some(&editor.focus),
-        }
-    }
 }
 
 struct ManifestEditor {
     id: u64,
     title: String,
     subtitle: String,
-    editor: TextEditor,
-    focus: FocusHandle,
+    initial_yaml: String,
     is_busy: bool,
     can_delete: bool,
     delete_armed: bool,
@@ -132,8 +125,7 @@ struct ManifestEditor {
 struct ScaleEditor {
     id: u64,
     resource: ResourceItem,
-    value: TextEditor,
-    focus: FocusHandle,
+    initial_value: String,
     is_busy: bool,
     message: Option<String>,
     error: Option<String>,
@@ -144,8 +136,7 @@ struct ExecPanel {
     resource: ResourceItem,
     containers: Vec<String>,
     container: Option<String>,
-    command: TextEditor,
-    focus: FocusHandle,
+    initial_command: String,
     is_busy: bool,
     output: Option<ExecOutput>,
     error: Option<String>,
@@ -154,8 +145,7 @@ struct ExecPanel {
 struct PortForwardPanel {
     id: u64,
     resource: ResourceItem,
-    port: TextEditor,
-    focus: FocusHandle,
+    initial_port: String,
     is_busy: bool,
     message: Option<String>,
     error: Option<String>,
@@ -163,8 +153,6 @@ struct PortForwardPanel {
 
 struct CatalogBrowser {
     id: u64,
-    focus: FocusHandle,
-    query: TextEditor,
     types: Vec<ApiType>,
     is_loading: bool,
     error: Option<String>,
@@ -182,8 +170,8 @@ struct CatalogObjects {
 }
 
 impl CatalogBrowser {
-    fn visible_types(&self) -> Vec<ApiType> {
-        let query = self.query.value().trim().to_lowercase();
+    fn visible_types(&self, raw_query: &str) -> Vec<ApiType> {
+        let query = raw_query.trim().to_lowercase();
         self.types
             .iter()
             .filter(|api_type| {
@@ -195,8 +183,8 @@ impl CatalogBrowser {
             .collect()
     }
 
-    fn visible_objects(&self) -> Vec<DynamicSummary> {
-        let query = self.query.value().trim().to_lowercase();
+    fn visible_objects(&self, raw_query: &str) -> Vec<DynamicSummary> {
+        let query = raw_query.trim().to_lowercase();
         let Some(selected) = &self.selected else {
             return Vec::new();
         };
@@ -248,15 +236,13 @@ impl PaletteEntry {
 
 struct CommandPalette {
     id: u64,
-    focus: FocusHandle,
-    query: TextEditor,
     entries: Vec<PaletteEntry>,
     selected: usize,
 }
 
 impl CommandPalette {
-    fn visible(&self) -> Vec<&PaletteEntry> {
-        filter_palette_entries(self.query.value(), &self.entries)
+    fn visible(&self, query: &str) -> Vec<&PaletteEntry> {
+        filter_palette_entries(query, &self.entries)
     }
 }
 
@@ -295,15 +281,8 @@ enum PendingCommand {
     Drain(ResourceItem),
 }
 
-/// The element that should receive keyboard focus on the next frame. Focus is
-/// claimed inside `render`, which is the only place holding a `Window`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PendingFocus {
-    Overlay,
-}
-
 impl KubeSparkApp {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let kube_client = Arc::new(KubeClient::new());
 
         info!("Initializing KubeSparkApp");
@@ -408,7 +387,93 @@ impl KubeSparkApp {
 
         // 6. Return Initial State
         let settings_manager = Arc::new(SettingsManager::new());
-        let is_sidebar_collapsed = settings_manager.get_settings().appearance.sidebar_collapsed;
+        let initial_appearance = settings_manager.get_settings().appearance;
+        sync_component_theme(initial_appearance.theme, &mut *cx);
+        let is_sidebar_collapsed = initial_appearance.sidebar_collapsed;
+        let initial_sidebar_width = px(initial_appearance.sidebar_width.clamp(160.0, 420.0));
+        let resizable_state = cx.new(|_| ResizableState::default());
+        // Track live drags so the title bar column stays aligned with the
+        // sidebar divider while it is being dragged.
+        let resizable_subscription = cx.observe(&resizable_state, |this, state, cx| {
+            if !this.is_sidebar_collapsed {
+                if let Some(width) = state.read(cx).sizes().first().copied() {
+                    if width >= px(120.0) {
+                        this.sidebar_width = width;
+                    }
+                }
+            }
+            cx.notify();
+        });
+        let filter = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Filter by name, namespace or status")
+        });
+        let manifest_input = cx.new(|cx| TextareaState::new(window, cx));
+        let scale_input = cx.new(|cx| InputState::new(window, cx).placeholder("3"));
+        let exec_input = cx.new(|cx| InputState::new(window, cx).placeholder("ls -la /"));
+        let port_input = cx.new(|cx| InputState::new(window, cx).placeholder("8080"));
+        let catalog_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder("Filter by name, namespace or kind"));
+        let palette_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Search resources, namespaces and contexts")
+        });
+
+        let filter_subscription = cx.subscribe(&filter, |_this, _input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        let manifest_subscription = cx.subscribe(
+            &manifest_input,
+            |this, _input, event: &InputEvent, cx| match event {
+                InputEvent::Change => {
+                    if let Overlay::Manifest(editor) = &mut this.overlay {
+                        editor.delete_armed = false;
+                    }
+                    cx.notify();
+                }
+                InputEvent::PressEnter {
+                    secondary: true, ..
+                } => this.submit_overlay(cx),
+                _ => {}
+            },
+        );
+        let scale_subscription =
+            cx.subscribe(&scale_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.submit_overlay(cx);
+                }
+            });
+        let exec_subscription =
+            cx.subscribe(&exec_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.submit_overlay(cx);
+                }
+            });
+        let port_subscription =
+            cx.subscribe(&port_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.submit_overlay(cx);
+                }
+            });
+        let catalog_subscription =
+            cx.subscribe(&catalog_input, |_this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
+        let palette_subscription = cx.subscribe(
+            &palette_input,
+            |this, _input, event: &InputEvent, cx| match event {
+                InputEvent::Change => {
+                    if let Overlay::Palette(palette) = &mut this.overlay {
+                        palette.selected = 0;
+                    }
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => this.run_palette_selection(cx),
+                _ => {}
+            },
+        );
 
         Self {
             kube_client,
@@ -426,7 +491,8 @@ impl KubeSparkApp {
             pending_delete: None,
             is_deleting: false,
             connection_status: ConnectionStatus::Connecting,
-            sidebar_width: px(220.0),
+            sidebar_width: initial_sidebar_width,
+            resizable_state,
             is_sidebar_collapsed,
             detail_width: px(400.0),
             show_detail: false,
@@ -435,17 +501,32 @@ impl KubeSparkApp {
             available_namespaces: Vec::new(),
             current_context: "Loading...".to_string(),
             show_context_menu: false,
-            window_drag_pending: false,
             inspector_tab: InspectorTab::Summary,
             last_error: None,
             watch_streams: Vec::new(),
             log_follow_handles: Vec::new(),
             overlay: Overlay::None,
             overlay_seq: 0,
-            pending_focus: None,
+            initialized_overlay_id: None,
             overlay_focus: cx.focus_handle(),
-            filter: TextEditor::single_line(""),
-            filter_focus: cx.focus_handle(),
+            filter,
+            manifest_input,
+            scale_input,
+            exec_input,
+            port_input,
+            catalog_input,
+            palette_input,
+            pending_filter_clear: false,
+            _subscriptions: vec![
+                resizable_subscription,
+                filter_subscription,
+                manifest_subscription,
+                scale_subscription,
+                exec_subscription,
+                port_subscription,
+                catalog_subscription,
+                palette_subscription,
+            ],
             pod_metrics: Vec::new(),
             node_metrics: Vec::new(),
             port_forwards: Vec::new(),
@@ -473,6 +554,30 @@ impl KubeSparkApp {
             .ok();
 
         cx.notify();
+    }
+
+    fn sidebar_toggle_button(cx: &mut Context<Self>, colors: &ThemeColors) -> impl IntoElement {
+        let hover_bg = colors.bg_element_hover;
+        let icon_color = colors.text_secondary;
+        div()
+            .id("sidebar-toggle")
+            .w(px(28.0))
+            .h(px(28.0))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .hover(move |style| style.bg(hover_bg))
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_sidebar(cx);
+            }))
+            .child(icons::icon(icons::SIDEBAR, 15.0, icon_color))
     }
 
     pub fn switch_context(&mut self, ctx_name: String, cx: &mut Context<Self>) {
@@ -573,7 +678,7 @@ impl KubeSparkApp {
     }
 
     pub fn select_resource_kind(&mut self, kind: ResourceKind, cx: &mut Context<Self>) {
-        self.filter = TextEditor::single_line("");
+        self.pending_filter_clear = true;
         self.active_view = ActiveView::Resources(kind.clone());
         self.selected_resource = None;
         self.show_detail = false;
@@ -993,6 +1098,7 @@ impl KubeSparkApp {
         let _ = self.settings_manager.update_settings(|s| {
             s.appearance.theme = next;
         });
+        sync_component_theme(next, &mut *cx);
         cx.notify();
     }
 
@@ -1006,6 +1112,7 @@ impl KubeSparkApp {
     }
 
     fn close_overlay(&mut self) {
+        self.initialized_overlay_id = None;
         self.overlay = Overlay::None;
     }
 
@@ -1029,15 +1136,13 @@ impl KubeSparkApp {
             id,
             title,
             subtitle,
-            editor: TextEditor::new(yaml),
-            focus: self.overlay_focus.clone(),
+            initial_yaml: yaml,
             is_busy: false,
             can_delete,
             delete_armed: false,
             message: None,
             error: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1077,13 +1182,11 @@ impl KubeSparkApp {
         self.overlay = Overlay::Scale(ScaleEditor {
             id,
             resource,
-            value: TextEditor::single_line(replicas.to_string()),
-            focus: self.overlay_focus.clone(),
+            initial_value: replicas.to_string(),
             is_busy: false,
             message: None,
             error: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1107,13 +1210,11 @@ impl KubeSparkApp {
             resource,
             containers,
             container,
-            command: TextEditor::single_line(""),
-            focus: self.overlay_focus.clone(),
+            initial_command: String::new(),
             is_busy: false,
             output: None,
             error: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1146,13 +1247,11 @@ impl KubeSparkApp {
         self.overlay = Overlay::PortForward(PortForwardPanel {
             id,
             resource,
-            port: TextEditor::single_line(port),
-            focus: self.overlay_focus.clone(),
+            initial_port: port,
             is_busy: false,
             message: None,
             error: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1174,7 +1273,6 @@ impl KubeSparkApp {
             current: self.selected_namespace.clone(),
             namespaces,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1202,7 +1300,6 @@ impl KubeSparkApp {
             is_busy: false,
             error: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1316,13 +1413,13 @@ impl KubeSparkApp {
     }
 
     fn submit_manifest(&mut self, cx: &mut Context<Self>) {
+        let yaml = self.manifest_input.read(cx).value().to_string();
         let Overlay::Manifest(editor) = &mut self.overlay else {
             return;
         };
         if editor.is_busy {
             return;
         }
-        let yaml = editor.editor.value().to_string();
         if yaml.trim().is_empty() {
             editor.error = Some("Paste a manifest before applying.".to_string());
             cx.notify();
@@ -1383,13 +1480,13 @@ impl KubeSparkApp {
     }
 
     fn submit_manifest_delete(&mut self, cx: &mut Context<Self>) {
+        let yaml = self.manifest_input.read(cx).value().to_string();
         let Overlay::Manifest(editor) = &mut self.overlay else {
             return;
         };
         if editor.is_busy || !editor.can_delete {
             return;
         }
-        let yaml = editor.editor.value().to_string();
         if yaml.trim().is_empty() {
             editor.error = Some("The manifest is empty.".to_string());
             cx.notify();
@@ -1438,13 +1535,13 @@ impl KubeSparkApp {
     }
 
     fn submit_scale(&mut self, cx: &mut Context<Self>) {
+        let requested = self.scale_input.read(cx).value().trim().to_string();
         let Overlay::Scale(editor) = &mut self.overlay else {
             return;
         };
         if editor.is_busy {
             return;
         }
-        let requested = editor.value.value().trim().to_string();
         let Ok(replicas) = requested.parse::<i32>() else {
             editor.error = Some("Replicas must be a whole number.".to_string());
             cx.notify();
@@ -1501,13 +1598,14 @@ impl KubeSparkApp {
     }
 
     fn submit_exec(&mut self, cx: &mut Context<Self>) {
+        let requested = self.exec_input.read(cx).value().to_string();
         let Overlay::Exec(editor) = &mut self.overlay else {
             return;
         };
         if editor.is_busy {
             return;
         }
-        let command = crate::kubernetes::admin::split_command_line(editor.command.value());
+        let command = crate::kubernetes::admin::split_command_line(&requested);
         if command.is_empty() {
             editor.error = Some("Enter a command to run.".to_string());
             cx.notify();
@@ -1557,13 +1655,13 @@ impl KubeSparkApp {
     }
 
     fn submit_port_forward(&mut self, cx: &mut Context<Self>) {
+        let requested = self.port_input.read(cx).value().trim().to_string();
         let Overlay::PortForward(editor) = &mut self.overlay else {
             return;
         };
         if editor.is_busy {
             return;
         }
-        let requested = editor.port.value().trim().to_string();
         let Ok(port) = requested.parse::<u16>() else {
             editor.error = Some("Enter a port between 1 and 65535.".to_string());
             cx.notify();
@@ -1678,14 +1776,11 @@ impl KubeSparkApp {
         let id = self.next_overlay_id();
         self.overlay = Overlay::Catalog(CatalogBrowser {
             id,
-            focus: self.overlay_focus.clone(),
-            query: TextEditor::single_line(""),
             types: Vec::new(),
             is_loading: false,
             error: None,
             selected: None,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         self.load_catalog_types(cx);
     }
 
@@ -1728,14 +1823,24 @@ impl KubeSparkApp {
         .detach();
     }
 
-    fn catalog_back(&mut self) {
+    fn catalog_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Overlay::Catalog(browser) = &mut self.overlay {
             browser.selected = None;
-            browser.query = TextEditor::single_line("");
         }
+        let input = self.catalog_input.clone();
+        input.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            state.focus(window, cx);
+        });
+        cx.notify();
     }
 
-    fn open_catalog_type(&mut self, api_type: ApiType, cx: &mut Context<Self>) {
+    fn open_catalog_type(
+        &mut self,
+        api_type: ApiType,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !matches!(self.overlay, Overlay::Catalog(_)) {
             return;
         }
@@ -1748,7 +1853,11 @@ impl KubeSparkApp {
             .namespaced
             .then(|| self.selected_namespace.clone())
             .flatten();
-        browser.query = TextEditor::single_line("");
+        let input = self.catalog_input.clone();
+        input.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            state.focus(window, cx);
+        });
         browser.selected = Some(CatalogObjects {
             token,
             namespace: namespace.clone(),
@@ -1888,12 +1997,9 @@ impl KubeSparkApp {
         let id = self.next_overlay_id();
         self.overlay = Overlay::Palette(CommandPalette {
             id,
-            focus: self.overlay_focus.clone(),
-            query: TextEditor::single_line(""),
             entries,
             selected: 0,
         });
-        self.pending_focus = Some(PendingFocus::Overlay);
         cx.notify();
     }
 
@@ -1963,8 +2069,9 @@ impl KubeSparkApp {
     }
 
     fn move_palette_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let query = self.palette_input.read(cx).value().to_string();
         if let Overlay::Palette(palette) = &mut self.overlay {
-            let len = palette.visible().len();
+            let len = palette.visible(&query).len();
             if len == 0 {
                 return;
             }
@@ -1975,9 +2082,10 @@ impl KubeSparkApp {
     }
 
     fn run_palette_selection(&mut self, cx: &mut Context<Self>) {
+        let query = self.palette_input.read(cx).value().to_string();
         let action = match &self.overlay {
             Overlay::Palette(palette) => palette
-                .visible()
+                .visible(&query)
                 .get(palette.selected)
                 .map(|entry| entry.action.clone()),
             _ => None,
@@ -2011,26 +2119,17 @@ impl KubeSparkApp {
                     if event.keystroke.key == "escape" {
                         this.close_overlay();
                         cx.notify();
-                        return;
-                    }
-                    if event.keystroke.key == "enter" && event.keystroke.modifiers.platform {
-                        this.submit_overlay(cx);
-                        return;
-                    }
-                    if let Overlay::Manifest(editor) = &mut this.overlay {
-                        if editor.editor.handle_key(event) {
-                            editor.delete_armed = false;
-                            cx.notify();
-                        }
                     }
                 });
-                let body = div().flex_1().min_h_0().w_full().child(render_editor(
-                    "overlay-manifest-editor",
-                    &editor.editor,
-                    &editor.focus,
-                    colors,
-                    on_key,
-                ));
+                let body = div().flex_1().min_h_0().w_full().on_key_down(on_key).child(
+                    Textarea::new(&self.manifest_input)
+                        .h(px(380.0))
+                        .w_full()
+                        .bg(colors.bg_app)
+                        .text_color(colors.text_primary)
+                        .border_color(colors.border)
+                        .font_family(crate::theme::FONT_MONO),
+                );
                 let footer = div()
                     .flex()
                     .items_center()
@@ -2115,16 +2214,6 @@ impl KubeSparkApp {
                     if event.keystroke.key == "escape" {
                         this.close_overlay();
                         cx.notify();
-                        return;
-                    }
-                    if event.keystroke.key == "enter" {
-                        this.submit_overlay(cx);
-                        return;
-                    }
-                    if let Overlay::Scale(editor) = &mut this.overlay {
-                        if editor.value.handle_key(event) {
-                            cx.notify();
-                        }
                     }
                 });
                 let body = div()
@@ -2132,20 +2221,22 @@ impl KubeSparkApp {
                     .flex_col()
                     .gap_2()
                     .w_full()
+                    .on_key_down(on_key)
                     .child(
                         div()
                             .text_xs()
                             .text_color(colors.text_muted)
                             .child("Desired replicas"),
                     )
-                    .child(render_input(
-                        "overlay-scale-input",
-                        &editor.value,
-                        &editor.focus,
-                        "3",
-                        colors,
-                        on_key,
-                    ))
+                    .child(
+                        Input::new(&self.scale_input)
+                            .id("overlay-scale-input")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    )
                     .child(
                         div()
                             .text_xs()
@@ -2207,16 +2298,6 @@ impl KubeSparkApp {
                     if event.keystroke.key == "escape" {
                         this.close_overlay();
                         cx.notify();
-                        return;
-                    }
-                    if event.keystroke.key == "enter" {
-                        this.submit_overlay(cx);
-                        return;
-                    }
-                    if let Overlay::Exec(editor) = &mut this.overlay {
-                        if editor.command.handle_key(event) {
-                            cx.notify();
-                        }
                     }
                 });
                 let output_area = editor.output.as_ref().map(|output| {
@@ -2283,6 +2364,7 @@ impl KubeSparkApp {
                     .flex_col()
                     .gap_3()
                     .w_full()
+                    .on_key_down(on_key)
                     .children(if chips.is_empty() {
                         None
                     } else {
@@ -2294,14 +2376,15 @@ impl KubeSparkApp {
                             .text_color(colors.text_muted)
                             .child("Command (runs without a TTY; stdout and stderr are captured)"),
                     )
-                    .child(render_input(
-                        "overlay-exec-input",
-                        &editor.command,
-                        &editor.focus,
-                        "ls -la /",
-                        colors,
-                        on_key,
-                    ))
+                    .child(
+                        Input::new(&self.exec_input)
+                            .id("overlay-exec-input")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    )
                     .children(output_area);
                 let footer = div()
                     .flex()
@@ -2351,16 +2434,6 @@ impl KubeSparkApp {
                     if event.keystroke.key == "escape" {
                         this.close_overlay();
                         cx.notify();
-                        return;
-                    }
-                    if event.keystroke.key == "enter" {
-                        this.submit_overlay(cx);
-                        return;
-                    }
-                    if let Overlay::PortForward(editor) = &mut this.overlay {
-                        if editor.port.handle_key(event) {
-                            cx.notify();
-                        }
                     }
                 });
                 let port_label = if editor.resource.kind == ResourceKind::Service {
@@ -2373,20 +2446,22 @@ impl KubeSparkApp {
                     .flex_col()
                     .gap_3()
                     .w_full()
+                    .on_key_down(on_key)
                     .child(
                         div()
                             .text_xs()
                             .text_color(colors.text_muted)
                             .child(port_label),
                     )
-                    .child(render_input(
-                        "overlay-port-input",
-                        &editor.port,
-                        &editor.focus,
-                        "8080",
-                        colors,
-                        on_key,
-                    ));
+                    .child(
+                        Input::new(&self.port_input)
+                            .id("overlay-port-input")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    );
                 if !self.port_forwards.is_empty() {
                     let rows: Vec<AnyElement> = self
                         .port_forwards
@@ -2604,32 +2679,27 @@ impl KubeSparkApp {
                 ))
             }
             Overlay::Catalog(browser) => {
-                let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                let on_key = cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         let has_selection = matches!(
                             &this.overlay,
                             Overlay::Catalog(browser) if browser.selected.is_some()
                         );
                         if has_selection {
-                            this.catalog_back();
+                            this.catalog_back(window, cx);
                         } else {
                             this.close_overlay();
-                        }
-                        cx.notify();
-                        return;
-                    }
-                    if let Overlay::Catalog(browser) = &mut this.overlay {
-                        if browser.query.handle_key(event) {
                             cx.notify();
                         }
                     }
                 });
+                let catalog_query = self.catalog_input.read(cx).value().to_string();
 
                 let hover_bg = colors.bg_element_hover;
-                let mut body = div().flex().flex_col().gap_3().w_full();
+                let mut body = div().flex().flex_col().gap_3().w_full().on_key_down(on_key);
 
                 if let Some(selected) = &browser.selected {
-                    let objects = browser.visible_objects();
+                    let objects = browser.visible_objects(&catalog_query);
                     let total = selected.objects.len();
                     let rows: Vec<AnyElement> = objects
                         .iter()
@@ -2687,7 +2757,7 @@ impl KubeSparkApp {
                         "Loading objects…".to_string()
                     } else if let Some(error) = &selected.error {
                         error.clone()
-                    } else if browser.query.value().trim().is_empty() {
+                    } else if catalog_query.trim().is_empty() {
                         "This type has no objects in the current scope.".to_string()
                     } else {
                         "Nothing matches the current filter.".to_string()
@@ -2715,18 +2785,19 @@ impl KubeSparkApp {
                     };
 
                     body = body
-                        .child(render_input(
-                            "catalog-object-search",
-                            &browser.query,
-                            &browser.focus,
-                            "Filter objects by name or namespace",
-                            colors,
-                            on_key,
-                        ))
+                        .child(
+                            Input::new(&self.catalog_input)
+                                .id("catalog-search")
+                                .h(px(34.0))
+                                .w_full()
+                                .bg(colors.bg_app)
+                                .text_color(colors.text_primary)
+                                .border_color(colors.border),
+                        )
                         .child(div().text_xs().text_color(colors.text_muted).child(hint))
                         .child(list);
                 } else {
-                    let types = browser.visible_types();
+                    let types = browser.visible_types(&catalog_query);
                     let total = browser.types.len();
                     let rows: Vec<AnyElement> = types
                         .iter()
@@ -2759,8 +2830,8 @@ impl KubeSparkApp {
                                 .rounded_md()
                                 .cursor(CursorStyle::PointingHand)
                                 .hover(move |style| style.bg(hover_bg))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.open_catalog_type(target.clone(), cx);
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.open_catalog_type(target.clone(), window, cx);
                                 }))
                                 .child(
                                     div()
@@ -2818,14 +2889,15 @@ impl KubeSparkApp {
                     };
 
                     body = body
-                        .child(render_input(
-                            "catalog-type-search",
-                            &browser.query,
-                            &browser.focus,
-                            "Filter API types by kind, group or plural",
-                            colors,
-                            on_key,
-                        ))
+                        .child(
+                            Input::new(&self.catalog_input)
+                                .id("catalog-search")
+                                .h(px(34.0))
+                                .w_full()
+                                .bg(colors.bg_app)
+                                .text_color(colors.text_primary)
+                                .border_color(colors.border),
+                        )
                         .child(div().text_xs().text_color(colors.text_muted).child(format!(
                             "{total} resource types reported by the API server{}",
                             if types.len() > 220 {
@@ -2852,10 +2924,8 @@ impl KubeSparkApp {
                                     "catalog-back",
                                     "Back",
                                     colors,
-                                    cx.listener(|this, _, _, cx| {
-                                        this.catalog_back();
-                                        this.pending_focus = Some(PendingFocus::Overlay);
-                                        cx.notify();
+                                    cx.listener(|this, _, window, cx| {
+                                        this.catalog_back(window, cx);
                                     }),
                                 ))
                             })
@@ -2936,32 +3006,16 @@ impl KubeSparkApp {
                         "escape" => {
                             this.close_overlay();
                             cx.notify();
-                            return;
                         }
-                        "enter" => {
-                            this.run_palette_selection(cx);
-                            return;
-                        }
-                        "up" => {
-                            this.move_palette_selection(-1, cx);
-                            return;
-                        }
-                        "down" => {
-                            this.move_palette_selection(1, cx);
-                            return;
-                        }
+                        "up" => this.move_palette_selection(-1, cx),
+                        "down" => this.move_palette_selection(1, cx),
                         _ => {}
                     }
-                    if let Overlay::Palette(palette) = &mut this.overlay {
-                        if palette.query.handle_key(event) {
-                            palette.selected = 0;
-                            cx.notify();
-                        }
-                    }
                 });
+                let palette_query = self.palette_input.read(cx).value().to_string();
 
                 let hover_bg = colors.bg_element_hover;
-                let visible = palette.visible();
+                let visible = palette.visible(&palette_query);
                 let rows: Vec<AnyElement> = visible
                     .iter()
                     .take(40)
@@ -3001,10 +3055,10 @@ impl KubeSparkApp {
                     })
                     .collect();
 
-                let empty_message = if palette.query.value().trim().is_empty() {
+                let empty_message = if palette_query.trim().is_empty() {
                     "Nothing to jump to yet. Connect to a cluster first.".to_string()
                 } else {
-                    format!("No command matches “{}”.", palette.query.value().trim())
+                    format!("No command matches “{}”.", palette_query.trim())
                 };
 
                 let list = if rows.is_empty() {
@@ -3033,14 +3087,16 @@ impl KubeSparkApp {
                     .flex_col()
                     .gap_2()
                     .w_full()
-                    .child(render_input(
-                        "palette-search",
-                        &palette.query,
-                        &palette.focus,
-                        "Search resources, namespaces and contexts",
-                        colors,
-                        on_key,
-                    ))
+                    .on_key_down(on_key)
+                    .child(
+                        Input::new(&self.palette_input)
+                            .id("palette-search")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    )
                     .child(list);
 
                 let footer = div()
@@ -3146,6 +3202,64 @@ impl KubeSparkApp {
         }
     }
 
+    fn initialize_overlay_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.overlay {
+            Overlay::Manifest(editor) => {
+                let value = editor.initial_yaml.clone();
+                let input = self.manifest_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value(value, window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::Scale(editor) => {
+                let value = editor.initial_value.clone();
+                let input = self.scale_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value(value, window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::Exec(editor) => {
+                let value = editor.initial_command.clone();
+                let input = self.exec_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value(value, window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::PortForward(editor) => {
+                let value = editor.initial_port.clone();
+                let input = self.port_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value(value, window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::Catalog(_) => {
+                let input = self.catalog_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value("", window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::Palette(_) => {
+                let input = self.palette_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value("", window, cx);
+                    state.focus(window, cx);
+                });
+            }
+            Overlay::Namespace(picker) => {
+                window.focus(&picker.focus, cx);
+            }
+            Overlay::Confirm(dialog) => {
+                window.focus(&dialog.focus, cx);
+            }
+            Overlay::None => {}
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn modal_shell(
         &self,
@@ -3220,7 +3334,12 @@ impl KubeSparkApp {
             )
             .into_any_element()
     }
-    fn render_title_bar(&self, cx: &mut Context<Self>, colors: &ThemeColors) -> impl IntoElement {
+    fn render_title_bar(
+        &self,
+        sidebar_width: Pixels,
+        cx: &mut Context<Self>,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
         let is_macos = cfg!(target_os = "macos");
         let theme_name = self
             .settings_manager
@@ -3234,360 +3353,298 @@ impl KubeSparkApp {
             ActiveView::Resources(kind) => kind.display_name().to_string(),
             ActiveView::Logs(log) => format!("Logs — {}", log.pod_name),
         };
-        let sidebar_width = if self.is_sidebar_collapsed {
-            px(52.0)
-        } else {
-            self.sidebar_width
-        };
-        let toolbar_leading_width = if is_macos {
-            if self.is_sidebar_collapsed {
-                px(116.0)
-            } else {
-                sidebar_width.max(px(116.0))
-            }
-        } else {
-            sidebar_width
-        };
+        let collapsed = self.is_sidebar_collapsed;
+        // The kit title bar already pads past the macOS traffic lights (80px)
+        // or the platform inset (12px). The sidebar zone fills the rest of the
+        // way to the sidebar divider, so its border lines up with the real
+        // sidebar below.
+        let sidebar_zone = titlebar_sidebar_zone(sidebar_width, collapsed, is_macos);
 
-        div()
-            .id("app-titlebar")
-            .h(px(50.0))
-            .w_full()
+        // On platforms without native traffic lights the leading zone carries
+        // the brand so it never reads as dead space.
+        let brand = div()
             .flex()
             .items_center()
-            .border_b_1()
-            .border_color(colors.border)
-            // Symbiote/macOS window drag + double-click zoom
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, _| {
-                    if !window.default_prevented() {
-                        this.window_drag_pending = true;
-                    }
-                }),
-            )
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _, _, _| {
-                    this.window_drag_pending = false;
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, _| {
-                if event.pressed_button != Some(MouseButton::Left) {
-                    this.window_drag_pending = false;
-                    return;
-                }
-                if this.window_drag_pending {
-                    this.window_drag_pending = false;
-                    window.start_window_move();
-                }
-            }))
-            .on_click(|event: &ClickEvent, window, _| {
-                if event.click_count() == 2 && !window.default_prevented() {
-                    if cfg!(target_os = "macos") {
-                        window.titlebar_double_click();
-                    } else {
-                        window.zoom_window();
-                    }
-                }
-            })
-            // Column 1 (Sidebar toolbar zone): fixed traffic light clearance + sidebar toggle
+            .gap_2()
             .child(
                 div()
-                    .w(toolbar_leading_width)
-                    .h_full()
-                    .flex_shrink_0()
+                    .w(px(18.0))
+                    .h(px(18.0))
+                    .rounded_md()
+                    .bg(colors.accent_subtle)
                     .flex()
                     .items_center()
-                    .justify_end()
-                    .pr_2p5()
-                    .pl(if is_macos { px(78.0) } else { px(12.0) })
-                    .border_r_1()
-                    .border_color(colors.border)
+                    .justify_center()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.accent)
+                    .child("K"),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.text_primary)
+                    .child("KubeSpark"),
+            );
+
+        TitleBar::new()
+            .h(px(44.0))
+            .bg(colors.bg_app)
+            .border_color(colors.border)
+            .text_color(colors.text_primary)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .w_full()
+                    .h_full()
                     .child(
                         div()
-                            .id("sidebar-toggle")
-                            .w(px(28.0))
-                            .h(px(28.0))
+                            .id("titlebar-sidebar-zone")
+                            .w(sidebar_zone)
+                            .h_full()
+                            .flex_shrink_0()
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .rounded_md()
-                            .cursor(CursorStyle::PointingHand)
-                            .hover({
-                                let cloned = colors.clone();
-                                move |style| style.bg(cloned.bg_element_hover)
+                            .justify_between()
+                            .gap_2()
+                            .pr(px(10.0))
+                            .when(sidebar_zone > px(0.0), |el| {
+                                el.border_r_1().border_color(colors.border)
                             })
-                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                window.prevent_default();
-                                cx.stop_propagation();
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.toggle_sidebar(cx);
-                            }))
-                            .child(icons::icon(icons::SIDEBAR, 15.0, colors.text_secondary)),
-                    ),
-            )
-            // Column 2 (Content toolbar zone): Content title + trailing controls
-            .child(
-                div()
-                    .flex_1()
-                    .h_full()
-                    .bg(colors.bg_app)
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px_5()
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(colors.text_primary)
-                            .child(content_title),
+                            .when(!is_macos && sidebar_zone >= px(120.0), |el| el.child(brand))
+                            .when(sidebar_zone >= px(36.0), |el| {
+                                el.child(Self::sidebar_toggle_button(cx, colors))
+                            }),
                     )
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
                             .flex()
                             .items_center()
-                            .gap_1p5()
+                            .justify_between()
+                            .pl(px(16.0))
+                            .pr(px(12.0))
                             .child(
                                 div()
-                                    .id("command-palette-button")
-                                    .h(px(26.0))
-                                    .px_2p5()
                                     .flex()
                                     .items_center()
-                                    .gap_1p5()
-                                    .rounded_md()
-                                    .cursor(CursorStyle::PointingHand)
-                                    .text_color(colors.text_secondary)
-                                    .hover({
-                                        let cloned = colors.clone();
-                                        move |style| style.bg(cloned.bg_element_hover)
+                                    .gap_2()
+                                    .min_w_0()
+                                    .when(is_macos && collapsed, |el| {
+                                        el.child(Self::sidebar_toggle_button(cx, colors))
                                     })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.toggle_command_palette(cx);
-                                    }))
-                                    .child(icons::icon(icons::SEARCH, 13.0, colors.text_secondary))
                                     .child(
                                         div()
-                                            .text_xs()
-                                            .text_color(colors.text_muted)
-                                            .child(if is_macos { "⌘K" } else { "Ctrl K" }),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .id("create-button")
-                                    .h(px(26.0))
-                                    .px_2p5()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .rounded_md()
-                                    .cursor(CursorStyle::PointingHand)
-                                    .bg(colors.accent_subtle)
-                                    .text_color(colors.accent)
-                                    .hover({
-                                        let accent = colors.accent;
-                                        let inverse = colors.text_inverse;
-                                        move |style| style.bg(accent).text_color(inverse)
-                                    })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_create_manifest(cx);
-                                    }))
-                                    .child(
-                                        div()
-                                            .text_xs()
+                                            .text_sm()
                                             .font_weight(FontWeight::SEMIBOLD)
-                                            .child("+"),
-                                    )
-                                    .child(div().text_xs().child("Create")),
-                            )
-                            .child(
-                                div()
-                                    .id("namespace-cycle-button")
-                                    .h(px(26.0))
-                                    .px_2p5()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1p5()
-                                    .rounded_md()
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover({
-                                        let cloned = colors.clone();
-                                        move |style| style.bg(cloned.bg_element_hover)
-                                    })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_namespace_picker(cx);
-                                    }))
-                                    .child(icons::icon(
-                                        icons::NAMESPACE,
-                                        13.0,
-                                        colors.text_secondary,
-                                    ))
-                                    .child(
-                                        div().text_xs().text_color(colors.text_secondary).child(
-                                            self.selected_namespace
-                                                .clone()
-                                                .unwrap_or_else(|| "All Namespaces".to_string()),
-                                        ),
+                                            .text_color(colors.text_primary)
+                                            .truncate()
+                                            .child(content_title),
                                     ),
                             )
                             .child(
                                 div()
-                                    .id("refresh-button")
-                                    .h(px(26.0))
-                                    .px_2()
-                                    .flex()
-                                    .items_center()
-                                    .rounded_md()
-                                    .text_xs()
-                                    .text_color(colors.text_secondary)
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover({
-                                        let cloned = colors.clone();
-                                        move |style| style.bg(cloned.bg_element_hover)
-                                    })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.refresh(cx);
-                                    }))
-                                    .child("Refresh"),
-                            )
-                            .child(
-                                div()
-                                    .id("theme-cycle-button")
-                                    .h(px(26.0))
-                                    .px_2p5()
                                     .flex()
                                     .items_center()
                                     .gap_1p5()
-                                    .rounded_md()
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover({
-                                        let cloned = colors.clone();
-                                        move |style| style.bg(cloned.bg_element_hover)
-                                    })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.cycle_theme(cx);
-                                    }))
-                                    .child(icons::icon(icons::THEME, 13.0, colors.text_secondary))
                                     .child(
                                         div()
+                                            .id("command-palette-button")
+                                            .h(px(26.0))
+                                            .px_2p5()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .text_color(colors.text_secondary)
+                                            .hover({
+                                                let cloned = colors.clone();
+                                                move |style| style.bg(cloned.bg_element_hover)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.toggle_command_palette(cx);
+                                            }))
+                                            .child(icons::icon(
+                                                icons::SEARCH,
+                                                13.0,
+                                                colors.text_secondary,
+                                            ))
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(colors.text_muted)
+                                                    .child(if is_macos {
+                                                        "⌘K"
+                                                    } else {
+                                                        "Ctrl K"
+                                                    }),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("create-button")
+                                            .h(px(26.0))
+                                            .px_2p5()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .bg(colors.accent_subtle)
+                                            .text_color(colors.accent)
+                                            .hover({
+                                                let accent = colors.accent;
+                                                let inverse = colors.text_inverse;
+                                                move |style| style.bg(accent).text_color(inverse)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.open_create_manifest(cx);
+                                            }))
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child("+"),
+                                            )
+                                            .child(div().text_xs().child("Create")),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("namespace-cycle-button")
+                                            .h(px(26.0))
+                                            .px_2p5()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .hover({
+                                                let cloned = colors.clone();
+                                                move |style| style.bg(cloned.bg_element_hover)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.open_namespace_picker(cx);
+                                            }))
+                                            .child(icons::icon(
+                                                icons::NAMESPACE,
+                                                13.0,
+                                                colors.text_secondary,
+                                            ))
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(colors.text_secondary)
+                                                    .child(
+                                                        self.selected_namespace
+                                                            .clone()
+                                                            .unwrap_or_else(|| {
+                                                                "All Namespaces".to_string()
+                                                            }),
+                                                    ),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("refresh-button")
+                                            .h(px(26.0))
+                                            .px_2()
+                                            .flex()
+                                            .items_center()
+                                            .rounded_md()
                                             .text_xs()
                                             .text_color(colors.text_secondary)
-                                            .child(theme_name),
+                                            .cursor(CursorStyle::PointingHand)
+                                            .hover({
+                                                let cloned = colors.clone();
+                                                move |style| style.bg(cloned.bg_element_hover)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.refresh(cx);
+                                            }))
+                                            .child("Refresh"),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("theme-cycle-button")
+                                            .h(px(26.0))
+                                            .px_2p5()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .hover({
+                                                let cloned = colors.clone();
+                                                move |style| style.bg(cloned.bg_element_hover)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.cycle_theme(cx);
+                                            }))
+                                            .child(icons::icon(
+                                                icons::THEME,
+                                                13.0,
+                                                colors.text_secondary,
+                                            ))
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(colors.text_secondary)
+                                                    .child(theme_name),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("settings-button")
+                                            .w(px(28.0))
+                                            .h(px(28.0))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .hover({
+                                                let cloned = colors.clone();
+                                                move |style| style.bg(cloned.bg_element_hover)
+                                            })
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, _| {
+                                                this.toggle_settings();
+                                            }))
+                                            .child(icons::icon(
+                                                icons::SETTINGS,
+                                                15.0,
+                                                colors.text_secondary,
+                                            )),
                                     ),
-                            )
-                            .child(
-                                div()
-                                    .id("settings-button")
-                                    .w(px(28.0))
-                                    .h(px(28.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded_md()
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover({
-                                        let cloned = colors.clone();
-                                        move |style| style.bg(cloned.bg_element_hover)
-                                    })
-                                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                        window.prevent_default();
-                                        cx.stop_propagation();
-                                    })
-                                    .on_click(cx.listener(|this, _, _, _| {
-                                        this.toggle_settings();
-                                    }))
-                                    .child(icons::icon(
-                                        icons::SETTINGS,
-                                        15.0,
-                                        colors.text_secondary,
-                                    )),
-                            )
-                            .children(if !is_macos {
-                                Some(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap_1()
-                                        .ml_2()
-                                        .child(
-                                            div()
-                                                .id("minimize-button")
-                                                .w(px(26.0))
-                                                .h(px(26.0))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .rounded_md()
-                                                .cursor(CursorStyle::PointingHand)
-                                                .hover({
-                                                    let cloned = colors.clone();
-                                                    move |s| s.bg(cloned.bg_element_hover)
-                                                })
-                                                .on_mouse_down(MouseButton::Left, |_, w, cx| {
-                                                    w.prevent_default();
-                                                    cx.stop_propagation();
-                                                })
-                                                .on_click(|_, window, _| window.minimize_window())
-                                                .child(
-                                                    div()
-                                                        .text_xs()
-                                                        .text_color(colors.text_secondary)
-                                                        .child("—"),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .id("close-button")
-                                                .w(px(26.0))
-                                                .h(px(26.0))
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .rounded_md()
-                                                .cursor(CursorStyle::PointingHand)
-                                                .hover({
-                                                    let cloned = colors.clone();
-                                                    move |s| s.bg(cloned.status_error)
-                                                })
-                                                .on_mouse_down(MouseButton::Left, |_, w, cx| {
-                                                    w.prevent_default();
-                                                    cx.stop_propagation();
-                                                })
-                                                .on_click(cx.listener(|_, _, _, cx| cx.quit()))
-                                                .child(icons::icon(
-                                                    icons::CLOSE,
-                                                    12.0,
-                                                    colors.text_secondary,
-                                                )),
-                                        ),
-                                )
-                            } else {
-                                None
-                            }),
+                            ),
                     ),
             )
     }
@@ -3698,11 +3755,21 @@ impl KubeSparkApp {
 
 impl Render for KubeSparkApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(target) = self.pending_focus.take() {
-            let PendingFocus::Overlay = target;
-            if let Some(handle) = self.overlay.focus_handle() {
-                window.focus(handle);
-            }
+        let overlay_id = self.overlay.id();
+        if overlay_id.is_some() && overlay_id != self.initialized_overlay_id {
+            self.initialized_overlay_id = overlay_id;
+            cx.defer_in(window, |this, window, cx| {
+                this.initialize_overlay_inputs(window, cx);
+            });
+        } else if overlay_id.is_none() {
+            self.initialized_overlay_id = None;
+        }
+        if self.pending_filter_clear {
+            self.pending_filter_clear = false;
+            cx.defer_in(window, |this, window, cx| {
+                let input = this.filter.clone();
+                input.update(cx, |state, cx| state.set_value("", window, cx));
+            });
         }
 
         // Get current settings for styling
@@ -3713,6 +3780,18 @@ impl Render for KubeSparkApp {
             settings.appearance.glass_opacity,
         );
 
+        let live_sidebar_width = if self.is_sidebar_collapsed {
+            px(52.0)
+        } else {
+            self.resizable_state
+                .read(cx)
+                .sizes()
+                .first()
+                .copied()
+                .filter(|width| *width >= px(120.0))
+                .unwrap_or(self.sidebar_width)
+        };
+
         // If settings are shown, render settings panel instead
         if self.show_settings {
             return div()
@@ -3721,7 +3800,11 @@ impl Render for KubeSparkApp {
                 .size_full()
                 .bg(settings.appearance.theme.colors().bg_app)
                 .text_color(settings.appearance.theme.colors().text_primary)
-                .child(self.render_title_bar(cx, &settings.appearance.theme.colors()))
+                .child(self.render_title_bar(
+                    live_sidebar_width,
+                    cx,
+                    &settings.appearance.theme.colors(),
+                ))
                 .child(SettingsPanel::render_panel(
                     self.settings_manager.clone(),
                     settings,
@@ -3732,19 +3815,18 @@ impl Render for KubeSparkApp {
                     {
                         let weak = cx.entity().downgrade();
                         move |_, cx| {
-                            let _ = weak.update(cx, |_, cx| cx.notify());
+                            let _ = weak.update(cx, |this, cx| {
+                                let theme = this.settings_manager.get_settings().appearance.theme;
+                                sync_component_theme(theme, &mut *cx);
+                                cx.notify();
+                            });
                         }
                     },
                 ))
                 .into_any_element();
         }
 
-        let is_sidebar_collapsed = self.is_sidebar_collapsed;
-        let sidebar_width = if is_sidebar_collapsed {
-            px(50.0)
-        } else {
-            self.sidebar_width
-        };
+        let sidebar_width = live_sidebar_width;
         let detail_width = self.detail_width;
         let show_detail = self.show_detail;
         let selected_resource = self.selected_resource.clone();
@@ -3761,93 +3843,82 @@ impl Render for KubeSparkApp {
             colors.bg_app.into()
         };
 
-        let content = div()
+        let sidebar_column = div().w(sidebar_width).h_full().child({
+            let weak = cx.entity().downgrade();
+            let weak_catalog = weak.clone();
+            let weak_ctx_menu = weak.clone();
+            let weak_switch = weak.clone();
+
+            Sidebar::new(
+                glass_style,
+                &settings.appearance,
+                &active_view,
+                is_sidebar_collapsed,
+                self.current_context.clone(),
+                self.available_contexts.clone(),
+                self.show_context_menu,
+                match self.connection_status {
+                    ConnectionStatus::Connected => colors.status_ok,
+                    ConnectionStatus::Connecting => colors.status_warning,
+                    ConnectionStatus::Error(_) => colors.status_error,
+                },
+                move |view, _win, cx| {
+                    let _ = weak.update(cx, |this, cx| match view {
+                        ActiveView::Dashboard => this.select_dashboard(cx),
+                        ActiveView::Resources(kind) => {
+                            this.select_resource_kind(kind, cx);
+                        }
+                        ActiveView::Logs(_) => {}
+                    });
+                },
+                move |_win, cx| {
+                    let _ = weak_catalog.update(cx, |this, cx| {
+                        this.open_catalog(cx);
+                        cx.notify();
+                    });
+                },
+                move |_win, cx| {
+                    let _ = weak_ctx_menu.update(cx, |this, cx| {
+                        this.toggle_context_menu();
+                        cx.notify();
+                    });
+                },
+                move |ctx, _win, cx| {
+                    let _ = weak_switch.update(cx, |this, cx| {
+                        this.switch_context(ctx, cx);
+                        this.show_context_menu = false;
+                        cx.notify();
+                    });
+                },
+            )
+        });
+        let main_content = div()
             .flex()
             .flex_col()
-            .size_full()
-            .bg(root_bg)
-            .text_color(colors.text_primary)
-            .font_family(crate::theme::FONT_SANS)
-            .child(self.render_title_bar(cx, &colors))
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .children(self.render_error_banner(cx, &colors))
             .child(
                 div()
-                    .flex()
-                    .flex_row()
                     .flex_1()
-                    .child(div().w(sidebar_width).h_full().child({
-                        let weak = cx.entity().downgrade();
-                        let weak_catalog = weak.clone();
-                        let weak_ctx_menu = weak.clone();
-                        let weak_switch = weak.clone();
-
-                        Sidebar::new(
+                    .w_full()
+                    .overflow_hidden()
+                    .child(match active_view {
+                        ActiveView::Dashboard => DashboardView::new(
                             glass_style,
-                            &settings.appearance,
-                            &active_view,
-                            is_sidebar_collapsed,
+                            &colors,
                             self.current_context.clone(),
-                            self.available_contexts.clone(),
-                            self.show_context_menu,
-                            match self.connection_status {
-                                ConnectionStatus::Connected => colors.status_ok,
-                                ConnectionStatus::Connecting => colors.status_warning,
-                                ConnectionStatus::Error(_) => colors.status_error,
-                            },
-                            move |view, _win, cx| {
-                                let _ = weak.update(cx, |this, cx| {
-                                    match view {
-                                        ActiveView::Dashboard => this.select_dashboard(cx),
-                                        ActiveView::Resources(kind) => {
-                                            this.select_resource_kind(kind, cx);
-                                        }
-                                        ActiveView::Logs(_) => {}
-                                    }
-                                });
-                            },
-                            move |_win, cx| {
-                                let _ = weak_catalog.update(cx, |this, cx| {
-                                    this.open_catalog(cx);
-                                    cx.notify();
-                                });
-                            },
-                            move |_win, cx| {
-                                let _ = weak_ctx_menu.update(cx, |this, cx| {
-                                    this.toggle_context_menu();
-                                    cx.notify();
-                                });
-                            },
-                            move |ctx, _win, cx| {
-                                let _ = weak_switch.update(cx, |this, cx| {
-                                    this.switch_context(ctx, cx);
-                                    this.show_context_menu = false;
-                                    cx.notify();
-                                });
-                            },
+                            self.overview.clone(),
+                            self.is_dashboard_loading,
+                            self.pod_metrics.clone(),
+                            self.node_metrics.clone(),
                         )
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .h_full()
-                            .children(self.render_error_banner(cx, &colors))
-                            .child(div().flex_1().w_full().overflow_hidden().child(match active_view {
-                        ActiveView::Dashboard => {
-                            DashboardView::new(
-                                glass_style,
-                                &colors,
-                                self.current_context.clone(),
-                                self.overview.clone(),
-                                self.is_dashboard_loading,
-                                self.pod_metrics.clone(),
-                                self.node_metrics.clone(),
-                            )
-                                .render()
-                                .into_any_element()
-                        }
+                        .render()
+                        .into_any_element(),
                         ActiveView::Resources(kind) => {
-                            let query = self.filter.value().trim().to_lowercase();
+                            let query = self.filter.read(cx).value().trim().to_lowercase();
                             let total = self
                                 .resources
                                 .iter()
@@ -3872,13 +3943,6 @@ impl Render for KubeSparkApp {
                                 .collect();
 
                             let weak = cx.entity().downgrade();
-                            let filter_key = cx.listener(
-                                |this, event: &KeyDownEvent, _, cx| {
-                                    if this.filter.handle_key(event) {
-                                        cx.notify();
-                                    }
-                                },
-                            );
                             ResourceListView::new(
                                 Some(kind),
                                 filtered,
@@ -3886,8 +3950,7 @@ impl Render for KubeSparkApp {
                                 self.is_loading,
                                 glass_style,
                                 &self.filter,
-                                &self.filter_focus,
-                                filter_key,
+                                !query.is_empty(),
                                 move |resource, _win, cx| {
                                     let _ = weak.update(cx, |this, cx| {
                                         this.selected_resource = Some(resource);
@@ -3908,15 +3971,22 @@ impl Render for KubeSparkApp {
                             let pod_name = log_view.pod_name.clone();
 
                             // Get containers for this pod
-                            let containers: Vec<String> = if let Some(selected) = &self.selected_resource {
+                            let containers: Vec<String> = if let Some(selected) =
+                                &self.selected_resource
+                            {
                                 if selected.kind == ResourceKind::Pod && selected.name == pod_name {
-                                    selected.metadata
+                                    selected
+                                        .metadata
                                         .get("spec")
                                         .and_then(|s| s.get("containers"))
                                         .and_then(|c| c.as_array())
                                         .map(|arr| {
                                             arr.iter()
-                                                .filter_map(|c| c.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+                                                .filter_map(|c| {
+                                                    c.get("name")
+                                                        .and_then(|n| n.as_str())
+                                                        .map(|s| s.to_string())
+                                                })
                                                 .collect()
                                         })
                                         .unwrap_or_default()
@@ -3931,7 +4001,8 @@ impl Render for KubeSparkApp {
                                 .render(
                                     move |_event, _win, cx| {
                                         let _ = weak_close.update(cx, |this, cx| {
-                                            this.active_view = ActiveView::Resources(ResourceKind::Pod);
+                                            this.active_view =
+                                                ActiveView::Resources(ResourceKind::Pod);
                                             cx.notify();
                                         });
                                     },
@@ -3944,7 +4015,9 @@ impl Render for KubeSparkApp {
                                                 let container = view.selected_container.clone();
                                                 view.set_following(new_following);
                                                 if new_following {
-                                                    this.start_log_follow(pod_name, namespace, container, cx);
+                                                    this.start_log_follow(
+                                                        pod_name, namespace, container, cx,
+                                                    );
                                                 }
                                                 cx.notify();
                                             }
@@ -3954,13 +4027,37 @@ impl Render for KubeSparkApp {
                                         let _ = weak_cycle.update(cx, |this, cx| {
                                             if let ActiveView::Logs(view) = &mut this.active_view {
                                                 if view.selected_container.is_some() {
-                                                    let containers: Vec<String> = this.selected_resource.as_ref()
-                                                        .and_then(|s| s.metadata.get("spec").and_then(|sp| sp.get("containers")).and_then(|c| c.as_array()))
-                                                        .map(|arr| arr.iter().filter_map(|c| c.get("name").and_then(|n| n.as_str()).map(|s| s.to_string())).collect())
+                                                    let containers: Vec<String> = this
+                                                        .selected_resource
+                                                        .as_ref()
+                                                        .and_then(|s| {
+                                                            s.metadata
+                                                                .get("spec")
+                                                                .and_then(|sp| sp.get("containers"))
+                                                                .and_then(|c| c.as_array())
+                                                        })
+                                                        .map(|arr| {
+                                                            arr.iter()
+                                                                .filter_map(|c| {
+                                                                    c.get("name")
+                                                                        .and_then(|n| n.as_str())
+                                                                        .map(|s| s.to_string())
+                                                                })
+                                                                .collect()
+                                                        })
                                                         .unwrap_or_default();
-                                                    let current_idx = containers.iter().position(|c| Some(c.clone()) == view.selected_container).unwrap_or(0);
-                                                    let next_idx = (current_idx + 1) % containers.len();
-                                                    view.set_container(Some(containers[next_idx].clone()));
+                                                    let current_idx = containers
+                                                        .iter()
+                                                        .position(|c| {
+                                                            Some(c.clone())
+                                                                == view.selected_container
+                                                        })
+                                                        .unwrap_or(0);
+                                                    let next_idx =
+                                                        (current_idx + 1) % containers.len();
+                                                    view.set_container(Some(
+                                                        containers[next_idx].clone(),
+                                                    ));
                                                 }
                                                 cx.notify();
                                             }
@@ -3971,131 +4068,193 @@ impl Render for KubeSparkApp {
                                 )
                                 .into_any_element()
                         }
-                    })),
-                )
-                    .child(if show_detail {
-                        let weak = cx.entity().downgrade();
-                        let selected = selected_resource.clone();
-                        let namespace = selected
-                            .as_ref()
-                            .and_then(|r| r.namespace.clone())
-                            .unwrap_or_default();
-
-                        // Create async context for spawning tasks
-                        let async_cx = cx.to_async();
-
-                        let weak_close = weak.clone();
-                        let weak_tab = weak.clone();
-                        let weak_restart = weak.clone();
-                        let weak_delete = weak.clone();
-                        let weak_confirm_delete = weak.clone();
-                        let weak_cancel_delete = weak.clone();
-                        let weak_admin = weak.clone();
-                        div().w(detail_width).h_full().child(DetailView::new(
-                            selected_resource.clone(),
-                            self.inspector_tab,
-                            glass_style,
-                            move |tab, _win, cx| {
-                                let _ = weak_tab.update(cx, |this, cx| {
-                                    this.inspector_tab = tab;
-                                    cx.notify();
-                                });
-                            },
-                            move |pod_name, _win, cx| {
-                                // Use captured async_cx for async work
-                                let ns = namespace.clone();
-                                let pod = pod_name.clone();
-                                let weak_for_spawn = weak.clone();
-
-                                let _ = weak.clone().update(cx, |this, cx| {
-                                    // Update view
-                                    let log_view =
-                                        LogView::new(pod.clone(), ns.clone(), glass_style);
-                                    this.active_view = ActiveView::Logs(log_view);
-                                    cx.notify();
-
-                                    let client = this.kube_client.clone();
-                                    let generation = this.context_generation;
-                                    let pod = pod.clone();
-                                    let ns = ns.clone();
-                                    let expected_pod = pod.clone();
-                                    let expected_namespace = ns.clone();
-
-                                    let mut fetch_cx = async_cx.clone();
-                                    let (tx, rx) = oneshot::channel();
-
-                                    // Background fetch (Send-safe)
-                                    tokio::spawn(async move {
-                                        let result = client.get_pod_logs(&ns, &pod, None).await;
-                                        let logs = match result {
-                                            Ok(l) => l.lines().map(|s| s.to_string()).collect(),
-                                            Err(e) => vec![format!("Error: {}", e)],
-                                        };
-                                        let _ = tx.send(logs);
-                                    });
-
-                                    // Local update (UI thread)
-                                    cx.spawn(move |_this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                                        if let Ok(logs) = rx.await {
-                                            let _ = weak_for_spawn.update(&mut fetch_cx, |this, cx| {
-                                                if this.context_generation != generation {
-                                                    return;
-                                                }
-                                                if let ActiveView::Logs(view) = &mut this.active_view {
-                                                    if view.pod_name == expected_pod
-                                                        && view.namespace == expected_namespace
-                                                    {
-                                                        view.set_logs(logs);
-                                                        cx.notify();
-                                                    }
-                                                }
-                                            });
-                                        }
-                                    }).detach();
-                                });
-                            },
-                            move |res, _win, cx| {
-                                let _ = weak_restart.update(cx, |this, cx| {
-                                    this.restart_resource(res, cx);
-                                });
-                            },
-                            move |res, _win, cx| {
-                                let _ = weak_delete.update(cx, |this, cx| {
-                                    this.request_delete(res);
-                                    cx.notify();
-                                });
-                            },
-                            move |action, res, _win, cx| {
-                                let _ = weak_admin.update(cx, |this, cx| {
-                                    this.handle_admin_action(action, res, cx);
-                                    cx.notify();
-                                });
-                            },
-                            self.pending_delete.clone(),
-                            self.is_deleting,
-                            move |_, _win, cx| {
-                                let _ = weak_confirm_delete.update(cx, |this, cx| {
-                                    this.confirm_delete(cx);
-                                });
-                            },
-                            move |_, _win, cx| {
-                                let _ = weak_cancel_delete.update(cx, |this, cx| {
-                                    this.cancel_delete();
-                                    cx.notify();
-                                });
-                            },
-                            move |_, _win, cx| {
-                                let _ = weak_close.update(cx, |this, cx| {
-                                    this.close_detail();
-                                    cx.notify();
-                                });
-                            },
-                            &colors,
-                        ))
-                    } else {
-                        div()
                     }),
             );
+        let detail = if show_detail {
+            let weak = cx.entity().downgrade();
+            let selected = selected_resource.clone();
+            let namespace = selected
+                .as_ref()
+                .and_then(|r| r.namespace.clone())
+                .unwrap_or_default();
+
+            // Create async context for spawning tasks
+            let async_cx = cx.to_async();
+
+            let weak_close = weak.clone();
+            let weak_tab = weak.clone();
+            let weak_restart = weak.clone();
+            let weak_delete = weak.clone();
+            let weak_confirm_delete = weak.clone();
+            let weak_cancel_delete = weak.clone();
+            let weak_admin = weak.clone();
+            div().w(detail_width).h_full().child(DetailView::new(
+                selected_resource.clone(),
+                self.inspector_tab,
+                glass_style,
+                move |tab, _win, cx| {
+                    let _ = weak_tab.update(cx, |this, cx| {
+                        this.inspector_tab = tab;
+                        cx.notify();
+                    });
+                },
+                move |pod_name, _win, cx| {
+                    // Use captured async_cx for async work
+                    let ns = namespace.clone();
+                    let pod = pod_name.clone();
+                    let weak_for_spawn = weak.clone();
+
+                    let _ = weak.clone().update(cx, |this, cx| {
+                        // Update view
+                        let log_view = LogView::new(pod.clone(), ns.clone(), glass_style);
+                        this.active_view = ActiveView::Logs(log_view);
+                        cx.notify();
+
+                        let client = this.kube_client.clone();
+                        let generation = this.context_generation;
+                        let pod = pod.clone();
+                        let ns = ns.clone();
+                        let expected_pod = pod.clone();
+                        let expected_namespace = ns.clone();
+
+                        let mut fetch_cx = async_cx.clone();
+                        let (tx, rx) = oneshot::channel();
+
+                        // Background fetch (Send-safe)
+                        tokio::spawn(async move {
+                            let result = client.get_pod_logs(&ns, &pod, None).await;
+                            let logs = match result {
+                                Ok(l) => l.lines().map(|s| s.to_string()).collect(),
+                                Err(e) => vec![format!("Error: {}", e)],
+                            };
+                            let _ = tx.send(logs);
+                        });
+
+                        // Local update (UI thread)
+                        cx.spawn(
+                            move |_this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                                if let Ok(logs) = rx.await {
+                                    let _ = weak_for_spawn.update(&mut fetch_cx, |this, cx| {
+                                        if this.context_generation != generation {
+                                            return;
+                                        }
+                                        if let ActiveView::Logs(view) = &mut this.active_view {
+                                            if view.pod_name == expected_pod
+                                                && view.namespace == expected_namespace
+                                            {
+                                                view.set_logs(logs);
+                                                cx.notify();
+                                            }
+                                        }
+                                    });
+                                }
+                            },
+                        )
+                        .detach();
+                    });
+                },
+                move |res, _win, cx| {
+                    let _ = weak_restart.update(cx, |this, cx| {
+                        this.restart_resource(res, cx);
+                    });
+                },
+                move |res, _win, cx| {
+                    let _ = weak_delete.update(cx, |this, cx| {
+                        this.request_delete(res);
+                        cx.notify();
+                    });
+                },
+                move |action, res, _win, cx| {
+                    let _ = weak_admin.update(cx, |this, cx| {
+                        this.handle_admin_action(action, res, cx);
+                        cx.notify();
+                    });
+                },
+                self.pending_delete.clone(),
+                self.is_deleting,
+                move |_, _win, cx| {
+                    let _ = weak_confirm_delete.update(cx, |this, cx| {
+                        this.confirm_delete(cx);
+                    });
+                },
+                move |_, _win, cx| {
+                    let _ = weak_cancel_delete.update(cx, |this, cx| {
+                        this.cancel_delete();
+                        cx.notify();
+                    });
+                },
+                move |_, _win, cx| {
+                    let _ = weak_close.update(cx, |this, cx| {
+                        this.close_detail();
+                        cx.notify();
+                    });
+                },
+                &colors,
+            ))
+        } else {
+            div()
+        };
+        let main_area = div()
+            .flex()
+            .flex_row()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .child(main_content)
+            .child(detail);
+
+        let workspace = if is_sidebar_collapsed {
+            div()
+                .flex()
+                .flex_row()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(sidebar_column)
+                .child(main_area)
+                .into_any_element()
+        } else {
+            let persist_weak = cx.entity().downgrade();
+            h_resizable("workspace-split")
+                .with_state(&self.resizable_state)
+                .on_resize(move |state, _window, cx| {
+                    let width = state.read(cx).sizes().first().copied().unwrap_or(px(220.0));
+                    let _ = persist_weak.update(cx, |this, cx| {
+                        this.sidebar_width = width;
+                        let saved = width / px(1.0);
+                        this.settings_manager
+                            .update_settings(move |settings| {
+                                settings.appearance.sidebar_width = saved;
+                            })
+                            .ok();
+                        cx.notify();
+                    });
+                })
+                .child(
+                    resizable_panel()
+                        .size(sidebar_width)
+                        .size_range(px(180.0)..px(420.0))
+                        .fixed()
+                        .child(sidebar_column),
+                )
+                .child(
+                    resizable_panel()
+                        .size_range(px(360.0)..Pixels::MAX)
+                        .child(main_area),
+                )
+                .into_any_element()
+        };
+
+        let content = div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(root_bg)
+            .text_color(colors.text_primary)
+            .font_family(crate::theme::FONT_SANS)
+            .child(self.render_title_bar(sidebar_width, cx, &colors))
+            .child(workspace);
 
         let overlay = self.render_overlay(&colors, cx);
 
@@ -4131,6 +4290,20 @@ fn visible_namespaces(
         }
     }
     namespaces
+}
+
+/// Width of the sidebar zone inside the title bar. The kit title bar already
+/// reserves space for the macOS traffic lights (80px) or the platform inset
+/// (12px); the sidebar zone is whatever remains up to the sidebar divider.
+/// When the sidebar is collapsed on macOS the traffic lights cover the zone
+/// entirely, so the rail toggle moves into the content toolbar instead.
+fn titlebar_sidebar_zone(sidebar_width: Pixels, collapsed: bool, is_macos: bool) -> Pixels {
+    let reserved = if is_macos { px(80.0) } else { px(12.0) };
+    if collapsed && is_macos {
+        px(0.0)
+    } else {
+        (sidebar_width - reserved).max(px(0.0))
+    }
 }
 
 /// Collapse a modal's message and error into a single status line.
@@ -4194,10 +4367,25 @@ mod tests {
     use gpui::px;
 
     #[::core::prelude::v1::test]
-    fn macos_toolbar_leading_width_clears_traffic_lights_when_collapsed() {
-        let collapsed_sidebar = px(52.0);
-        let toolbar_leading = collapsed_sidebar.max(px(116.0));
-        assert!(toolbar_leading >= px(116.0));
+    fn titlebar_sidebar_zone_aligns_with_the_sidebar_divider() {
+        // macOS expanded: 80px traffic-light inset comes out of the 220px sidebar.
+        assert_eq!(
+            super::titlebar_sidebar_zone(px(220.0), false, true),
+            px(140.0)
+        );
+        // macOS collapsed: the traffic lights own the leading area.
+        assert_eq!(super::titlebar_sidebar_zone(px(52.0), true, true), px(0.0));
+        // Linux/Windows: only the 12px platform inset comes out.
+        assert_eq!(
+            super::titlebar_sidebar_zone(px(220.0), false, false),
+            px(208.0)
+        );
+        assert_eq!(
+            super::titlebar_sidebar_zone(px(52.0), true, false),
+            px(40.0)
+        );
+        // Never negative, even if a tiny sidebar is configured.
+        assert_eq!(super::titlebar_sidebar_zone(px(20.0), false, true), px(0.0));
     }
 
     #[test]

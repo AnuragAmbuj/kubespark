@@ -5,9 +5,9 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
-gpui = { git = "https://github.com/zed-industries/zed" }
-gpui_macros = { git = "https://github.com/zed-industries/zed" }
-gpui-component = { git = "https://github.com/longbridge/gpui-component" }
+# gpui-kit pins the matching GPUI release (0.3.x) and re-exports it, the
+# styled component library, and the default assets through one dependency.
+gpui = { package = "gpui-kit", version = "1.0.0" }
 
 # Kubernetes client
 kube = { version = "0.97", features = ["client", "runtime", "derive", "ws", "config"] }
@@ -29,6 +29,10 @@ chrono = "0.4"
 log = "0.4"
 env_logger = "0.11"
 dirs = "5.0"
+
+[features]
+# In-process UI automation, input simulation and screenshots for verification.
+driver = ["gpui/driver"]
 
 [lib]
 name = "kubespark"

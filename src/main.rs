@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 
+use gpui::component::{Theme, ThemeMode, TitleBar};
 use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
@@ -16,10 +17,13 @@ fn main() {
         .unwrap();
     let _guard = runtime.enter();
 
-    Application::new()
-        .with_assets(ui::icons::EmbeddedAssets)
+    gpui::application()
+        .with_assets(ui::icons::AppAssets)
         .run(|cx: &mut App| {
-            gpui_component::init(cx);
+            // GPUI Kit initializes the component library, its theme and the
+            // default icon set before any view is built.
+            gpui::init(cx);
+            Theme::change(ThemeMode::Dark, None, cx);
             cx.activate(true);
             cx.on_action(quit);
             cx.bind_keys([
@@ -37,29 +41,19 @@ fn main() {
                 KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
             ]);
 
-            let bounds = Bounds::centered(None, size(px(1400.0), px(900.0)), cx);
-            cx.open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_background: WindowBackgroundAppearance::Blurred,
-                    titlebar: Some(TitlebarOptions {
-                        title: None,
-                        appears_transparent: true,
-                        traffic_light_position: if cfg!(target_os = "macos") {
-                            Some(point(px(14.0), px(17.0)))
-                        } else {
-                            None
-                        },
-                    }),
-                    window_min_size: Some(gpui::Size {
-                        width: px(800.),
-                        height: px(600.),
-                    }),
-                    ..Default::default()
-                },
-                |_, cx| cx.new(KubeSparkApp::new),
-            )
-            .unwrap();
+            let mut options = TitleBar::window_options();
+            options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(1400.0), px(900.0)),
+                cx,
+            )));
+            options.window_min_size = Some(size(px(800.0), px(600.0)));
+            options.window_background = WindowBackgroundAppearance::Blurred;
+
+            gpui::open_window(options, cx, |window, cx| {
+                cx.new(|cx| KubeSparkApp::new(window, cx))
+            })
+            .detach_and_log_err(cx);
         });
 }
 

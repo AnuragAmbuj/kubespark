@@ -30,20 +30,13 @@ impl Sidebar {
         let show_icons = settings.show_sidebar_icons;
         let active_view = active_view.clone();
 
-        let mut root = div()
-            .flex()
-            .flex_col()
-            .size_full()
-            .glass_sidebar(glass_style, &colors)
-            .pt_2()
-            .pb_3()
-            .px_2p5()
-            .gap_3()
-            .id("resource-sidebar")
-            .overflow_y_scroll();
+        // Rows live in their own column inside the scroll container. GPUI's
+        // default flex_shrink is 1, so the column must opt out of shrinking or
+        // the navigation would squash to fit instead of scrolling.
+        let mut items = div().flex().flex_col().w_full().flex_none().gap_3();
 
         if !is_collapsed {
-            root = root.child(Self::render_context_picker(
+            items = items.child(Self::render_context_picker(
                 current_context,
                 available_contexts,
                 show_context_menu,
@@ -58,7 +51,7 @@ impl Sidebar {
         // Overview item
         let is_dashboard = matches!(active_view, ActiveView::Dashboard);
         let on_dash = on_select.clone();
-        root = root.child(Self::render_row(
+        items = items.child(Self::render_row(
             "nav-dashboard",
             "Cluster Overview",
             icons::DASHBOARD,
@@ -69,7 +62,7 @@ impl Sidebar {
             &colors,
         ));
 
-        root = root.child(Self::render_row(
+        items = items.child(Self::render_row(
             "nav-api-catalog",
             "API Catalog",
             icons::CONFIG,
@@ -83,7 +76,7 @@ impl Sidebar {
         // Resource groups (Apple HIG 2-level hierarchy)
         for (group_name, kinds) in Self::resource_groups() {
             if !is_collapsed {
-                root = root.child(
+                items = items.child(
                     div()
                         .px_2p5()
                         .pt_2()
@@ -111,10 +104,27 @@ impl Sidebar {
                     &colors,
                 ));
             }
-            root = root.child(group);
+            items = items.child(group);
         }
 
-        root
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .min_h_0()
+            .glass_sidebar(glass_style, &colors)
+            .child(
+                div()
+                    .id("resource-sidebar-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .px_2p5()
+                    .pt_2()
+                    .pb_3()
+                    .child(items),
+            )
     }
 
     #[allow(clippy::too_many_arguments)]
