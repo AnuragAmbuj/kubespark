@@ -68,7 +68,8 @@
             <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
             <tbody>
               <tr><td>UI framework</td><td>GPUI via <code>gpui-kit = "1.0.0"</code> (package alias for <code>gpui</code>)</td></tr>
-              <tr><td>Components</td><td><code>gpui-component = "1.0.0"</code> — inputs, textareas, buttons, title bar, theme integration</td></tr>
+              <tr><td>Components</td><td><code>gpui-component = "1.0.0"</code> — inputs, code editor, buttons, title bar, theme integration</td></tr>
+              <tr><td>Editor syntax &amp; completions</td><td><code>gpui-kit</code> <code>syntect</code> feature for YAML highlighting; local schema-driven completion provider (<code>lsp-types</code>)</td></tr>
               <tr><td>Kubernetes API</td><td><code>kube</code> / <code>k8s-openapi</code> (kube-rs) for typed resources, dynamic API discovery and watches</td></tr>
               <tr><td>Async runtime</td><td>Tokio multi-thread runtime running alongside GPUI's event loop</td></tr>
               <tr><td>Serialization</td><td><code>serde</code>, <code>serde_json</code>, <code>serde_yaml</code></td></tr>
@@ -91,6 +92,8 @@
 │   │   ├── resource_list.rs     # resource table + filter input
 │   │   ├── detail_view.rs       # Summary / YAML / Logs inspector + actions
 │   │   ├── logs.rs              # pod log viewer
+│   │   ├── yaml_completion.rs   # YAML language completion engine + provider
+│   │   ├── yaml_schema.rs       # Kubernetes field and enum completion tables
 │   │   ├── glass.rs             # translucent surface styling
 │   │   ├── components.rs        # shared widgets
 │   │   └── icons.rs             # embedded SVG icon set
@@ -158,7 +161,7 @@
 
           <h2 id="testing">Testing</h2>
           <ul>
-            <li><strong>Unit tests</strong> — 21 library tests covering manifest parsing/identity validation, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (<code>cargo test --lib</code>).</li>
+            <li><strong>Unit tests</strong> — 58 library tests covering manifest parsing/identity validation, YAML completion parsing and suggestions, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (<code>cargo test --lib</code>).</li>
             <li><strong>Live-cluster tests</strong> — <code>tests/integration_live_cluster.rs</code> runs against the current kubeconfig when <code>KUBESPARK_LIVE_TESTS=1</code>; tests run single-threaded (8 integration tests).</li>
             <li><strong>Static checks</strong> — <code>cargo fmt --check</code> and <code>cargo clippy --all-targets</code> are clean.</li>
             <li><strong>Scripted UI checks</strong> — the GPUI driver exercises scrolling, divider drag/resize persistence, filtering, namespace picker, palette keyboard navigation, manifest validation, scale/exec/port-forward modals, catalog browsing, settings/theme sync and sidebar collapse.</li>

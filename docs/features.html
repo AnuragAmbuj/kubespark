@@ -116,9 +116,18 @@
           <p class="cap">Exec Command inside a running container</p>
 
           <h2 id="manifests">Manifest Editing</h2>
-          <p><strong>+ Create</strong> opens a YAML editor pre-filled with a Deployment example. Paste or write one or more documents, then apply with <code>⌘↵</code> / <code>Ctrl+↵</code>. KubeSpark parses each document, validates identity fields, shows a summary of what will be created or updated, and surfaces API server validation errors without closing the editor. Use <strong>Edit YAML</strong> on any resource to modify it in place, and the API Catalog to edit arbitrary objects.</p>
-          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor">
-          <p class="cap">Create Resources manifest editor</p>
+          <p><strong>+ Create</strong> opens a <strong>syntax-highlighted YAML editor</strong> pre-filled with a Deployment example, featuring:</p>
+          <ul>
+            <li><strong>Syntax highlighting</strong> with line numbers and code folding</li>
+            <li><strong>Kubernetes-aware completions</strong> — keys, kinds, API versions, enum values (Service types, Secret types, restart policies, probe schemes, boolean fields), and scalar list items (accessModes, RBAC verbs/resources, Linux capabilities)</li>
+            <li><strong>Smart indentation</strong> — Enter increases indent after keys ending in <code>:</code>, block scalars (<code>|</code>, <code>&gt;</code>), and sequence items (<code>-</code>)</li>
+            <li><strong>Multi-document support</strong> — paste multiple YAML documents; KubeSpark splits, validates, and applies each with inline API errors</li>
+            <li><strong>Ctrl+Space</strong> to reopen completions anytime</li>
+            <li>Apply with <code>⌘↵</code> / <code>Ctrl+↵</code>; <code>Esc</code> closes completions first, then the modal</li>
+          </ul>
+          <p>Use <strong>Edit YAML</strong> on any resource to modify it in place with the same smart editor. The API Catalog lets you edit arbitrary objects.</p>
+          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor with completions">
+          <p class="cap">Create Resources — syntax highlighting, line numbers, Kubernetes completions</p>
 
           <h2 id="catalog">API Catalog</h2>
           <p>The API Catalog discovers every resource type the current cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.</p>
