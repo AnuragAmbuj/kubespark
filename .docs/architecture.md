@@ -1,6 +1,6 @@
 # Architecture
 
-KubeSpark is designed as a hybrid asynchronous application, leveraging the **GPUI** framework for high-performance rendering (UI thread) and **Tokio** not just for Kubernetes operations, but as the backing runtime for all asynchronous tasks.
+KubeSpark is designed as a hybrid asynchronous application, leveraging the **GPUI** framework for high-performance rendering (UI thread) and **Tokio** as the backing runtime for all asynchronous tasks.
 
 ## Core Components
 
@@ -16,7 +16,7 @@ The most critical architectural pattern in KubeSpark is the separation between t
 - **Tokio Runtime**:
   - Initialized in `main.rs` before the app starts.
   - Handles all I/O bound operations: Kubernetes API calls, file reading, network requests.
-  - runs `kube-rs` futures.
+  - Runs `kube-rs` futures.
 
 ### 2. State Management
 KubeSpark follows a **unidirectional data flow** inspired by The Elm Architecture and React, adapted for Rust's ownership model.
@@ -25,8 +25,9 @@ KubeSpark follows a **unidirectional data flow** inspired by The Elm Architectur
    - `resources`: Vector of current Kubernetes items.
    - `current_context`: String identifier for the connected cluster.
    - `connection_status`: Enum state (Disconnected, Connecting, Connected, Error).
+   - Overlays: Create Resources, API Catalog, Scale, Exec, Port Forward, Delete confirmation, Command Palette, Settings.
    
-2. **View**: The `render` method is a pure function (in principle) that takes the current State and produces a tree of UI Elements.
+2. **View**: The `render` method takes the current State and produces a tree of UI Elements.
 
 3. **Update**: Interactions trigger **Actions** (methods on `KubeSparkApp`).
    - If an action requires I/O (e.g., "Switch Context"), it spawns a task on the Tokio runtime.
@@ -37,37 +38,106 @@ KubeSpark follows a **unidirectional data flow** inspired by The Elm Architectur
 ### 3. Kubernetes Integration Strategy
 We use the `kube` crate (kube-rs) which is a mature, async-first Kubernetes client.
 
-- **KubeClient Wrapper**: We wrap the raw `kube::Client` in our own `KubeSparkClient` (or `KubeClient` struct).
+- **KubeClient Wrapper**: We wrap the raw `kube::Client` in our own `KubeClient` struct.
 - **Discovery**: We use `Kubeconfig` to discover available contexts and clusters locally (`~/.kube/config`).
 - **Dynamic Resource Handling**: 
-  - We use strong typing (`k8s_openapi`) for known resources (Pods, Nodes).
-  - We use `DynamicObject` for generic CRD support (planned).
+  - Strong typing (`k8s_openapi`) for 26 built-in resource kinds.
+  - Dynamic API calls for arbitrary types (including CRDs) through the API Catalog.
 
 ### 4. Windowing System
-KubeSpark uses a custom windowing implementation to ensure a consistent, theme-aware look across platforms (Linux, macOS).
+KubeSpark uses a custom windowing implementation to ensure a consistent, theme-aware look across platforms (Linux, macOS, Windows).
 
 - **Decorations**: System title bars are disabled.
 - **Custom Controls**:
-  - **macOS**: We reserve space for the native "traffic lights" but render our own background.
-  - **Linux**: We render custom Minimize/Maximize/Close buttons using `gpui`'s window control APIs (`minimize_window`, `zoom_window`).
-- **Glassmorphism**: Extensive use of transparency, blurs, and overlays (where supported by the compositor) to achieve a modern aesthetic.
+  - **macOS**: Native traffic lights centered in 44px title bar; custom background.
+  - **Linux/Windows**: Custom window chrome via GPUI window control APIs.
+- **Glassmorphism**: Transparency, blurs, and overlays for a modern aesthetic.
 
-## Data Flow Diagram
+## Tech Stack
 
-```mermaid
-graph TD
-    User[User Interaction] -->|Click/Key| UI[GPUI Main Thread]
-    UI -->|Spawn Task| Tokio[Tokio Runtime]
-    Tokio -->|Kube Request| API[Kubernetes API Server]
-    
-    subgraph KubeSpark App
-    UI
-    Tokio
-    end
-    
-    API -->|JSON Response| Tokio
-    Tokio -->|Result| UI
-    UI -->|Update State| State[App State]
-    State -->|Notify| UI
-    UI -->|Re-render| Screen[Display]
+| Layer | Technology |
+|-------|------------|
+| UI framework | GPUI via `gpui-kit = "1.0.0"` |
+| Components | `gpui-component = "1.0.0"` — inputs, code editor, buttons, title bar, theme integration |
+| Editor syntax & completions | `gpui-kit` `syntect` feature for YAML highlighting; local schema-driven completion provider (`lsp-types`) |
+| Kubernetes API | `kube` / `k8s-openapi` (kube-rs) for typed resources, dynamic API discovery and watches |
+| Async runtime | Tokio multi-thread runtime running alongside GPUI's event loop |
+| Serialization | `serde`, `serde_json`, `serde_yaml` |
+| Icons | Embedded SVG assets (`rust-embed`) loaded as GPUI vector icons |
+| Images | `image` (PNG feature) for the window/app icon |
+| Windows resources | `winres` (build dependency) for the `.ico` and version metadata |
+
+## Repository Layout
+
 ```
+.
+├── src/
+│   ├── main.rs                  # GPUI bootstrap, window options, actions, keybindings
+│   ├── lib.rs                   # module exports and shared actions
+│   ├── app.rs                   # root app entity: state, overlays, titlebar, actions
+│   ├── theme.rs                 # ThemeColors, ThemeExt, component-theme sync
+│   ├── ui/
+│   │   ├── sidebar.rs           # scrolling navigation, context picker, collapse rail
+│   │   ├── dashboard.rs         # cluster overview cards, events, metrics
+│   │   ├── resource_list.rs     # resource table + filter input
+│   │   ├── detail_view.rs       # Summary / YAML / Logs inspector + actions
+│   │   ├── logs.rs              # pod log viewer
+│   │   ├── yaml_completion.rs   # YAML language completion engine + provider
+│   │   ├── yaml_schema.rs       # Kubernetes field and enum completion tables
+│   │   ├── glass.rs             # translucent surface styling
+│   │   ├── components.rs        # shared widgets
+│   │   └── icons.rs             # embedded SVG icon set
+│   ├── kubernetes/
+│   │   ├── client.rs            # kube-rs connection, listing, watch, logs
+│   │   ├── admin.rs             # apply/delete/scale/exec/port-forward/drain/discovery/metrics
+│   │   └── resources.rs         # resource abstraction
+│   └── settings/
+│       ├── config.rs            # settings structs, Theme enum, defaults
+│       ├── manager.rs           # JSON persistence (dirs::config_dir)
+│       └── ui.rs                # settings panel
+├── tests/
+│   └── integration_live_cluster.rs  # opt-in live cluster tests
+├── assets/
+│   ├── app-icon/                # SVG sources, AppIcon.icns, kubespark.ico, PNGs
+│   ├── icons/                   # UI SVG icons
+│   └── screenshots/             # README screenshots
+├── docs/                        # this GitHub Pages site
+├── packaging/linux/             # com.kubespark.KubeSpark.desktop
+├── scripts/generate-app-icons.sh
+├── run-app-mac.sh / run-app-linux.sh / run-app-windows.ps1 / .cmd
+├── build.rs                     # Windows icon + metadata embedding
+├── Cargo.toml
+└── design-system/MASTER.md      # design tokens and rules
+```
+
+## Data Flow
+
+1. `main.rs` enters a Tokio runtime, initializes GPUI Kit, syncs the component theme and opens a 1400×900 window (minimum 800×600) with the custom title bar and app icon.
+2. `KubeSparkApp` creates a `KubeClient` (kube-rs) and spawns async tasks on the Tokio runtime for listing, metrics and watches; results return to the GPUI entity via channels and trigger re-render.
+3. Listing supports every built-in `ResourceKind` plus dynamic discovery: the API Catalog asks the cluster for its API groups/resources (including CRDs) and lists arbitrary objects through dynamic API calls.
+4. Mutations (apply YAML, scale, delete, exec, port-forward, node drain, rollout undo) go through `KubernetesAdmin` in `admin.rs`. Errors are mapped to user-facing messages shown inline in dialogs.
+5. Watch mode streams cluster changes; the app debounces refreshes so lists stay current while auto-refresh also runs on the configured interval.
+6. Settings live in an `Arc<RwLock<AppSettings>>` managed by `SettingsManager`; updates persist atomically to JSON and sync the component theme.
+
+## Design System
+
+`design-system/MASTER.md` defines the visual language:
+- **Palette** — dark OLED slate: app `#0F172A`, panel `#1E293B`, element `#334155`, border `#475569`; green accent `#22C55E`.
+- **Typography** — UI: SF Pro Display / Inter stack; code & YAML: JetBrains Mono stack.
+- **Spacing & shape** — 4px spacing grid, 8px radii, 44px title bar with centered macOS traffic lights, 28px nav rows, 20px content insets.
+- **Icons** — Lucide-style outline SVG set in `assets/icons/`, tinted per state.
+
+## Build & Packaging
+
+- **macOS** — `run-app-mac.sh` builds via Cargo, creates `KubeSpark.app` with `Info.plist` (`CFBundleIdentifier com.kubespark.KubeSpark`, `LSApplicationCategoryType public.app-category.developer-tools`, `NSHighResolutionCapable`), copies `AppIcon.icns`, and ad-hoc signs the bundle.
+- **Linux** — `run-app-linux.sh` stages the binary alongside a desktop entry and hicolor/scalable icons; `APP_ID` matches the desktop `StartupWMClass` and Wayland app id.
+- **Windows** — `build.rs` embeds `kubespark.ico` and metadata through `winres`; `run-app-windows.ps1` copies the binary and icon into a staged folder.
+- **Icons** — `scripts/generate-app-icons.sh` rasterizes the SVGs with `rsvg-convert`, builds the `.icns` with `iconutil`, and assembles the multi-size `.ico` with Python.
+- **GPUI driver** — the optional `driver` Cargo feature enables scripted UI verification (`GPUI_KIT_DRIVER=stdin cargo run --features driver`).
+
+## Testing
+
+- **Unit tests** — 58 library tests covering manifest parsing/identity validation, YAML completion parsing and suggestions, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (`cargo test --lib`).
+- **Live-cluster tests** — `tests/integration_live_cluster.rs` runs against the current kubeconfig when `KUBESPARK_LIVE_TESTS=1`; tests run single-threaded (8 integration tests).
+- **Static checks** — `cargo fmt --check` and `cargo clippy --all-targets` are clean.
+- **Scripted UI checks** — the GPUI driver exercises scrolling, divider drag/resize persistence, filtering, namespace picker, palette keyboard navigation, manifest validation, scale/exec/port-forward modals, catalog browsing, settings/theme sync and sidebar collapse.

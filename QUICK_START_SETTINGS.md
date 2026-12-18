@@ -6,8 +6,10 @@
 - macOS: `Cmd + ,`
 - Linux/Windows: `Ctrl + ,`
 
+**Titlebar:** Gear button (⚙️) with tooltip
+
 **First Time:**
-Settings will be created at `~/.config/kubespark/settings.json` with sensible defaults.
+Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Library/Application Support/kubespark/settings.json`, Windows: `%APPDATA%\\kubespark\\settings.json`) with sensible defaults.
 
 ## Quick Configuration
 
@@ -20,11 +22,11 @@ Settings will be created at `~/.config/kubespark/settings.json` with sensible de
    - **Blur Intensity**: 0-100 (default: 20)
    - **Glass Opacity**: 0.0-1.0 (default: 0.85)
 
-### Change Theme
+### Change Theme (7 built-in)
 
 1. Settings → **Appearance** tab
-2. Click theme button: Dark / Light / High Contrast
-3. Close settings to apply
+2. Click theme button: Dark / Light / High Contrast / Tokyo Night / Catppuccin Mocha / Dracula / Nord
+3. Close settings to apply (or use titlebar Theme button to cycle)
 
 ### Configure Kubernetes Auto-Refresh
 
@@ -40,15 +42,27 @@ Settings will be created at `~/.config/kubespark/settings.json` with sensible de
    - UI Font Size: 10-20px (default: 13)
    - Code Font Size: 10-20px (default: 12)
 
-### Editor Settings
+### Editor Settings (YAML Manifest Editor)
 
 1. Settings → **Editor** tab
 2. Toggle features:
-   - Syntax Highlighting
+   - Syntax Highlighting (`syntect` YAML grammar)
    - Line Numbers
    - YAML Validation
    - Word Wrap
-3. Set indentation: Tab Size + "Use Spaces" toggle
+   - Show Whitespace
+3. Set indentation: Tab Size (2-8) + "Use Spaces" toggle
+4. **Completion**: Kubernetes-aware completions always active in manifest editor — `Ctrl+Space` reopens menu
+
+### Keyboard Shortcuts (Global)
+
+| Action | macOS | Linux/Windows |
+|--------|-------|---------------|
+| Open Settings | `Cmd+,` | `Ctrl+,` |
+| Command Palette | `⇧⇧` or `⌘K` | `⇧⇧` or `Ctrl+K` |
+| Apply Manifest | `⌘↵` | `Ctrl+↵` |
+| Show YAML Completions | `Ctrl+Space` | `Ctrl+Space` |
+| Close Dialog/Editor | `Esc` | `Esc` |
 
 ## Settings File Location
 
@@ -86,6 +100,26 @@ cp ~/.config/kubespark/settings.json ~/.config/kubespark/settings.backup.json
     "auto_refresh_interval": 60,
     "watch_mode_enabled": true,
     "show_system_namespaces": true
+  },
+  "observability": {
+    "auto_discover": true,
+    "direct_pod_scrape": true,
+    "refresh_seconds": 10
+  },
+  "editor": {
+    "syntax_highlighting": true,
+    "show_line_numbers": true,
+    "tab_size": 2,
+    "use_spaces": true,
+    "yaml_validation": true,
+    "word_wrap": false,
+    "show_whitespace": false
+  },
+  "window": {
+    "remember_window_state": true,
+    "start_fullscreen": false,
+    "transparent_titlebar": true,
+    "show_status_bar": true
   }
 }
 ```
@@ -117,8 +151,10 @@ rm ~/.config/kubespark/settings.json
 3. **Watch Mode**: More efficient than polling, but requires cluster support
 4. **Font Sizes**: Adjust for accessibility or screen size preferences
 5. **Animations**: Disable for a snappier feel or accessibility needs
+6. **YAML Completions**: In Create Resources / Edit YAML, type to trigger suggestions; `Ctrl+Space` reopens; `Esc` closes menu then modal
 
 ## See Also
 
 - Full documentation: [SETTINGS.md](SETTINGS.md)
 - Implementation details: [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md)
+- Architecture: [docs/architecture.html](docs/architecture.html)

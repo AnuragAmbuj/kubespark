@@ -75,30 +75,35 @@ pub fn switch_context(&mut self, ctx_name: String, cx: &mut Context<Self>) {
 
 ## 3. UI Rendering (`src/app.rs` -> `src/ui/*.rs`)
 
-The `render` loop is declarative.
+The `render` loop is declarative. The root view composes the titlebar, a resizable sidebar, and the active content area (dashboard, resource list, or inspector).
 
 ```rust
 impl Render for KubeSparkApp {
     fn render(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        // Check Platform for Titlebar Style
-        let is_macos = cfg!(target_os = "macos");
-        
+        // Get current settings for styling
+        let settings = self.settings_manager.get_settings();
+        let glass_style = GlassStyle::new(
+            settings.appearance.glassomorphism_enabled,
+            settings.appearance.blur_intensity,
+            settings.appearance.glass_opacity,
+        );
+
+        // Live sidebar width (collapsed or persisted)
+        let live_sidebar_width = if self.is_sidebar_collapsed {
+            px(52.0)
+        } else {
+            self.resizable_state.read(cx).sizes().first().copied().unwrap_or(self.sidebar_width)
+        };
+
+        // If settings are shown, render settings panel instead
+        if self.show_settings { ... }
+
+        // Otherwise render main layout with overlays
         div()
             .flex().flex_col().h_full().w_full()
-            .bg(rgb(0x18181b)) // Dark background
-            // Title Bar
-            .child(self.render_title_bar(cx)) 
-            // Main Body
-            .child(
-                div().flex().h_full()
-                    // Sidebar
-                    .child(
-                        Sidebar::new(...)
-                            .on_switch_context(...) // Callback passing
-                    )
-                    // Content Area (Dashboard or Resource List)
-                    .child(...)
-            )
+            .child(self.render_title_bar(live_sidebar_width, cx, &colors))
+            .child(...main content...)
+            .child(overlay_shell(...))
     }
 }
 ```
@@ -108,4 +113,28 @@ impl Render for KubeSparkApp {
 The client wraps `kube::Client` and `kube::config::Kubeconfig`.
 
 - **`list_contexts`**: Reads `~/.kube/config` directly using `Kubeconfig::read()`. This prevents needing to initialize a full client just to see what clusters are available.
-- **`connect_with_context`**: Re-initializes the internal `kube::Client` to point to the selected cluster. All subsequent calls (like `list_pods`) use this new active client.
+- **`connect_with_context`**: Re-initializes the internal `kube::Client` to point to the selected cluster. All subsequent calls use this new active client.
+- **`list_resources`**: Dispatches to typed listers for the 26 built-in kinds, or dynamic calls for the API Catalog.
+
+## 5. Manifest Editor & YAML Completions (`src/ui/yaml_completion.rs`, `src/ui/yaml_schema.rs`)
+
+The Create Resources and Edit YAML modals use the gpui-kit `Editor` component backed by `EditorState`, configured with:
+
+- **Syntax highlighting** via the `syntect` feature (YAML grammar).
+- **Line numbers**, code folding, auto-close pairs, and YAML-aware smart indentation (Enter increases indent after keys ending in `:`, block scalars, and sequence items).
+- **Schema-driven completions** provided by `KubernetesYamlProvider` implementing `CompletionProvider`:
+  - `completions_at(text, offset)` parses the YAML document up to the cursor, infers the ancestor path from indentation, and distinguishes key vs. value context.
+  - Suggestions cover: root and nested Kubernetes keys, `kind` filtered by `apiVersion`, recommended `apiVersion` per kind, enum values (Service types, Secret types, restart policies, probe schemes, boolean fields), scalar list items (`accessModes`, RBAC verbs/resources, Linux capabilities), and workload/pod/service/ingress/network-policy/RBAC/HPA/PDB/PVC/PV/StorageClass/namespace paths.
+  - `is_completion_trigger` returns true only for single non-whitespace characters (not pastes or newlines); `Ctrl+Space` requests completions on demand.
+  - Completion items use `CompletionTextEdit::Edit(TextEdit { range, new_text })` with `RopeExt::offset_to_position` for precise byte-range replacement.
+- **Language config** registered at startup via `set_language_config("yaml", ...)` to enable smart indent.
+
+The engine is pure and offline — 18 unit tests validate parsing, filtering, prefix replacement, quoted values, list items, enums, booleans, and suppression inside comments/block scalars.
+
+## 6. Overlay System (`src/app.rs`)
+
+All modals (Create Resources, API Catalog, Scale, Exec, Port Forward, Delete confirmation, Command Palette, Settings) are rendered through a unified `modal_shell` that provides:
+- Backdrop click-to-dismiss
+- Consistent header with title, subtitle, and status/error banner
+- Footer with primary/secondary actions
+- Esc to close, focus management, and per-overlay key handling (e.g., palette ↑/↓/↵/Esc, catalog Esc for back/close).

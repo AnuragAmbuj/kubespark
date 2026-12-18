@@ -13,10 +13,10 @@ KubeSpark features a comprehensive settings system with persistent configuration
   - Enable/disable glassomorphism
   - Adjustable blur intensity (0-100)
   - Configurable glass opacity (0-1.0)
-- **Theme Selection**: Choose from Dark, Light, or High Contrast themes
+- **Theme Selection**: Choose from 7 built-in themes (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast)
 - **Typography**: Customize font sizes for UI and code elements
-- **Sidebar Configuration**: Toggle icons and adjust width
-- **Animations**: Control transitions and their duration
+- **Sidebar Configuration**: Toggle icons and adjust width (160-420px, persisted)
+- **Animations**: Control transitions and their duration (0-500ms)
 
 #### 2. Kubernetes Settings
 - **Auto Refresh**: Configure automatic resource list updates
@@ -37,7 +37,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
 
 #### 4. Editor Settings
 - **YAML Features**:
-  - Syntax highlighting
+  - Syntax highlighting (via `syntect`)
   - Line numbers
   - YAML validation
   - Word wrap
@@ -45,6 +45,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
 - **Indentation**:
   - Tab size (2-8 spaces)
   - Use spaces vs tabs toggle
+- **Completion**: Kubernetes-aware completions (keys, kinds, API versions, enums, list items) — always enabled; `Ctrl+Space` reopens menu
 
 #### 5. Window Settings
 - **Window State**:
@@ -62,11 +63,12 @@ KubeSpark features a comprehensive settings system with persistent configuration
 
 - **Keyboard Shortcut**: `Cmd+,` (macOS) / `Ctrl+,` (Linux/Windows)
 - **Action**: `ToggleSettings`
+- **Titlebar**: Gear button (⚙️) with tooltip
 
 ### Settings Persistence
 
 Settings are automatically saved to:
-- **Location**: `~/.config/kubespark/settings.json`
+- **Location**: `~/.config/kubespark/settings.json` (macOS: `~/Library/Application Support/kubespark/settings.json`, Windows: `%APPDATA%\kubespark\settings.json`)
 - **Format**: JSON
 - **Auto-save**: Changes are saved immediately
 

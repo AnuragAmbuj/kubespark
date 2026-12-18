@@ -1,181 +1,202 @@
 # KubeSpark UI Features
 
-## macOS-Style Window Design
+## Window Design
 
-The application features a native macOS appearance with:
+KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS, Linux, and Windows.
 
-### Native Titlebar
-- **Transparent titlebar** that integrates with the system
-- **Traffic light buttons** (red, yellow, green) positioned at `(20px, 24px)`
-- **Native window controls** for close, minimize, and maximize
-- **System appearance** that matches macOS Sonoma and later
+### Titlebar (44px height)
+- **macOS**: Native traffic lights centered; custom background; 80px leading inset for lights.
+- **Linux/Windows**: Custom window chrome with minimize/maximize/close buttons.
+- **Toolbar buttons** (symbol-only, 28×28px, with tooltips):
+  - Search (Command Palette) — `Double Shift` / `⌘K` / `Ctrl+K`
+  - Create (+) — opens Create Resources manifest editor
+  - Namespace — cycles `All Namespaces` → specific namespace
+  - Refresh — reloads current view
+  - Theme — cycles through 7 built-in themes
+  - Settings (gear) — opens Settings panel (`⌘,` / `Ctrl+,`)
 
-### Integrated Title Area (52px height)
-- Clean, centered title display
-- Seamless integration with content below
-- Professional macOS-style appearance
+### Window Chrome
+- Minimum size: 800×600
+- Default size: 1400×900 (persisted)
+- Draggable titlebar area
 
 ## Typography
 
-### Main Font Stack
-```css
-"'SF Pro Display', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif"
+### UI Font Stack
 ```
-This provides a native macOS feel:
-- **SF Pro Display**: Apple's system font (primary)
-- **Inter**: Clean fallback for other platforms
+'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif
+```
+- **SF Pro Display**: Apple's system font (primary on macOS)
+- **Inter**: Clean fallback for Linux/Windows
 - **Segoe UI**: Windows native font
 - **system-ui**: Platform default
-- **-apple-system**: macOS system font
 
-### Monospace Font (YAML/Code Display)
-```css
-"'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Monaco, 'Courier New', monospace"
+### Code/YAML Font Stack
 ```
-Optimized for code readability with:
+'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace
+```
 - **JetBrains Mono**: Excellent for code with ligature support
 - **Fira Code**: Popular developer font
-- **SF Mono**: macOS developer font (preferred on Mac)
-- **Menlo/Monaco**: macOS alternatives
+- **SF Mono**: macOS developer font
+- **Menlo**: macOS alternative
 - **monospace**: Generic fallback
 
-### Line Height
-- **Code/YAML**: 1.6 for comfortable reading
-- **UI Text**: Default system line heights
+### Sizes & Line Heights
+- UI text: 13px
+- Code/YAML: 12px, line-height 1.6
+- Sidebar nav rows: 28px height
+- Table rows: 34px height
+- Table header: 30px height
 
-## Design System
+## Design System (Obsidian Dark — default)
 
-### Color Palette (Dark Theme)
-- **Background**: `#1e1e1e` (Main dark grey)
-- **Surface**: `#252526` (Sidebar background)
-- **Title Area**: `#2d2d30` (Titlebar area)
-- **Borders**: `#3e3e3e` (Subtle borders)
-- **Primary**: `#007acc` (Kubernetes blue)
-- **Text Primary**: `#ffffff` (White)
-- **Text Secondary**: `#cccccc` (Light grey)
-- **Text Tertiary**: `#888888` (Medium grey)
-- **Category Headers**: `#666666` (Darker grey)
-
-### Hover States
-- **Sidebar items**: Background `#37373d` + text `#ffffff`
-- **Buttons**: Lighter shade of background color
-- **Interactive elements**: Cursor changes to pointer
+### Palette (OLED Slate)
+| Token | Hex | Role |
+|-------|-----|------|
+| App background | `#0F172A` | Window root |
+| Panel | `#1E293B` | Sidebar, cards, modals |
+| Element | `#334155` | Inputs, buttons, dividers |
+| Border | `#475569` | Borders, dividers |
+| Accent (green) | `#22C55E` | Primary actions, active states |
+| Accent hover | `#16A34A` | Hover on primary |
+| Destructive (red) | `#EF4444` | Danger actions |
+| Text primary | `#F8FAFC` | Headings, body |
+| Text secondary | `#94A3B8` | Labels, placeholders |
+| Text muted | `#64748B` | Captions, hints |
 
 ### Status Colors
-- **Success/Running**: `#4ec9b0` (Teal)
-- **Warning/Pending**: `#dcdcaa` (Yellow)
-- **Error/Failed**: `#f48771` (Red)
-- **Info/Completed**: `#89d185` (Green)
+- **Running/Success**: `#22C55E` (green)
+- **Pending/Warning**: `#F59E0B` (amber)
+- **Failed/Error**: `#EF4444` (red)
+- **Completed**: `#89D185` (light green)
+
+### Spacing & Shape
+- **Grid**: 4px base (`gap_1`=4, `gap_2`=8, `gap_3`=12, `gap_4`=16)
+- **Radii**: 8px (`rounded_md`), 4px (`rounded_sm`), full (`rounded_full`)
+- **Titlebar**: 44px
+- **Nav row**: 28px
+- **Table row**: 34px
+- **Content insets**: 20px
+- **Sidebar width**: 220px default (persisted, draggable, min 160px, max 420px)
+- **Collapsed sidebar**: 52px (icon rail)
+- **Detail panel**: 400px
 
 ## Layout
 
 ```
-┌─────────────────────────────────────────────────────┐
-│ ●●● [System titlebar - transparent]                 │
-│           KubeSpark - Kubernetes Client             │ ← Title Area (52px)
-├───────────┬─────────────────────┬───────────────────┤
-│           │                     │                   │
-│ RESOURCES │  Pods          🔄   │  Details       ✕ │
-│           │  ─────────────────  │                   │
-│ CLUSTER   │  NAME    NS  STATUS │  Basic Info       │
-│ Namespaces│  ───────────────── │  ───────────────  │
-│ Nodes     │                     │  Name: nginx-pod  │
-│           │  nginx-pod  default │  Kind: Pod        │
-│ WORKLOADS │            Running  │  Namespace: ...   │
-│ ● Pods    │                     │                   │
-│ Deploy... │                     │  YAML             │
-│ StatefulS │                     │  ───────────────  │
-│ DaemonSe..│                     │  apiVersion: v1   │
-│           │                     │  kind: Pod        │
-│ NETWORK   │                     │  metadata:        │
-│ Services  │                     │    name: nginx... │
-│ Ingresses │                     │                   │
-│           │                     │                   │
-├───────────┴─────────────────────┴───────────────────┤
-│ ● Connected                  KubeSpark v0.1.0       │ ← Status Bar (28px)
-└─────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────┐
+│ ● ○ ○  KubeSpark                              🔍 + 🌐 ⟳ 🎨 ⚙️ │ ← Titlebar (44px)
+├──────────────────────┬─────────────────────────────────────────┤
+│                      │                                         │
+│  CLUSTER             │  Pods                        🔄   12/45 │
+│  ▸ Namespaces        │  ───────────────────────────────────── │
+│  ▸ Nodes             │  NAME          NS       STATUS   AGE   │
+│                      │  ───────────────────────────────────── │
+│  WORKLOADS           │  nginx-pod     default    Running  2h  │
+│  ▸ Pods              │  api-server    kube-system Running  3d  │
+│  ▸ Deployments       │                                         │
+│  ▸ StatefulSets      │  [Detail Panel / Inspector]            │
+│  ▸ DaemonSets        │  ┌─────────────────────────────────┐   │
+│  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│   │
+│  ▸ CronJobs          │  ├─────────────────────────────────┤   │
+│  ▸ HPAs              │  │ Metadata, status, actions       │   │
+│  ▸ PDBs              │  │ [View Logs] [Exec] [Port Fwd]   │   │
+│                      │  │ [Scale] [Edit YAML] [Delete]    │   │
+│  NETWORK             │  └─────────────────────────────────┘   │
+│  ▸ Services          │                                         │
+│  ▸ Ingresses         │                                         │
+│  ▸ NetworkPolicies   │                                         │
+│  CONFIG & STORAGE    │                                         │
+│  ▸ ConfigMaps        │                                         │
+│  ▸ Secrets           │                                         │
+│  ▸ PVs / PVCs        │                                         │
+│  ▸ StorageClasses    │                                         │
+│  ACCESS CONTROL      │                                         │
+│  ▸ ServiceAccounts   │                                         │
+│  ▸ Roles / Bindings  │                                         │
+│  ▸ ClusterRoles      │                                         │
+│  CLUSTER             │                                         │
+│  ▸ Events            │                                         │
+│  ▸ CRDs              │                                         │
+├──────────────────────┴─────────────────────────────────────────┤
+│ ● Connected                              Refresh  ⚙️          │ ← Sidebar footer
+└────────────────────────────────────────────────────────────────┘
 ```
 
 ## Component Highlights
 
-### Title Area (52px height)
-- Centered title text with medium font weight
-- Integrates seamlessly with native titlebar
-- Subtle border at bottom for separation
-- macOS-style appearance and feel
-
-### Sidebar (220px width)
-- **Spacing**: 
-  - Top padding: 12px
-  - Section gaps: 12px
-  - Item padding: 4px vertical, 12px horizontal
-  - Rounded corners on hover: 6px
-- **Typography**:
-  - Category headers: 11px, semibold, darker grey
-  - Resource items: 13px, regular, light grey
-- **Hover effects**: Rounded background with smooth transition
+### Sidebar
+- **Groups**: Cluster, Workloads, Network, Config & Storage, Access Control, Cluster
+- **Icons**: Bold, family-tinted SVG glyph per resource kind (26 kinds)
+- **Collapse rail**: 52px wide, icons only, hover tooltip shows name + description
+- **Context picker**: Dropdown at top with connection indicator
+- **Footer**: Connection status (colored dot + tooltip), Refresh, Settings — all symbol-only with tooltips
 
 ### Resource List
-- Table-based layout with fixed headers
-- Color-coded status indicators with subtle backgrounds
-- Clean, readable typography
-- Consistent spacing throughout
+- Filter input (name, namespace, status) — clears on kind switch
+- Alternating row backgrounds
+- Status badges with colored dots (Running=green, Pending=amber, Failed=red)
+- Columns: Name, Namespace, Status, Restarts (pods), Age
 
-### Detail Panel (400px width)
-- Collapsible right panel
-- Information sections with clear hierarchy
-- YAML viewer with monospace font and proper line height
-- Clean borders and spacing
+### Detail Panel (Inspector)
+- Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**
+- **Summary**: Metadata K/V, status badge, age, restarts (pods), context actions
+- **YAML**: Live object as YAML (read-only)
+- **Logs**: Container selector, follow toggle, live tail
+- **Telemetry**: Service RED metrics, direct pod samples, OTel events (scoped to resource)
 
-### Status Bar (28px height)
-- Connection status with colored indicators
-- Version information
-- Consistent with overall design theme
-- Blue accent background
+### Manifest Editor (Create Resources / Edit YAML / API Catalog)
+- gpui-kit `Editor` with `EditorState`
+- **YAML syntax highlighting** via `syntect`
+- **Line numbers**, code folding, auto-close pairs
+- **Smart indentation**: Enter increases indent after keys ending in `:`, block scalars (`|`, `>`), sequence items (`-`)
+- **Kubernetes-aware completions**:
+  - Keys (root and nested) filtered by prefix
+  - `kind` suggestions compatible with current `apiVersion`
+  - `apiVersion` recommendations per kind
+  - Enum values: Service types, Secret types, restart policies, probe schemes, booleans
+  - Scalar list items: `accessModes`, RBAC verbs/resources, Linux capabilities
+  - Workload pod specs, Services, Ingress, NetworkPolicy, RBAC, HPA, PDB, PVC/PV, StorageClass
+- `Ctrl+Space` reopens completion menu
+- Apply with `⌘↵` / `Ctrl+↵`; `Esc` closes (first closes completions, then modal)
 
-## macOS Integration Features
+### Command Palette
+- `Double Shift`, `⌘K` / `Ctrl+K`
+- Fuzzy filters: screens, actions, namespaces, contexts
+- `↑/↓` navigate, `↵` run, `Esc` close
 
-### Native Window Behavior
-- **Traffic lights**: Standard macOS window controls
-- **Transparent titlebar**: Seamless integration with content
-- **Drag region**: Title area is draggable for window movement
-- **Minimize/maximize**: Standard macOS behavior
+### Settings Panel (`⌘,` / `Ctrl+,`)
+- Tabs: Appearance, Kubernetes, Observability, Editor, Window
+- Live theme switching (7 themes), glassmorphism toggles/sliders
+- Auto-refresh interval, watch mode, system namespaces
+- Prometheus/Loki auto-discovery + explicit URL overrides
+- Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
+- Window: remember state, fullscreen, traffic lights, transparent titlebar
 
-### Visual Consistency
-- **System font**: SF Pro Display for native feel
-- **Rounded corners**: Consistent with macOS design language
-- **Hover states**: Subtle and refined
-- **Color scheme**: Professional dark theme matching macOS apps
+## Themes (7 built-in)
 
-### Platform Responsiveness
-- Window resizable with minimum 800×600px
-- Proper sidebar and panel widths
-- Flexible content area that adapts to window size
-
-## Spacing System
-
-Using a 4px base grid:
-- `gap_px` = 1px (dividers)
-- `gap_1` = 4px
-- `gap_2` = 8px  
-- `gap_3` = 12px (section spacing)
-- `gap_4` = 16px
-- `p_1` / `py_1` = 4px
-- `p_2` / `px_2` = 8px
-- `p_3` / `px_3` = 12px
-- `pt_3` = 12px (top padding)
-
-## Border Radii
-
-- Sidebar items: `rounded_md` (6px)
-- Buttons: `rounded_md` (6px)
-- Code blocks: `rounded_md` (6px)
-- Status badges: `rounded_sm` (4px)
+| Name | Serialized | Mood |
+|------|------------|------|
+| Obsidian Dark | `Dark` | Default. Slate-950 OLED surfaces, green accent (`#22C55E`) |
+| Alabaster Light | `Light` | Light slate surfaces, same green accent |
+| Tokyo Night | `TokyoNight` | Deep navy, blue accent |
+| Catppuccin Mocha | `CatppuccinMocha` | Soft mauve dark palette |
+| Dracula | `Dracula` | Purple-tinted dark palette |
+| Nord | `Nord` | Arctic blue-grey palette |
+| High Contrast | `HighContrast` | Maximum legibility, yellow accent |
 
 ## Accessibility
 
-- **Sufficient contrast ratios** for all text
-- **Clear hover states** for interactive elements
-- **Cursor feedback** (pointer on clickable items)
-- **Keyboard navigation** support (Cmd+Q to quit)
-- **Native controls** for familiar interaction patterns
+- Sufficient contrast ratios (WCAG AA)
+- Clear hover/focus states
+- Cursor feedback (pointer on clickable)
+- Keyboard navigation: `Tab` traversal, `Esc` closes, `↵` activates
+- Tooltips on all icon-only controls
+- Native macOS traffic lights; custom chrome on Linux/Windows
+
+## Platform Responsiveness
+
+- Window resizable with minimum 800×600
+- Sidebar width persisted (drag divider)
+- Detail panel fixed 400px, toggled via selection
+- All layouts flex-based, adapt to window size

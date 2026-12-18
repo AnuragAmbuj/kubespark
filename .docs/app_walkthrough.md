@@ -3,10 +3,11 @@
 This guide explains how to use the specific features of KubeSpark.
 
 ## 1. The Interface Layout
-- **Left Sidebar**: Primary navigation. Contains the Context Switcher at the top and Resource Categories (Cluster, Workloads, Network, etc.) below.
-- **Top Titlebar**: Contains the application title, and on Linux, the window controls (Minimize, Maximize, Close). On the right, there is a Settings (Gear) icon.
-- **Main Content**: Displays the Dashboard or the list of resources.
-- **Bottom Status Bar**: Shows connection status (Connected/Disconnected) and version.
+
+- **Left Sidebar**: Primary navigation. Contains the Context Switcher at the top, resource categories (Cluster, Workloads, Network, Config & Storage, Access Control, Cluster), a collapsible icon rail, and a footer with connection status, Refresh and Settings buttons (all with hover tooltips).
+- **Top Titlebar**: 44px native macOS traffic lights (centered), application title, and symbol-only toolbar buttons for Search (Command Palette), Create Resources, Namespace picker, Refresh, Theme cycle, and Settings — each with a descriptive tooltip.
+- **Main Content**: Dashboard overview, resource lists, or inspector/detail panel.
+- **Bottom Status Bar** (sidebar footer): Connection indicator with tooltip, Refresh, Settings.
 
 ## 2. Managing Clusters (Contexts)
 
@@ -14,26 +15,63 @@ This guide explains how to use the specific features of KubeSpark.
 1. Look at the top of the Sidebar. You will see the name of the current cluster (e.g., `minikube` or `docker-desktop`).
 2. Click on the name. A dropdown menu will appear listing all contexts found in your `~/.kube/config`.
 3. Select a new context.
-   - The UI will immediately update the name.
-   - The status bar might briefly blink "Connecting".
-   - Once connected, resource views will refresh (Planned feature: Auto-refresh).
+   - The UI immediately updates the name.
+   - The connection status shows "Connecting" while the new context initializes.
+   - Once connected, all resource views and the dashboard refresh automatically.
 
 ## 3. Viewing Resources
 
 ### Dashboard
-The default view provides a summary of the cluster.
-- **System Status**: Shows health of Node Controller and Scheduler.
-- **Resource Usage**: (Planned) CPU/Memory capability.
+The landing screen summarises the selected context with counts for nodes, pods, namespaces and recent events, then **Cluster Health** donut gauges for pod readiness, node readiness, container readiness, stable pods and cluster CPU/memory against allocatable capacity. A **Cluster Usage Trend** area chart plots CPU and memory across recent refreshes. When **metrics-server** is available, **Top Pods** and **Node Usage** gradient bar charts plot live CPU and memory with hover tooltips; otherwise they show a clear empty state. Data refreshes automatically on the interval chosen in Settings. Recent Cluster Events are sorted newest-first and update immediately through the Kubernetes Event watch API.
 
-### Workloads
-Click on **Workloads > Pods** in the sidebar.
-- You will see a table listing all Pods in the current namespace.
-- **Columns**: Name, Namespace, Status (Running/Pending), Age.
-- **Interaction**: Click a row to open the Detail View (Side panel) for that pod.
+### Resource Browser
+The sidebar organises **26 built-in resource kinds** into five groups:
+- **Workloads** — Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets
+- **Network** — Services, Ingresses, NetworkPolicies
+- **Config & Storage** — ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses
+- **Access Control** — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings
+- **Cluster** — Namespaces, Nodes, Events, CustomResourceDefinitions
 
-## 4. Window Management
-- **Resize**: Drag any edge of the window.
-- **Move**: Click and drag the Titlebar.
-- **Minimize/Maximize**:
-  - **Linux**: Use the `-` and `□` buttons in the top-right.
-  - **macOS**: Use the system traffic lights in the top-left.
+Pick a **context** from the kubeconfig and a **namespace** (or _All Namespaces_) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind has its own bold, family-tinted icon. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.
+
+### Inspector & Actions
+Selecting a row opens a right-hand inspector with four tabs:
+- **Summary** — metadata, labels, status and key fields
+- **YAML** — the live object rendered as YAML
+- **Logs** — container logs for pods, with follow support
+- **Telemetry** — resource-scoped RED metrics, direct pod samples and OTel events
+
+Actions adapt to the selected kind: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML** and **Delete Resource** (with an explicit confirmation step). Deployments additionally expose **Restart Rollout**, **Scale Replicas** and **Rollback Revision**. Node operations include **Cordon**, **Uncordon** and **Drain** with a structured drain report.
+
+## 4. Manifest Editing
+
+### Create Resources
+Click the **+** button in the titlebar (or press `Ctrl+K` and search "Create") to open the Create Resources modal. It opens a **syntax-highlighted YAML editor** pre-filled with a Deployment example, with line numbers, code folding and Kubernetes-aware completions for keys, kinds, API versions, enum values and scalar list items. Suggestions appear while typing and `Ctrl+Space` reopens them. Paste or write one or more documents, then apply with `⌘↵` / `Ctrl+↵`. KubeSpark parses each document, validates identity fields, shows a summary of what will be created or updated, and surfaces API server validation errors without closing the editor.
+
+### Edit YAML
+Use **Edit YAML** on any resource to modify it in place — the same editor with completions and validation.
+
+### API Catalog
+The API Catalog discovers every resource type the current cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.
+
+## 5. Command Palette & Search
+
+Press **Double Shift**, or `⌘K` (macOS) / `Ctrl+K`, to open the search palette. It fuzzy-filters screens, actions, namespaces and contexts; use `↑`/`↓` to move, `↵` to run, and `Esc` to close. The palette button in the toolbar (magnifier) opens the same overlay.
+
+## 6. Themes & Layout
+
+Seven built-in themes: **Obsidian Dark** (default), **Alabaster Light**, **Tokyo Night**, **Catppuccin Mocha**, **Dracula**, **Nord**, **High Contrast**. Switch from Settings or the toolbar theme button. The default theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows. Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code. Window state: 1400×900 default, minimum 800×600.
+
+## 7. Keyboard Shortcuts
+
+| Action | macOS | Linux / Windows |
+|---|---|---|
+| Command palette / search | `Double Shift` or `⌘K` | `Double Shift` or `Ctrl+K` |
+| Settings | `⌘,` | `Ctrl+,` |
+| Quit | `⌘Q` | `Ctrl+Q` |
+| Apply manifest | `⌘↵` | `Ctrl+↵` |
+| Show YAML completions | `Ctrl+Space` | `Ctrl+Space` |
+| Palette move / open | `↑` `↓` / `↵` | `↑` `↓` / `↵` |
+| Close palette, dialog or editor | `Esc` | `Esc` |
+
+See [SETTINGS.md](SETTINGS.md) for the full settings schema and defaults.

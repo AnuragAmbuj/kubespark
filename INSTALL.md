@@ -6,8 +6,7 @@ KubeSpark requires certain system libraries to build and run. Install them based
 
 ### Ubuntu/Debian
 ```bash
-sudo apt-get update
-sudo apt-get install -y \
+sudo apt-get update && sudo apt-get install -y \
     libxcb1-dev \
     libxkbcommon-dev \
     libxkbcommon-x11-dev \
@@ -47,9 +46,26 @@ sudo pacman -S \
     pkg-config
 ```
 
-## Building
+## Building & Running
 
-After installing system dependencies:
+### Using the launchers (recommended — produces native bundles with icons)
+
+```bash
+git clone https://github.com/AnuragAmbuj/kubespark.git
+cd kubespark
+
+# macOS → dist/macos/<mode>/KubeSpark.app
+./run-app-mac.sh release
+
+# Linux → dist/linux/<mode>/KubeSpark
+./run-app-linux.sh release
+
+# Windows → dist\\windows\\<mode>\\KubeSpark\\KubeSpark.exe
+.\\run-app-windows.ps1 release
+```
+All launchers support `--no-run` (Windows: `-NoRun`) to package without launching.
+
+### Plain Cargo
 
 ```bash
 # Build the project
@@ -62,7 +78,7 @@ cargo run --release
 ## Running
 
 Make sure you have:
-1. A valid kubeconfig file at `~/.kube/config`
+1. A valid kubeconfig file at `~/.kube/config` (or `KUBECONFIG` env var)
 2. Access to a Kubernetes cluster
 3. Proper RBAC permissions to list resources
 
@@ -92,3 +108,6 @@ KubeSpark uses GPU acceleration via Vulkan. If you encounter display issues:
 - For Intel: `sudo apt-get install mesa-vulkan-drivers`
 - For NVIDIA: Install proprietary NVIDIA drivers
 - For AMD: `sudo apt-get install mesa-vulkan-drivers`
+
+### Settings not persisting
+Check that the settings directory is writable and `settings.json` is valid JSON — see [SETTINGS.md](SETTINGS.md) for paths. Delete the file to regenerate defaults.
