@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 
+use gpui::component::input::ShowCompletions;
 use gpui::component::{Theme, ThemeMode, TitleBar};
 use gpui::*;
 use kubespark::app::KubeSparkApp;
@@ -28,6 +29,7 @@ fn main() {
             // GPUI Kit initializes the component library, its theme and the
             // default icon set before any view is built.
             gpui::init(cx);
+            ui::yaml_completion::configure_yaml_language(cx);
             Theme::change(ThemeMode::Dark, None, cx);
             cx.activate(true);
             cx.on_action(quit);
@@ -47,6 +49,12 @@ fn main() {
                 // Double-tap Shift opens the palette. GPUI turns a standalone
                 // Shift tap into a "shift" keystroke, so two taps form a chord.
                 KeyBinding::new("shift shift", OpenCommandPalette, None),
+                // Manual completion trigger for the YAML manifest editor.
+                KeyBinding::new(
+                    "ctrl-space",
+                    ShowCompletions,
+                    Some("Input && mode == editor"),
+                ),
             ]);
 
             let mut options = TitleBar::window_options();

@@ -1,5 +1,5 @@
 use futures::channel::oneshot;
-use gpui::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui::component::input::{Editor, EditorState, Input, InputEvent, InputState};
 use gpui::component::{h_resizable, resizable_panel, ResizableState, TitleBar};
 use gpui::prelude::*;
 use gpui::*;
@@ -71,7 +71,7 @@ pub struct KubeSparkApp {
     initialized_overlay_id: Option<u64>,
     overlay_focus: FocusHandle,
     filter: Entity<InputState>,
-    manifest_input: Entity<TextareaState>,
+    manifest_input: Entity<EditorState>,
     scale_input: Entity<InputState>,
     exec_input: Entity<InputState>,
     port_input: Entity<InputState>,
@@ -430,7 +430,16 @@ impl KubeSparkApp {
         let filter = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Filter by name, namespace or status")
         });
-        let manifest_input = cx.new(|cx| TextareaState::new(window, cx));
+        let manifest_input = cx.new(|cx| {
+            let mut state = EditorState::new(window, cx)
+                .language("yaml")
+                .line_number(true)
+                .folding(true)
+                .auto_close(true)
+                .smart_indent(true);
+            state.lsp_mut().completion_provider = Some(crate::ui::yaml_completion::provider());
+            state
+        });
         let scale_input = cx.new(|cx| InputState::new(window, cx).placeholder("3"));
         let exec_input = cx.new(|cx| InputState::new(window, cx).placeholder("ls -la /"));
         let port_input = cx.new(|cx| InputState::new(window, cx).placeholder("8080"));
@@ -2409,7 +2418,7 @@ impl KubeSparkApp {
                     }
                 });
                 let body = div().flex_1().min_h_0().w_full().on_key_down(on_key).child(
-                    Textarea::new(&self.manifest_input)
+                    Editor::new(&self.manifest_input)
                         .h(px(380.0))
                         .w_full()
                         .bg(colors.bg_app)
@@ -2426,7 +2435,7 @@ impl KubeSparkApp {
                         div()
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("⌘↵ to apply · Esc to close"),
+                            .child("⌘↵ to apply · Esc to close · Type for YAML suggestions"),
                     )
                     .child(
                         div()

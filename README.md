@@ -70,7 +70,7 @@
 - Node operations: cordon, uncordon and drain with a structured drain report.
 
 ### Manifests & API Catalog
-- **Create Resources** opens a YAML editor pre-filled with a Deployment example. Paste any manifest(s) — multi-document YAML is split, validated and applied document by document, with API server errors shown inline. Apply with ⌘↵ / Ctrl+↵.
+- **Create Resources** opens a syntax-highlighted YAML editor pre-filled with a Deployment example, with line numbers, code folding and Kubernetes-aware completions for keys, kinds, API versions, enum values and list items. Completions appear as you type (Ctrl+Space reopens them). Paste any manifest(s) — multi-document YAML is split, validated and applied document by document, with API server errors shown inline. Apply with ⌘↵ / Ctrl+↵.
 - **Edit YAML** round-trips any resource through the editor.
 - **API Catalog** uses Kubernetes discovery to list every API type the cluster exposes (core, groups and CRDs), lets you drill into objects across all namespaces, filter them, and edit their manifests.
 
@@ -144,6 +144,7 @@ Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry
 | Settings | `⌘,` | `Ctrl+,` |
 | Quit | `⌘Q` | `Ctrl+Q` |
 | Apply manifest | `⌘↵` | `Ctrl+↵` |
+| Show YAML completions | `Ctrl+Space` | `Ctrl+Space` |
 | Palette move / open | `↑` `↓` / `↵` | `↑` `↓` / `↵` |
 | Close palette, dialog or editor | `Esc` | `Esc` |
 

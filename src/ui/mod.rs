@@ -6,6 +6,8 @@ pub mod icons;
 pub mod logs;
 pub mod resource_list;
 pub mod sidebar;
+pub mod yaml_completion;
+pub mod yaml_schema;
 
 pub use dashboard::DashboardView;
 pub use detail_view::{DetailView, InspectorTab};

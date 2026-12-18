@@ -7,7 +7,11 @@ license = "MIT"
 [dependencies]
 # gpui-kit pins the matching GPUI release (0.3.x) and re-exports it, the
 # styled component library, and the default assets through one dependency.
-gpui = { package = "gpui-kit", version = "1.0.0" }
+# `syntect` adds YAML syntax highlighting for the manifest editor.
+gpui = { package = "gpui-kit", version = "1.0.0", features = ["syntect"] }
+
+# Completion items and edit ranges for the manifest editor's YAML language service
+lsp-types = { version = "0.97.0", features = ["proposed"] }
 
 # Kubernetes client
 kube = { version = "0.97", features = ["client", "runtime", "derive", "ws", "config"] }
@@ -29,6 +33,7 @@ serde_yaml = "0.9"
 
 # UI utilities
 anyhow = "1.0"
+regex = "1"
 chrono = "0.4"
 log = "0.4"
 env_logger = "0.11"
