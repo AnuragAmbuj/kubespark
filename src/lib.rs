@@ -2,7 +2,7 @@
 
 gpui::actions!(
     kubespark,
-    [ToggleSettings, ToggleCommandPalette, OpenCommandPalette]
+    [Quit, ToggleSettings, ToggleCommandPalette, OpenCommandPalette]
 );
 
 pub mod app;

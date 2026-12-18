@@ -5,10 +5,8 @@ use gpui::component::{Theme, ThemeMode, TitleBar};
 use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
-use kubespark::{OpenCommandPalette, ToggleCommandPalette, ToggleSettings};
+use kubespark::{Quit, OpenCommandPalette, ToggleCommandPalette, ToggleSettings};
 use std::sync::Arc;
-
-actions!(kubespark, [Quit]);
 
 /// Reverse-DNS identifier shared with the macOS bundle, Linux desktop entry and
 /// Windows executable metadata.
