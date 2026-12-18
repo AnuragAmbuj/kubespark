@@ -316,16 +316,9 @@ tr:nth-child(even) td { background: rgba(12, 27, 42, 0.03); }
 .site-footer .inner { max-width: 1160px; margin: 0 auto; padding: 0 26px; }
 .footer-word {
   font-weight: 900; font-size: clamp(3rem, 11vw, 8.5rem); line-height: 0.82; letter-spacing: -0.05em;
-  text-transform: uppercase; 
-  background: linear-gradient(90deg, var(--paper), #9aa4b5, var(--paper));
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  text-transform: uppercase; color: transparent; -webkit-text-stroke: 1.5px rgba(244, 240, 230, 0.28);
   margin-bottom: 26px; user-select: none;
-  animation: textGlow 8s linear infinite;
 }
-@keyframes textGlow { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 .footer-row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .site-footer a { color: #e4ebf2; text-decoration: none; border-bottom: 1px solid #4d6175; }
