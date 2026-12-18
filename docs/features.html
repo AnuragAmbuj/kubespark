@@ -55,6 +55,7 @@
         <aside class="toc">
           <div class="toc-title">On this page</div>
           <a href="#dashboard">Cluster Overview</a>
+          <a href="#telemetry">Application Telemetry</a>
           <a href="#browser">Resource Browser</a>
           <a href="#inspector">Inspector &amp; Actions</a>
           <a href="#actions">Admin Operations</a>
@@ -66,9 +67,13 @@
         </aside>
         <div class="doc-content">
           <h2 id="dashboard">Cluster Overview</h2>
-          <p>The landing screen summarises the selected context with counts for nodes, pods, namespaces and recent events, then <strong>Cluster Health</strong> donut gauges for pod readiness, node readiness and cluster CPU/memory against allocatable capacity. When <strong>metrics-server</strong> is available, <strong>Top Pods</strong> and <strong>Node Usage</strong> charts plot live CPU and memory with hover tooltips; otherwise they show a clear empty state. Data refreshes automatically on the interval chosen in Settings.</p>
+          <p>The landing screen summarises the selected context with counts for nodes, pods, namespaces and recent events, then <strong>Cluster Health</strong> donut gauges for pod readiness, node readiness, container readiness, stable pods and cluster CPU/memory against allocatable capacity. A <strong>Cluster Usage Trend</strong> area chart plots CPU and memory across recent refreshes. When <strong>metrics-server</strong> is available, <strong>Top Pods</strong> and <strong>Node Usage</strong> gradient bar charts plot live CPU and memory with hover tooltips; otherwise they show a clear empty state. Data refreshes automatically on the interval chosen in Settings. Recent Cluster Events are sorted newest-first and update immediately through the Kubernetes Event watch API.</p>
           <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster overview">
-          <p class="cap">Cluster Health gauges, Top Pods and Node Usage charts from metrics-server</p>
+          <p class="cap">Cluster Health gauges, usage trend, Top Pods and Node Usage charts from metrics-server</p>
+
+          <h2 id="telemetry">Application Telemetry</h2>
+          <p><strong>Application Health</strong> complements infrastructure metrics with application-level signals. KubeSpark discovers Prometheus and Loki Services, queries them through the Kubernetes API Service proxy, and presents request rate, error rate and p95 latency by service. Loki log records are normalized into an OpenTelemetry-style event feed with severity, service, namespace, pod and trace/span identifiers when present.</p>
+          <p>Pods annotated with <code>prometheus.io/scrape=true</code> can also be scraped directly through the Kubernetes API pod proxy. Use <code>prometheus.io/port</code> and <code>prometheus.io/path</code> to select the endpoint; named metrics ports are recognized too. The inspector's <strong>Telemetry</strong> tab scopes direct samples, service RED metrics and OTel events to the selected resource. Auto-discovery, direct scraping and the refresh interval are configurable in Settings. Explicit <code>observability.prometheus_url</code> and <code>observability.loki_url</code> values in <code>settings.json</code> override discovery when the backend is reachable from the desktop.</p>
 
           <h2 id="browser">Resource Browser</h2>
           <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups:</p>
@@ -79,16 +84,17 @@
             <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
             <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
           </ul>
-          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind has its own bold, family-tinted icon. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.</p>
+          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind has its own bold, family-tinted icon. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted. A persistent bottom bar keeps connection state, Refresh and Settings accessible without taking space from the scrollable navigation.</p>
           <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
           <p class="cap">Instant client-side filtering by name, namespace or status</p>
 
           <h2 id="inspector">Inspector &amp; Actions</h2>
-          <p>Selecting a row opens a right-hand inspector with three tabs:</p>
+          <p>Selecting a row opens a right-hand inspector with four tabs:</p>
           <ul>
             <li><strong>Summary</strong> — metadata, labels, status and key fields</li>
             <li><strong>YAML</strong> — the live object rendered as YAML</li>
             <li><strong>Logs</strong> — container logs for pods, with follow support</li>
+            <li><strong>Telemetry</strong> — resource-scoped RED metrics, direct pod samples and OTel events</li>
           </ul>
           <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step).</p>
           <img class="doc-shot" src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector">
@@ -137,12 +143,12 @@
           <p><span class="pill">Obsidian Dark</span><span class="pill blue">Alabaster Light</span><span class="pill orange">Tokyo Night</span><span class="pill">Catppuccin Mocha</span><span class="pill">Dracula</span><span class="pill blue">Nord</span><span class="pill">High Contrast</span></p>
           <ul>
             <li>Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows.</li>
-            <li>Collapsible sidebar rail with a unique bold icon for every resource kind, plus a draggable, persisted sidebar width.</li>
+            <li>Collapsible sidebar rail with a unique bold icon for every resource kind, a draggable persisted width, and a bottom bar for connection state, Refresh and Settings.</li>
             <li>Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code.</li>
             <li>Window state: 1400×900 default, minimum 800×600.</li>
           </ul>
           <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
-          <p class="cap">Settings — themes, sidebar, Kubernetes preferences</p>
+          <p class="cap">Settings — themes, sidebar, Kubernetes and observability preferences</p>
           <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
           <p class="cap">The sidebar collapses into a compact icon rail; bold, family-tinted glyphs keep each resource kind recognizable at a glance</p>
 

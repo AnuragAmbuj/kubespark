@@ -138,14 +138,18 @@ impl KubeClient {
         let client = self.get_client().await?;
         let api = Self::dynamic_api(client, &kind, namespace);
         let list = api.list(&ListParams::default()).await?;
-        Ok(list
+        let mut items = list
             .items
             .into_iter()
             .filter_map(|obj| {
                 let value = serde_json::to_value(&obj).ok()?;
                 dynamic_item(&kind, value)
             })
-            .collect())
+            .collect::<Vec<_>>();
+        if kind == ResourceKind::Event {
+            super::sort_event_items(&mut items);
+        }
+        Ok(items)
     }
 
     /// Delete a resource through the dynamic API.
@@ -1070,13 +1074,17 @@ pub(crate) fn dynamic_item(kind: &ResourceKind, value: serde_json::Value) -> Opt
         .and_then(|m| m.get("namespace"))
         .and_then(|n| n.as_str())
         .map(|s| s.to_string());
-    let age = value
-        .get("metadata")
-        .and_then(|m| m.get("creationTimestamp"))
-        .and_then(|t| t.as_str())
-        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
-        .map(|t| super::client::format_age(&t.with_timezone(&chrono::Utc)))
-        .unwrap_or_else(|| "Unknown".to_string());
+    let age = if *kind == ResourceKind::Event {
+        super::event_age_ms(super::event_timestamp_ms(&value))
+    } else {
+        value
+            .get("metadata")
+            .and_then(|m| m.get("creationTimestamp"))
+            .and_then(|t| t.as_str())
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map(|t| super::client::format_age(&t.with_timezone(&chrono::Utc)))
+            .unwrap_or_else(|| "Unknown".to_string())
+    };
 
     Some(ResourceItem {
         kind: kind.clone(),

@@ -2,6 +2,9 @@ use gpui::prelude::*;
 use gpui::*;
 
 use crate::kubernetes::{ResourceItem, ResourceKind};
+use crate::observability::{
+    relative_time, MetricSample, ObservabilitySnapshot, ServiceHealth, TelemetryEvent,
+};
 use crate::theme::ThemeColors;
 use crate::ui::components::{ui_badge, ui_button, ui_kv_row, ui_section_header, ButtonVariant};
 use crate::ui::glass::{GlassExt, GlassStyle};
@@ -12,6 +15,7 @@ pub enum InspectorTab {
     Summary,
     Yaml,
     Logs,
+    Telemetry,
 }
 
 /// Administrative operations offered by the inspector. The app turns these into
@@ -46,6 +50,8 @@ impl DetailView {
         on_confirm_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        observability: ObservabilitySnapshot,
+        observability_loading: bool,
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let mut base = div()
@@ -97,6 +103,13 @@ impl DetailView {
                                 Self::render_logs_tab(&resource, glass_style, on_view_logs, colors)
                                     .into_any_element()
                             }
+                            InspectorTab::Telemetry => Self::render_telemetry_tab(
+                                &resource,
+                                glass_style,
+                                &observability,
+                                observability_loading,
+                                colors,
+                            ),
                         }),
                 );
         } else {
@@ -196,6 +209,7 @@ impl DetailView {
             ("Summary", InspectorTab::Summary),
             ("YAML", InspectorTab::Yaml),
             ("Logs", InspectorTab::Logs),
+            ("Telemetry", InspectorTab::Telemetry),
         ];
 
         div()
@@ -572,5 +586,423 @@ impl DetailView {
                 move |_, win, app| on_view_logs(pod_name.clone(), win, app),
             ))
             .into_any_element()
+    }
+
+    fn render_telemetry_tab(
+        resource: &ResourceItem,
+        glass_style: GlassStyle,
+        snapshot: &ObservabilitySnapshot,
+        is_loading: bool,
+        colors: &ThemeColors,
+    ) -> AnyElement {
+        let namespace = resource.namespace.clone();
+        let is_workload = matches!(
+            resource.kind,
+            ResourceKind::Pod
+                | ResourceKind::Deployment
+                | ResourceKind::StatefulSet
+                | ResourceKind::DaemonSet
+                | ResourceKind::ReplicaSet
+        );
+
+        let scrapes: Vec<&crate::observability::DirectScrape> = snapshot
+            .direct_scrapes
+            .iter()
+            .filter(|scrape| match resource.kind {
+                ResourceKind::Namespace => scrape.namespace == resource.name,
+                ResourceKind::Pod => {
+                    namespace.as_deref() == Some(scrape.namespace.as_str())
+                        && scrape.pod == resource.name
+                }
+                ResourceKind::Deployment
+                | ResourceKind::StatefulSet
+                | ResourceKind::DaemonSet
+                | ResourceKind::ReplicaSet => {
+                    namespace.as_deref() == Some(scrape.namespace.as_str())
+                        && (scrape.pod == resource.name
+                            || scrape.pod.starts_with(&format!("{}-", resource.name)))
+                }
+                _ => namespace.as_deref() == Some(scrape.namespace.as_str()),
+            })
+            .collect();
+
+        let services: Vec<&ServiceHealth> = snapshot
+            .service_health
+            .iter()
+            .filter(|service| match resource.kind {
+                ResourceKind::Namespace => service.namespace == resource.name,
+                ResourceKind::Service => {
+                    service.service == resource.name
+                        && namespace
+                            .as_deref()
+                            .is_none_or(|ns| service.namespace == ns)
+                }
+                _ => namespace
+                    .as_deref()
+                    .is_none_or(|ns| service.namespace == ns),
+            })
+            .collect();
+
+        let mut events: Vec<&TelemetryEvent> = snapshot
+            .events
+            .iter()
+            .filter(|event| match resource.kind {
+                ResourceKind::Namespace => event.namespace == resource.name,
+                _ => namespace
+                    .as_deref()
+                    .is_none_or(|ns| event.namespace.is_empty() || event.namespace == ns),
+            })
+            .collect();
+        if is_workload && namespace.is_some() {
+            let prefix = format!("{}-", resource.name);
+            let specific: Vec<&TelemetryEvent> = events
+                .iter()
+                .copied()
+                .filter(|event| {
+                    !event.pod.is_empty()
+                        && (event.pod == resource.name || event.pod.starts_with(&prefix))
+                })
+                .collect();
+            if !specific.is_empty() {
+                events = specific;
+            }
+        }
+        if resource.kind == ResourceKind::Service {
+            let specific: Vec<&TelemetryEvent> = events
+                .iter()
+                .copied()
+                .filter(|event| event.service == resource.name)
+                .collect();
+            if !specific.is_empty() {
+                events = specific;
+            }
+        }
+
+        let mut content = div().flex().flex_col().gap_4().w_full();
+
+        if !snapshot.backends.is_empty() {
+            let backend_cards = snapshot.backends.iter().map(|backend| {
+                let dot = if backend.connected {
+                    colors.status_ok
+                } else {
+                    colors.text_muted
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .bg(Hsla::from(colors.bg_element).alpha(0.45))
+                    .child(div().w(px(5.0)).h(px(5.0)).rounded_full().bg(dot))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child(backend.kind.label()),
+                    )
+            });
+            content = content.child(div().flex().flex_wrap().gap_1p5().children(backend_cards));
+        }
+
+        if scrapes.is_empty() && services.is_empty() && events.is_empty() {
+            content = content.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .p_4()
+                    .gap_2()
+                    .glass_card(glass_style, colors)
+                    .child(ui_section_header("Telemetry", colors))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(if is_loading {
+                                "Collecting application telemetry…"
+                            } else {
+                                "No application telemetry reported for this resource yet. Enable discovery or annotate pods with prometheus.io/scrape in Settings."
+                            }),
+                    ),
+            );
+            return content.into_any_element();
+        }
+
+        if !scrapes.is_empty() {
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .p_4()
+                .gap_3()
+                .glass_card(glass_style, colors)
+                .child(ui_section_header("Direct Pod Metrics", colors));
+            for scrape in scrapes {
+                let target = format!("{}/{}:{}", scrape.namespace, scrape.pod, scrape.port);
+                let mut target_card = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p_3()
+                    .rounded_lg()
+                    .bg(Hsla::from(colors.bg_app).alpha(0.55))
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(target),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(scrape.path.clone()),
+                            ),
+                    );
+                if let Some(error) = &scrape.error {
+                    target_card = target_card.child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.status_error)
+                            .child(format!("Scrape failed: {error}")),
+                    );
+                } else if scrape.samples.is_empty() {
+                    target_card = target_card.child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("Endpoint responded without numeric samples"),
+                    );
+                } else {
+                    let shown = scrape.samples.iter().take(18).map(|sample| {
+                        div()
+                            .truncate()
+                            .font_family(crate::theme::FONT_MONO)
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child(Self::format_metric_sample(sample))
+                    });
+                    target_card =
+                        target_card.child(div().flex().flex_col().gap_0p5().children(shown));
+                    if scrape.total_samples > 18 {
+                        target_card = target_card.child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_muted)
+                                .child(format!("Showing 18 of {} samples", scrape.total_samples)),
+                        );
+                    }
+                }
+                card = card.child(target_card);
+            }
+            content = content.child(card);
+        }
+
+        if !services.is_empty() {
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .p_4()
+                .gap_2()
+                .glass_card(glass_style, colors)
+                .child(ui_section_header("Service RED Metrics", colors));
+            for service in services {
+                let error_color = if service.error_rate_percent >= 5.0 {
+                    colors.status_error
+                } else if service.error_rate_percent >= 1.0 {
+                    colors.status_warning
+                } else {
+                    colors.status_ok
+                };
+                let p95 = service
+                    .p95_latency_ms
+                    .map(|ms| {
+                        if ms >= 1000.0 {
+                            format!("{:.2}s", ms / 1000.0)
+                        } else {
+                            format!("{ms:.0}ms")
+                        }
+                    })
+                    .unwrap_or_else(|| "—".to_string());
+                card =
+                    card.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_2p5()
+                            .rounded_lg()
+                            .bg(Hsla::from(colors.bg_element).alpha(0.35))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(colors.text_primary)
+                                            .child(service.service.clone()),
+                                    )
+                                    .child(div().text_xs().text_color(colors.text_muted).child(
+                                        if service.namespace.is_empty() {
+                                            "—".to_string()
+                                        } else {
+                                            service.namespace.clone()
+                                        },
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .text_xs()
+                                    .child(
+                                        div()
+                                            .text_color(colors.text_secondary)
+                                            .child(format!("{:.2} req/s", service.request_rate)),
+                                    )
+                                    .child(div().text_color(error_color).child(format!(
+                                        "{:.1}% errors",
+                                        service.error_rate_percent
+                                    )))
+                                    .child(
+                                        div()
+                                            .text_color(colors.text_secondary)
+                                            .child(format!("p95 {p95}")),
+                                    ),
+                            ),
+                    );
+            }
+            content = content.child(card);
+        }
+
+        if !events.is_empty() {
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .p_4()
+                .gap_2()
+                .glass_card(glass_style, colors)
+                .child(ui_section_header("OTel / Application Events", colors));
+            for event in events.into_iter().take(12) {
+                card = card.child(Self::render_otel_event(event, colors));
+            }
+            content = content.child(card);
+        }
+
+        content.into_any_element()
+    }
+
+    fn format_metric_sample(sample: &MetricSample) -> String {
+        let labels = if sample.labels.is_empty() {
+            String::new()
+        } else {
+            let rendered = sample
+                .labels
+                .iter()
+                .map(|(key, value)| format!("{key}=\"{value}\""))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("{{{rendered}}}")
+        };
+        let value = if sample.value.fract() == 0.0 && sample.value.abs() < 1e12 {
+            format!("{:.0}", sample.value)
+        } else {
+            format!("{:.4}", sample.value)
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_string()
+        };
+        format!("{}{labels} {value}", sample.name)
+    }
+
+    fn render_otel_event(event: &TelemetryEvent, colors: &ThemeColors) -> impl IntoElement {
+        let severity_color = match event.severity.as_str() {
+            "ERROR" => colors.status_error,
+            "WARN" => colors.status_warning,
+            _ => colors.status_info,
+        };
+        let title = if event.name.is_empty() {
+            event.service.clone()
+        } else {
+            format!("{} · {}", event.service, event.name)
+        };
+        let origin = [event.namespace.clone(), event.pod.clone()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("/");
+        let trace = event
+            .trace_id
+            .as_ref()
+            .map(|trace| format!(" · trace {}", trace.chars().take(12).collect::<String>()))
+            .unwrap_or_default();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2p5()
+            .rounded_lg()
+            .bg(Hsla::from(colors.bg_element).alpha(0.35))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .w(px(5.0))
+                                    .h(px(5.0))
+                                    .rounded_full()
+                                    .bg(severity_color),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(title),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(relative_time(event.timestamp_ms)),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(format!("{}{}", event.body, trace)),
+            )
+            .when(!origin.is_empty(), |el| {
+                el.child(div().text_xs().text_color(colors.text_muted).child(origin))
+            })
     }
 }

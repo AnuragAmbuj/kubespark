@@ -6,6 +6,35 @@ pub struct AppSettings {
     pub kubernetes: KubernetesSettings,
     pub editor: EditorSettings,
     pub window: WindowSettings,
+    #[serde(default)]
+    pub observability: ObservabilitySettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ObservabilitySettings {
+    /// Discover Prometheus/Loki Services in the cluster automatically.
+    pub auto_discover: bool,
+    /// Scrape pods annotated with prometheus.io/scrape=true directly.
+    pub direct_pod_scrape: bool,
+    /// Optional explicit Prometheus base URL (overrides discovery).
+    pub prometheus_url: String,
+    /// Optional explicit Loki base URL (overrides discovery).
+    pub loki_url: String,
+    /// How often application telemetry refreshes, in seconds (0 = off).
+    pub refresh_seconds: u64,
+}
+
+impl Default for ObservabilitySettings {
+    fn default() -> Self {
+        Self {
+            auto_discover: true,
+            direct_pod_scrape: true,
+            prometheus_url: String::new(),
+            loki_url: String::new(),
+            refresh_seconds: 10,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -228,5 +257,29 @@ impl Default for WindowSettings {
             transparent_titlebar: true,
             show_status_bar: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn observability_defaults_apply_to_old_and_partial_settings() {
+        let mut old_settings = serde_json::to_value(AppSettings::default()).unwrap();
+        old_settings
+            .as_object_mut()
+            .unwrap()
+            .remove("observability");
+        let migrated: AppSettings = serde_json::from_value(old_settings).unwrap();
+        assert!(migrated.observability.auto_discover);
+        assert!(migrated.observability.direct_pod_scrape);
+        assert_eq!(migrated.observability.refresh_seconds, 10);
+
+        let partial: ObservabilitySettings =
+            serde_json::from_str(r#"{"refresh_seconds":30}"#).unwrap();
+        assert!(partial.auto_discover);
+        assert_eq!(partial.refresh_seconds, 30);
+        assert!(partial.prometheus_url.is_empty());
     }
 }

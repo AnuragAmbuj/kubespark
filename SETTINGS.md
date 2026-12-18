@@ -28,7 +28,14 @@ KubeSpark features a comprehensive settings system with persistent configuration
   - Resource metrics display (CPU, memory)
 - **Notifications**: Enable/disable Kubernetes event alerts
 
-#### 3. Editor Settings
+#### 3. Observability Settings
+- **Backend Discovery**: Automatically find Prometheus and Loki Services in the cluster
+- **Direct Pod Metrics**: Scrape `/metrics` from annotated pods through the Kubernetes API proxy
+- **Telemetry Refresh**: Choose Off, 5s, 10s, 30s or 60s refresh intervals
+- **Endpoint Overrides**: Optional `prometheus_url` and `loki_url` values for explicitly reachable backends
+- **Event Consumption**: Normalize Loki records into an OpenTelemetry-style feed with service, severity, pod and trace metadata
+
+#### 4. Editor Settings
 - **YAML Features**:
   - Syntax highlighting
   - Line numbers
@@ -39,7 +46,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
   - Tab size (2-8 spaces)
   - Use spaces vs tabs toggle
 
-#### 4. Window Settings
+#### 5. Window Settings
 - **Window State**:
   - Remember size and position on restart
   - Start in fullscreen option
@@ -159,6 +166,13 @@ div()
     "context": "",
     "show_metrics": true,
     "enable_notifications": true
+  },
+  "observability": {
+    "auto_discover": true,
+    "direct_pod_scrape": true,
+    "prometheus_url": "",
+    "loki_url": "",
+    "refresh_seconds": 10
   },
   "editor": {
     "syntax_highlighting": true,

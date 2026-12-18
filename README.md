@@ -24,7 +24,7 @@
 - **Native & fast** — rendered by GPUI (the UI framework behind Zed), running on a Tokio async runtime with a kube-rs API layer.
 - **Complete resource coverage** — 26 built-in Kubernetes resource kinds plus an API Catalog that discovers every type (including CRDs) the cluster serves.
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
-- **Live cluster insight** — health gauges for pods, nodes, CPU and memory, and charts for Top Pods and node utilization powered by metrics-server.
+- **Live cluster & app insight** — health gauges and workload charts, Prometheus RED metrics, Loki/OpenTelemetry events, and direct `/metrics` scrapes from annotated pods.
 - **Keyboard-first** — a command palette (Double Shift, or ⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
 - **Polished by default** — seven built-in themes, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
 
@@ -44,8 +44,10 @@
 
 ### Cluster Overview
 - Node, pod, namespace and recent event counts for the selected context.
-- **Cluster Health** donut gauges for pod readiness, node readiness, and cluster CPU/memory against allocatable capacity.
-- **Top Pods** and **Node Usage** charts plotting live CPU and memory from `metrics-server`, with hover details and formatted tooltips.
+- **Cluster Health** donut gauges for pod readiness, node readiness, container readiness, stable pods, and cluster CPU/memory against allocatable capacity.
+- **Cluster Usage Trend** area chart plotting cluster CPU and memory across recent refreshes, alongside **Top Pods** and **Node Usage** charts with live `metrics-server` data, hover details and formatted tooltips.
+- **Application Health** discovers Prometheus and Loki, shows request rate, error rate and p95 latency by service, consumes recent OpenTelemetry-style events, and scrapes annotated pod `/metrics` endpoints through the Kubernetes API proxy.
+- Recent cluster events are newest-first and update immediately through the Kubernetes Event watch API.
 - Auto-refreshes on the interval configured in Settings (Off / 5s / 15s / 30s / 60s).
 
 ### Resource Browser
@@ -58,10 +60,11 @@
 - Kubeconfig **context picker** and **namespace picker** (or _All Namespaces_) in the sidebar.
 - Filter box searches by name, namespace or status and clears when switching resource kinds.
 - Scrollable navigation, collapsible icon rail, and a draggable sidebar whose width is persisted.
+- A persistent bottom bar shows connection state and provides **Refresh** and **Settings** actions.
 - Every resource kind has its own bold icon, tinted by family, so the collapsed rail stays quick to scan.
 
 ### Inspector & Resource Actions
-- **Summary / YAML / Logs** tabs; pod logs can follow live output.
+- **Summary / YAML / Logs / Telemetry** tabs; pod logs can follow live output, and Telemetry scopes service RED metrics, direct pod samples and OTel events to the selected resource.
 - Context-aware actions: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML**, **Delete Resource** (with confirmation).
 - Deployment actions include **Restart Rollout**, **Scale Replicas** and **Rollback Revision**.
 - Node operations: cordon, uncordon and drain with a structured drain report.
@@ -74,7 +77,7 @@
 ### Command Palette & Themes
 - **Search palette** (double-tap Shift, or ⌘K / Ctrl+K) fuzzy-filters screens, actions, namespaces and contexts; navigate with ↑/↓, open with ↵, close with Esc.
 - **7 built-in themes**: Obsidian Dark (default, slate + green accent), Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast. Switch from Settings or the toolbar theme button.
-- **Settings panel** (⌘, / Ctrl+,): theme picker, translucent sidebar, sidebar icons, show system namespaces, auto-refresh interval; changes save automatically and **Reset to Defaults** restores everything.
+- **Settings panel** (⌘, / Ctrl+,): theme picker, translucent sidebar, sidebar icons, show system namespaces, auto-refresh interval, telemetry discovery/direct scraping and telemetry refresh interval; changes save automatically and **Reset to Defaults** restores everything.
 
 ## Getting Started
 
@@ -82,7 +85,7 @@
 - **Rust** 1.70+ (2021 edition) and Cargo.
 - **kubectl** configured with access to a cluster, or a valid kubeconfig at `~/.kube/config`.
 - Network access to the Kubernetes API server and RBAC permissions for the resources/actions you use.
-- Optional: **metrics-server** in the cluster for CPU/memory metrics.
+- Optional: **metrics-server** for CPU/memory metrics, **Prometheus** for service RED metrics, and **Loki** for OpenTelemetry/log event consumption.
 
 ### Build & run with the launchers
 The launcher scripts build a complete native application bundle with the KubeSpark icon and platform metadata, then run it. All launchers support `--no-run` (Windows: `-NoRun`) to package without launching.
@@ -125,7 +128,7 @@ cargo build --release
 
 KubeSpark reads your default kubeconfig (`~/.kube/config`, or `KUBECONFIG` when set) and lets you switch contexts from the sidebar.
 
-Settings are stored as JSON at `<config_dir>/kubespark/settings.json`:
+Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry backends are discovered from cluster Services by default; set `observability.prometheus_url` or `observability.loki_url` to use an explicit reachable URL instead:
 
 | Platform | Path |
 |---|---|

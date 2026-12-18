@@ -24,7 +24,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 use super::admin::{parse_cpu, parse_memory};
-use super::{ClusterEvent, ClusterOverview, ResourceItem, ResourceKind, WatchEvent};
+use super::{ClusterOverview, ResourceItem, ResourceKind, WatchEvent};
 
 #[derive(Clone)]
 pub struct KubeClient {
@@ -154,6 +154,41 @@ impl KubeClient {
                     == Some("Running")
             })
             .count();
+        let mut ready_pods = 0usize;
+        let mut total_containers = 0usize;
+        let mut ready_containers = 0usize;
+        let mut restarting_pods = 0usize;
+        let mut restart_count = 0u64;
+        for pod in &pods.items {
+            let status = pod.status.as_ref();
+            let is_ready = status
+                .and_then(|status| status.conditions.as_ref())
+                .is_some_and(|conditions| {
+                    conditions
+                        .iter()
+                        .any(|condition| condition.type_ == "Ready" && condition.status == "True")
+                });
+            if is_ready {
+                ready_pods += 1;
+            }
+            let spec_containers = pod.spec.as_ref().map_or(0, |spec| spec.containers.len());
+            let container_statuses = status.and_then(|status| status.container_statuses.as_ref());
+            total_containers += spec_containers
+                .max(container_statuses.map_or(0, |container_statuses| container_statuses.len()));
+            let mut pod_restarts = 0u64;
+            if let Some(container_statuses) = container_statuses {
+                for container in container_statuses {
+                    if container.ready {
+                        ready_containers += 1;
+                    }
+                    pod_restarts += container.restart_count.max(0) as u64;
+                }
+            }
+            if pod_restarts > 0 {
+                restarting_pods += 1;
+            }
+            restart_count += pod_restarts;
+        }
         let (cpu_capacity_millicores, memory_capacity_bytes) =
             nodes
                 .items
@@ -173,44 +208,27 @@ impl KubeClient {
 
         let (recent_events, events_error) = match events {
             Ok(events) => {
-                let mut dated_events = events
+                let mut recent = events
                     .items
                     .into_iter()
-                    .map(|event| {
-                        let timestamp =
-                            event
-                                .last_timestamp
-                                .as_ref()
-                                .map(|time| time.0)
-                                .or_else(|| {
-                                    event
-                                        .metadata
-                                        .creation_timestamp
-                                        .as_ref()
-                                        .map(|time| time.0)
-                                });
-                        let item = ClusterEvent {
-                            reason: event.reason.unwrap_or_else(|| "Event".to_string()),
-                            message: event.message.unwrap_or_default(),
-                            object_name: event.involved_object.name.unwrap_or_default(),
-                            event_type: event.type_.unwrap_or_else(|| "Normal".to_string()),
-                            age: timestamp
-                                .as_ref()
-                                .map(format_age)
-                                .unwrap_or_else(|| "Unknown".to_string()),
+                    .filter_map(|event| {
+                        let value = serde_json::to_value(&event).ok()?;
+                        let mut item = super::cluster_event_from_value(&value)?;
+                        item.age = if item.last_timestamp_ms > 0 {
+                            super::event_age_ms(item.last_timestamp_ms)
+                        } else {
+                            "Unknown".to_string()
                         };
-                        (timestamp, item)
+                        Some(item)
                     })
                     .collect::<Vec<_>>();
-                dated_events.sort_by_key(|event| std::cmp::Reverse(event.0));
-                (
-                    dated_events
-                        .into_iter()
-                        .take(8)
-                        .map(|(_, event)| event)
-                        .collect(),
-                    None,
-                )
+                recent.sort_by(|a, b| {
+                    b.last_timestamp_ms
+                        .cmp(&a.last_timestamp_ms)
+                        .then_with(|| a.reason.cmp(&b.reason))
+                        .then_with(|| a.object_name.cmp(&b.object_name))
+                });
+                (recent.into_iter().take(8).collect(), None)
             }
             Err(error) => (Vec::new(), Some(error.to_string())),
         };
@@ -220,6 +238,11 @@ impl KubeClient {
             ready_nodes,
             total_pods: pods.items.len(),
             running_pods,
+            ready_pods,
+            total_containers,
+            ready_containers,
+            restart_count,
+            restarting_pods,
             namespace_count: namespaces.items.len(),
             cpu_capacity_millicores,
             memory_capacity_bytes,

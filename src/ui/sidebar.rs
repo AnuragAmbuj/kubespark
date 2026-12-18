@@ -21,6 +21,9 @@ impl Sidebar {
         available_contexts: Vec<String>,
         show_context_menu: bool,
         connection_color: Rgba,
+        connection_label: String,
+        on_refresh: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
         on_open_catalog: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
@@ -126,9 +129,168 @@ impl Sidebar {
                     .overflow_y_scroll()
                     .px_2p5()
                     .pt_2()
-                    .pb_3()
+                    .pb_5()
                     .child(items),
             )
+            .child(Self::render_footer(
+                is_collapsed,
+                connection_color,
+                connection_label,
+                on_refresh,
+                on_open_settings,
+                &colors,
+            ))
+    }
+
+    fn render_footer(
+        is_collapsed: bool,
+        connection_color: Rgba,
+        connection_label: String,
+        on_refresh: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let mut footer = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .flex_none()
+            .gap_1p5()
+            .px_2p5()
+            .pt_2p5()
+            .pb_3()
+            .border_t_1()
+            .border_color(Hsla::from(colors.border).alpha(0.7))
+            .bg(Hsla::from(colors.bg_panel).alpha(0.35));
+
+        if is_collapsed {
+            footer = footer
+                .items_center()
+                .child(
+                    div()
+                        .w(px(6.0))
+                        .h(px(6.0))
+                        .rounded_full()
+                        .bg(connection_color),
+                )
+                .child(Self::render_footer_button(
+                    "sidebar-footer-refresh",
+                    "Refresh",
+                    icons::REFRESH,
+                    true,
+                    is_collapsed,
+                    on_refresh,
+                    colors,
+                ))
+                .child(Self::render_footer_button(
+                    "sidebar-footer-settings",
+                    "Settings",
+                    icons::SETTINGS,
+                    false,
+                    is_collapsed,
+                    on_open_settings,
+                    colors,
+                ));
+        } else {
+            footer = footer
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .px_1()
+                        .child(
+                            div()
+                                .w(px(6.0))
+                                .h(px(6.0))
+                                .rounded_full()
+                                .bg(connection_color),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_secondary)
+                                .child(connection_label),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1p5()
+                        .child(Self::render_footer_button(
+                            "sidebar-footer-refresh",
+                            "Refresh",
+                            icons::REFRESH,
+                            true,
+                            is_collapsed,
+                            on_refresh,
+                            colors,
+                        ))
+                        .child(Self::render_footer_button(
+                            "sidebar-footer-settings",
+                            "Settings",
+                            icons::SETTINGS,
+                            false,
+                            is_collapsed,
+                            on_open_settings,
+                            colors,
+                        )),
+                );
+        }
+
+        footer
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_footer_button(
+        id: &'static str,
+        label: &'static str,
+        icon_path: &'static str,
+        emphasised: bool,
+        is_collapsed: bool,
+        on_click: impl Fn(&mut Window, &mut App) + 'static,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let hover_bg = colors.bg_element_hover;
+        let mut button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap_1p5()
+            .h(px(28.0))
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .bg(Hsla::from(colors.bg_element).alpha(if emphasised { 0.75 } else { 0.45 }))
+            .text_color(if emphasised {
+                colors.text_primary
+            } else {
+                colors.text_secondary
+            })
+            .hover(move |style| style.bg(hover_bg))
+            .on_click(move |_, win, app| on_click(win, app));
+
+        if is_collapsed {
+            button = button.w(px(34.0));
+        } else {
+            button = button.flex_1().px_2();
+        }
+
+        button = button.child(icons::icon(
+            icon_path,
+            13.0,
+            if emphasised {
+                colors.accent
+            } else {
+                colors.text_secondary
+            },
+        ));
+        if !is_collapsed {
+            button = button.child(div().text_xs().font_weight(FontWeight::MEDIUM).child(label));
+        }
+        button
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -224,6 +224,11 @@ pub struct ClusterOverview {
     pub ready_nodes: usize,
     pub total_pods: usize,
     pub running_pods: usize,
+    pub ready_pods: usize,
+    pub total_containers: usize,
+    pub ready_containers: usize,
+    pub restart_count: u64,
+    pub restarting_pods: usize,
     pub namespace_count: usize,
     /// Total allocatable CPU across all nodes, in millicores.
     pub cpu_capacity_millicores: u64,
@@ -235,11 +240,105 @@ pub struct ClusterOverview {
 
 #[derive(Debug, Clone)]
 pub struct ClusterEvent {
+    pub event_name: String,
+    pub namespace: String,
     pub reason: String,
     pub message: String,
     pub object_name: String,
     pub event_type: String,
     pub age: String,
+    /// Unix epoch milliseconds of the latest event occurrence.
+    pub last_timestamp_ms: i64,
+}
+
+/// Latest occurrence timestamp for a Kubernetes Event object (epoch ms).
+pub fn event_timestamp_ms(value: &serde_json::Value) -> i64 {
+    let parse = |text: &str| {
+        chrono::DateTime::parse_from_rfc3339(text)
+            .ok()
+            .map(|time| time.timestamp_millis())
+    };
+    let from_path = |path: &str| {
+        value
+            .pointer(path)
+            .and_then(|raw| raw.as_str())
+            .and_then(parse)
+    };
+    from_path("/series/lastObservedTime")
+        .or_else(|| from_path("/lastTimestamp"))
+        .or_else(|| from_path("/eventTime"))
+        .or_else(|| from_path("/firstTimestamp"))
+        .or_else(|| from_path("/metadata/creationTimestamp"))
+        .unwrap_or(0)
+}
+
+/// Compact age string for an epoch-millisecond timestamp.
+pub fn event_age_ms(timestamp_ms: i64) -> String {
+    if timestamp_ms <= 0 {
+        return "Unknown".to_string();
+    }
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(timestamp_ms)
+        .map(|timestamp| client::format_age(&timestamp))
+        .unwrap_or_else(|| "Unknown".to_string())
+}
+
+/// Build a normalized dashboard event from a raw Kubernetes Event JSON value.
+pub fn cluster_event_from_value(value: &serde_json::Value) -> Option<ClusterEvent> {
+    let last_timestamp_ms = event_timestamp_ms(value);
+    let event_name = value
+        .pointer("/metadata/name")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let namespace = value
+        .pointer("/metadata/namespace")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let reason = value
+        .get("reason")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or("Event")
+        .to_string();
+    let message = value
+        .get("message")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let object_name = value
+        .pointer("/involvedObject/name")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let event_type = value
+        .get("type")
+        .and_then(|raw| raw.as_str())
+        .unwrap_or("Normal")
+        .to_string();
+    Some(ClusterEvent {
+        event_name,
+        namespace,
+        reason,
+        message,
+        object_name,
+        event_type,
+        age: event_age_ms(last_timestamp_ms),
+        last_timestamp_ms,
+    })
+}
+
+/// Build a fresh dashboard event from a watched Event resource item.
+pub fn cluster_event_from_item(item: &ResourceItem) -> Option<ClusterEvent> {
+    cluster_event_from_value(&item.metadata)
+}
+
+/// Sort Event resources newest-first using their latest occurrence timestamp.
+pub fn sort_event_items(items: &mut [ResourceItem]) {
+    items.sort_by(|a, b| {
+        event_timestamp_ms(&b.metadata)
+            .cmp(&event_timestamp_ms(&a.metadata))
+            .then_with(|| a.name.cmp(&b.name))
+    });
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -247,4 +346,78 @@ pub enum WatchEvent {
     Added(ResourceItem),
     Modified(ResourceItem),
     Deleted(ResourceItem),
+}
+
+#[cfg(test)]
+mod event_tests {
+    use super::*;
+
+    fn event(name: &str, metadata: serde_json::Value) -> ResourceItem {
+        ResourceItem {
+            kind: ResourceKind::Event,
+            name: name.to_string(),
+            namespace: Some("shop".to_string()),
+            status: "Normal".to_string(),
+            age: String::new(),
+            restart_count: None,
+            node_name: None,
+            pod_ip: None,
+            metadata,
+        }
+    }
+
+    #[test]
+    fn event_timestamp_prefers_the_latest_series_observation() {
+        let value = serde_json::json!({
+            "metadata": {
+                "name": "checkout.1",
+                "namespace": "shop",
+                "creationTimestamp": "2026-01-01T00:00:00Z"
+            },
+            "lastTimestamp": "2026-01-01T00:02:00Z",
+            "series": {"lastObservedTime": "2026-01-01T00:03:00Z"},
+            "reason": "BackOff",
+            "message": "Restarting container",
+            "involvedObject": {"name": "checkout-1"},
+            "type": "Warning"
+        });
+        let parsed = cluster_event_from_value(&value).unwrap();
+        assert_eq!(parsed.event_name, "checkout.1");
+        assert_eq!(parsed.namespace, "shop");
+        assert_eq!(parsed.object_name, "checkout-1");
+        assert_eq!(
+            parsed.last_timestamp_ms,
+            chrono::DateTime::parse_from_rfc3339("2026-01-01T00:03:00Z")
+                .unwrap()
+                .timestamp_millis()
+        );
+    }
+
+    #[test]
+    fn event_resources_are_sorted_newest_first() {
+        let mut items = vec![
+            event(
+                "old",
+                serde_json::json!({"lastTimestamp": "2026-01-01T00:01:00Z"}),
+            ),
+            event(
+                "new",
+                serde_json::json!({"eventTime": "2026-01-01T00:04:00Z"}),
+            ),
+            event(
+                "middle",
+                serde_json::json!({
+                    "metadata": {"creationTimestamp": "2026-01-01T00:02:00Z"}
+                }),
+            ),
+        ];
+        sort_event_items(&mut items);
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["new", "middle", "old"]
+        );
+    }
 }

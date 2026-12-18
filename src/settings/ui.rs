@@ -99,6 +99,12 @@ impl SettingsPanel {
                         on_change.clone(),
                         &colors,
                     ))
+                    .child(Self::render_observability_group(
+                        settings_manager.clone(),
+                        &settings,
+                        on_change.clone(),
+                        &colors,
+                    ))
                     .child(Self::render_footer(settings_manager, on_change, &colors)),
             )
     }
@@ -395,6 +401,177 @@ impl SettingsPanel {
                                             })
                                             .child(label)
                                     })),
+                            ),
+                    ),
+            )
+    }
+
+    fn render_observability_group(
+        settings_manager: Arc<SettingsManager>,
+        settings: &AppSettings,
+        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let auto_discover = settings.observability.auto_discover;
+        let direct_scrape = settings.observability.direct_pod_scrape;
+        let refresh = settings.observability.refresh_seconds;
+        let prometheus = if settings.observability.prometheus_url.trim().is_empty() {
+            "auto-discovered".to_string()
+        } else {
+            settings.observability.prometheus_url.clone()
+        };
+        let loki = if settings.observability.loki_url.trim().is_empty() {
+            "auto-discovered".to_string()
+        } else {
+            settings.observability.loki_url.clone()
+        };
+
+        let mgr_discover = settings_manager.clone();
+        let cb_discover = on_change.clone();
+        let mgr_scrape = settings_manager.clone();
+        let cb_scrape = on_change.clone();
+        let mgr_refresh = settings_manager;
+        let cb_refresh = on_change;
+
+        let intervals: &[(u64, &str)] =
+            &[(0, "Off"), (5, "5s"), (10, "10s"), (30, "30s"), (60, "60s")];
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_2p5()
+            .child(ui_section_header("Observability", colors))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .rounded_xl()
+                    .bg(colors.bg_panel)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(Self::render_toggle_row(
+                        "toggle-obs-discover",
+                        "Discover Telemetry Backends",
+                        "Find Prometheus and Loki Services in the cluster automatically",
+                        auto_discover,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_discover.update_settings(|s| {
+                                s.observability.auto_discover =
+                                    !s.observability.auto_discover;
+                            });
+                            cb_discover(win, app);
+                        },
+                    ))
+                    .child(Self::render_toggle_row(
+                        "toggle-obs-scrape",
+                        "Direct Pod Metrics",
+                        "Scrape /metrics from pods annotated with prometheus.io/scrape",
+                        direct_scrape,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_scrape.update_settings(|s| {
+                                s.observability.direct_pod_scrape =
+                                    !s.observability.direct_pod_scrape;
+                            });
+                            cb_scrape(win, app);
+                        },
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .px_4()
+                            .py_3()
+                            .border_b_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(colors.text_primary)
+                                            .child("Telemetry Refresh"),
+                                    )
+                                    .child(div().text_xs().text_color(colors.text_muted).child(
+                                        "How often RED metrics, events and pod scrapes refresh",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .p_0p5()
+                                    .rounded_lg()
+                                    .bg(colors.bg_app)
+                                    .border_1()
+                                    .border_color(colors.border)
+                                    .children(intervals.iter().map(|&(secs, label)| {
+                                        let is_active = refresh == secs;
+                                        let mgr = mgr_refresh.clone();
+                                        let cb = cb_refresh.clone();
+                                        div()
+                                            .id(SharedString::from(format!("obs-refresh-{}", secs)))
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .when(is_active, |el| el.bg(colors.bg_element))
+                                            .text_color(if is_active {
+                                                colors.text_primary
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .font_weight(if is_active {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr.update_settings(|s| {
+                                                    s.observability.refresh_seconds = secs;
+                                                });
+                                                cb(win, app);
+                                            })
+                                            .child(label)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .px_4()
+                            .py_3()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_secondary)
+                                    .child(format!("Prometheus: {prometheus}")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_secondary)
+                                    .child(format!("Loki / OTel logs: {loki}")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(
+                                        "Set prometheus_url or loki_url in settings.json to override auto-discovery.",
+                                    ),
                             ),
                     ),
             )
