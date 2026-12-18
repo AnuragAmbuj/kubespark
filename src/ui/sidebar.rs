@@ -1,6 +1,7 @@
 use crate::kubernetes::ResourceKind;
 use crate::settings::AppearanceSettings;
 use crate::theme::{ThemeColors, ThemeExt};
+use crate::ui::components::TooltipExt;
 use crate::ui::glass::{GlassExt, GlassStyle};
 use crate::ui::icons;
 use crate::ui::ActiveView;
@@ -57,6 +58,7 @@ impl Sidebar {
         items = items.child(Self::render_row(
             "nav-dashboard",
             "Cluster Overview",
+            "Health gauges, usage trends and live cluster activity",
             icons::DASHBOARD,
             is_dashboard,
             is_collapsed,
@@ -69,6 +71,7 @@ impl Sidebar {
         items = items.child(Self::render_row(
             "nav-api-catalog",
             "API Catalog",
+            "Browse and create supported cluster resources",
             icons::CATALOG,
             false,
             is_collapsed,
@@ -99,9 +102,11 @@ impl Sidebar {
                 let on_click = on_select.clone();
                 let k_clone = kind.clone();
                 let label = kind.display_name().to_string();
+                let description = Self::resource_description(&kind);
                 group = group.child(Self::render_row(
                     SharedString::from(format!("nav-{}", label)),
                     label,
+                    description,
                     icon_path,
                     is_active,
                     is_collapsed,
@@ -152,10 +157,8 @@ impl Sidebar {
     ) -> impl IntoElement {
         let mut footer = div()
             .flex()
-            .flex_col()
             .w_full()
             .flex_none()
-            .gap_1p5()
             .px_2p5()
             .pt_2p5()
             .pb_3()
@@ -165,17 +168,18 @@ impl Sidebar {
 
         if is_collapsed {
             footer = footer
+                .flex_col()
                 .items_center()
-                .child(
-                    div()
-                        .w(px(6.0))
-                        .h(px(6.0))
-                        .rounded_full()
-                        .bg(connection_color),
-                )
+                .gap_1p5()
+                .child(Self::render_connection_status(
+                    &connection_label,
+                    connection_color,
+                    colors,
+                ))
                 .child(Self::render_footer_button(
                     "sidebar-footer-refresh",
                     "Refresh",
+                    "Reload cluster resources and metrics",
                     icons::REFRESH,
                     true,
                     is_collapsed,
@@ -185,6 +189,7 @@ impl Sidebar {
                 .child(Self::render_footer_button(
                     "sidebar-footer-settings",
                     "Settings",
+                    "Open appearance, behavior and telemetry settings",
                     icons::SETTINGS,
                     false,
                     is_collapsed,
@@ -193,27 +198,15 @@ impl Sidebar {
                 ));
         } else {
             footer = footer
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_1()
-                        .child(
-                            div()
-                                .w(px(6.0))
-                                .h(px(6.0))
-                                .rounded_full()
-                                .bg(connection_color),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(colors.text_secondary)
-                                .child(connection_label),
-                        ),
-                )
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(Self::render_connection_status(
+                    &connection_label,
+                    connection_color,
+                    colors,
+                ))
                 .child(
                     div()
                         .flex()
@@ -222,6 +215,7 @@ impl Sidebar {
                         .child(Self::render_footer_button(
                             "sidebar-footer-refresh",
                             "Refresh",
+                            "Reload cluster resources and metrics",
                             icons::REFRESH,
                             true,
                             is_collapsed,
@@ -231,6 +225,7 @@ impl Sidebar {
                         .child(Self::render_footer_button(
                             "sidebar-footer-settings",
                             "Settings",
+                            "Open appearance, behavior and telemetry settings",
                             icons::SETTINGS,
                             false,
                             is_collapsed,
@@ -243,10 +238,38 @@ impl Sidebar {
         footer
     }
 
+    fn render_connection_status(
+        connection_label: &str,
+        connection_color: Rgba,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        div()
+            .id("sidebar-footer-status")
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(26.0))
+            .h(px(26.0))
+            .rounded_full()
+            .child(
+                div()
+                    .w(px(8.0))
+                    .h(px(8.0))
+                    .rounded_full()
+                    .bg(connection_color),
+            )
+            .tooltip_content(
+                connection_label.to_string(),
+                "Cluster API connection status",
+                colors,
+            )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn render_footer_button(
         id: &'static str,
-        label: &'static str,
+        title: &'static str,
+        description: &'static str,
         icon_path: &'static str,
         emphasised: bool,
         is_collapsed: bool,
@@ -254,43 +277,28 @@ impl Sidebar {
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let hover_bg = colors.bg_element_hover;
-        let mut button = div()
+        let button = div()
             .id(id)
             .flex()
             .items_center()
             .justify_center()
-            .gap_1p5()
+            .w(if is_collapsed { px(34.0) } else { px(30.0) })
             .h(px(28.0))
             .rounded_md()
             .cursor(CursorStyle::PointingHand)
             .bg(Hsla::from(colors.bg_element).alpha(if emphasised { 0.75 } else { 0.45 }))
-            .text_color(if emphasised {
-                colors.text_primary
-            } else {
-                colors.text_secondary
-            })
             .hover(move |style| style.bg(hover_bg))
-            .on_click(move |_, win, app| on_click(win, app));
-
-        if is_collapsed {
-            button = button.w(px(34.0));
-        } else {
-            button = button.flex_1().px_2();
-        }
-
-        button = button.child(icons::icon(
-            icon_path,
-            13.0,
-            if emphasised {
-                colors.accent
-            } else {
-                colors.text_secondary
-            },
-        ));
-        if !is_collapsed {
-            button = button.child(div().text_xs().font_weight(FontWeight::MEDIUM).child(label));
-        }
-        button
+            .on_click(move |_, win, app| on_click(win, app))
+            .child(icons::icon(
+                icon_path,
+                14.0,
+                if emphasised {
+                    colors.accent
+                } else {
+                    colors.text_secondary
+                },
+            ));
+        button.tooltip_content(title, description, colors)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -403,6 +411,7 @@ impl Sidebar {
     fn render_row(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
+        description: impl Into<SharedString>,
         icon_path: &'static str,
         is_active: bool,
         is_collapsed: bool,
@@ -411,6 +420,8 @@ impl Sidebar {
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         colors: &ThemeColors,
     ) -> impl IntoElement {
+        let label = label.into();
+        let description = description.into();
         let mut item = div()
             .id(id.into())
             .flex()
@@ -421,7 +432,8 @@ impl Sidebar {
             .rounded_md()
             .cursor(CursorStyle::PointingHand)
             .text_sm()
-            .on_click(on_click);
+            .on_click(on_click)
+            .tooltip_content(label.clone(), description, colors);
 
         if is_active {
             item = item
@@ -451,10 +463,41 @@ impl Sidebar {
         }
 
         if !is_collapsed {
-            item = item.child(label.into());
+            item = item.child(label);
         }
 
         item
+    }
+
+    fn resource_description(kind: &ResourceKind) -> &'static str {
+        match kind {
+            ResourceKind::Namespace => "Isolate and organize cluster resources",
+            ResourceKind::Pod => "Smallest deployable units running containers",
+            ResourceKind::Deployment => "Declarative rolling updates for replicated pods",
+            ResourceKind::StatefulSet => "Pods with stable identities and ordered storage",
+            ResourceKind::DaemonSet => "One pod on every eligible node",
+            ResourceKind::ReplicaSet => "Maintain a stable set of replica pods",
+            ResourceKind::Job => "Run pods to completion",
+            ResourceKind::CronJob => "Run jobs on a schedule",
+            ResourceKind::HorizontalPodAutoscaler => "Scale workloads from observed demand",
+            ResourceKind::PodDisruptionBudget => "Limit voluntary disruptions during updates",
+            ResourceKind::Service => "Stable virtual IP and load balancing for pods",
+            ResourceKind::Ingress => "HTTP and HTTPS routing into the cluster",
+            ResourceKind::NetworkPolicy => "Control pod traffic with firewall rules",
+            ResourceKind::ConfigMap => "Non-secret configuration for workloads",
+            ResourceKind::Secret => "Sensitive data for workloads",
+            ResourceKind::PersistentVolume => "Cluster-level storage capacity",
+            ResourceKind::PersistentVolumeClaim => "A workload's request for storage",
+            ResourceKind::StorageClass => "Dynamic provisioning profiles for volumes",
+            ResourceKind::ServiceAccount => "Identity for pods calling the API",
+            ResourceKind::Role => "Namespace-scoped access permissions",
+            ResourceKind::RoleBinding => "Grant a Role to users or subjects",
+            ResourceKind::ClusterRole => "Cluster-wide access permissions",
+            ResourceKind::ClusterRoleBinding => "Grant a ClusterRole across the cluster",
+            ResourceKind::Node => "Worker machines hosting pods",
+            ResourceKind::Event => "Cluster activity and warnings, newest first",
+            ResourceKind::CustomResourceDefinition => "Extend Kubernetes with custom APIs",
+        }
     }
 
     /// Family colour for navigation icons, so a collapsed sidebar still shows

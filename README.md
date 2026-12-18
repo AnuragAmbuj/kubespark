@@ -26,7 +26,7 @@
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
 - **Live cluster & app insight** — health gauges and workload charts, Prometheus RED metrics, Loki/OpenTelemetry events, and direct `/metrics` scrapes from annotated pods.
 - **Keyboard-first** — a command palette (Double Shift, or ⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
-- **Polished by default** — seven built-in themes, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
+- **Polished by default** — seven built-in themes, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, symbol-only toolbar and footer controls with descriptive tooltips, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
 
 ## Screenshots
 
@@ -60,8 +60,8 @@
 - Kubeconfig **context picker** and **namespace picker** (or _All Namespaces_) in the sidebar.
 - Filter box searches by name, namespace or status and clears when switching resource kinds.
 - Scrollable navigation, collapsible icon rail, and a draggable sidebar whose width is persisted.
-- A persistent bottom bar shows connection state and provides **Refresh** and **Settings** actions.
-- Every resource kind has its own bold icon, tinted by family, so the collapsed rail stays quick to scan.
+- A persistent bottom bar uses compact symbols for connection state, **Refresh** and **Settings**, each with a descriptive hover tooltip.
+- Every resource kind has its own bold icon, tinted by family; hover any navigation row or collapsed rail icon to see its name and description.
 
 ### Inspector & Resource Actions
 - **Summary / YAML / Logs / Telemetry** tabs; pod logs can follow live output, and Telemetry scopes service RED metrics, direct pod samples and OTel events to the selected resource.

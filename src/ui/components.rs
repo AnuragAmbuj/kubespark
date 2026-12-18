@@ -305,16 +305,81 @@ pub fn ui_divider(label: Option<&str>, colors: &ThemeColors) -> impl IntoElement
     }
 }
 
-/// Tooltip wrapper
-pub trait TooltipExt: Sized {
-    fn tooltip(self, _text: &str) -> Self;
+struct RichTooltip {
+    title: SharedString,
+    description: SharedString,
+    bg: Rgba,
+    border: Rgba,
+    title_color: Rgba,
+    description_color: Rgba,
 }
 
-impl TooltipExt for Div {
-    fn tooltip(self, _text: &str) -> Self {
-        self
+impl Render for RichTooltip {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let mut tip = div()
+            .flex()
+            .flex_col()
+            .gap_0p5()
+            .max_w(px(340.0))
+            .px_2p5()
+            .py_2()
+            .rounded_md()
+            .bg(self.bg)
+            .border_1()
+            .border_color(self.border)
+            .shadow_md()
+            .child(
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(self.title_color)
+                    .child(self.title.clone()),
+            );
+        if !self.description.is_empty() {
+            tip = tip.child(
+                div()
+                    .text_xs()
+                    .text_color(self.description_color)
+                    .child(self.description.clone()),
+            );
+        }
+        tip
     }
 }
+
+/// Descriptive hover tooltip for compact symbol-only controls.
+///
+/// The tooltip names the control on its first line and explains what it does
+/// on the second, so icon-only actions stay discoverable without visible labels.
+pub trait TooltipExt: StatefulInteractiveElement + Sized {
+    fn tooltip_content(
+        self,
+        title: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+        colors: &ThemeColors,
+    ) -> Self {
+        let title = title.into();
+        let description = description.into();
+        let bg = colors.bg_panel;
+        let border = colors.border;
+        let title_color = colors.text_primary;
+        let description_color = colors.text_secondary;
+        self.tooltip_show_delay(std::time::Duration::from_millis(250))
+            .tooltip(move |_window, cx| {
+                cx.new(|_| RichTooltip {
+                    title: title.clone(),
+                    description: description.clone(),
+                    bg,
+                    border,
+                    title_color,
+                    description_color,
+                })
+                .into()
+            })
+    }
+}
+
+impl<E: StatefulInteractiveElement> TooltipExt for E {}
 
 /// Empty state component
 pub fn ui_empty_state(

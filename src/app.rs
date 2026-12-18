@@ -19,7 +19,7 @@ use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
 use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
-use crate::ui::components::{ui_button, ButtonVariant};
+use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
 use crate::ui::dashboard::{UsageSample, MAX_USAGE_SAMPLES};
 use crate::ui::detail_view::AdminAction;
 use crate::ui::{
@@ -603,6 +603,11 @@ impl KubeSparkApp {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.toggle_sidebar(cx);
             }))
+            .tooltip_content(
+                "Toggle sidebar",
+                "Collapse or expand the navigation sidebar",
+                colors,
+            )
             .child(icons::icon(icons::SIDEBAR, 15.0, icon_color))
     }
 
@@ -3737,11 +3742,11 @@ impl KubeSparkApp {
                                     .child(
                                         div()
                                             .id("command-palette-button")
-                                            .h(px(26.0))
-                                            .px_2p5()
+                                            .w(px(28.0))
+                                            .h(px(28.0))
                                             .flex()
                                             .items_center()
-                                            .gap_1p5()
+                                            .justify_center()
                                             .rounded_md()
                                             .cursor(CursorStyle::PointingHand)
                                             .text_color(colors.text_secondary)
@@ -3756,38 +3761,36 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_command_palette(cx);
                                             }))
+                                            .tooltip_content(
+                                                "Command palette",
+                                                if is_macos {
+                                                    "Search resources and run actions (⇧⇧ or ⌘K)"
+                                                } else {
+                                                    "Search resources and run actions (⇧⇧ or Ctrl K)"
+                                                },
+                                                colors,
+                                            )
                                             .child(icons::icon(
                                                 icons::SEARCH,
-                                                13.0,
+                                                14.0,
                                                 colors.text_secondary,
-                                            ))
-                                            .child(
-                                                div()
-                                                    .text_xs()
-                                                    .text_color(colors.text_muted)
-                                                    .child(if is_macos {
-                                                        "⇧⇧ / ⌘K"
-                                                    } else {
-                                                        "⇧⇧ / Ctrl K"
-                                                    }),
-                                            ),
+                                            )),
                                     )
                                     .child(
                                         div()
                                             .id("create-button")
-                                            .h(px(26.0))
-                                            .px_2p5()
+                                            .w(px(28.0))
+                                            .h(px(28.0))
                                             .flex()
                                             .items_center()
-                                            .gap_1()
+                                            .justify_center()
                                             .rounded_md()
                                             .cursor(CursorStyle::PointingHand)
                                             .bg(colors.accent_subtle)
                                             .text_color(colors.accent)
                                             .hover({
-                                                let accent = colors.accent;
-                                                let inverse = colors.text_inverse;
-                                                move |style| style.bg(accent).text_color(inverse)
+                                                let hover_bg = colors.bg_element_hover;
+                                                move |style| style.bg(hover_bg)
                                             })
                                             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                                                 window.prevent_default();
@@ -3796,22 +3799,21 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.open_create_manifest(cx);
                                             }))
-                                            .child(
-                                                div()
-                                                    .text_xs()
-                                                    .font_weight(FontWeight::SEMIBOLD)
-                                                    .child("+"),
+                                            .tooltip_content(
+                                                "Create",
+                                                "Apply a new Kubernetes manifest",
+                                                colors,
                                             )
-                                            .child(div().text_xs().child("Create")),
+                                            .child(icons::icon(icons::PLUS, 14.0, colors.accent)),
                                     )
                                     .child(
                                         div()
                                             .id("namespace-cycle-button")
-                                            .h(px(26.0))
-                                            .px_2p5()
+                                            .w(px(28.0))
+                                            .h(px(28.0))
                                             .flex()
                                             .items_center()
-                                            .gap_1p5()
+                                            .justify_center()
                                             .rounded_md()
                                             .cursor(CursorStyle::PointingHand)
                                             .hover({
@@ -3825,34 +3827,31 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.open_namespace_picker(cx);
                                             }))
+                                            .tooltip_content(
+                                                format!(
+                                                    "Namespace: {}",
+                                                    self.selected_namespace
+                                                        .as_deref()
+                                                        .unwrap_or("All Namespaces")
+                                                ),
+                                                "Switch the namespace filter",
+                                                colors,
+                                            )
                                             .child(icons::icon(
                                                 icons::NAMESPACE,
-                                                13.0,
+                                                14.0,
                                                 colors.text_secondary,
-                                            ))
-                                            .child(
-                                                div()
-                                                    .text_xs()
-                                                    .text_color(colors.text_secondary)
-                                                    .child(
-                                                        self.selected_namespace
-                                                            .clone()
-                                                            .unwrap_or_else(|| {
-                                                                "All Namespaces".to_string()
-                                                            }),
-                                                    ),
-                                            ),
+                                            )),
                                     )
                                     .child(
                                         div()
                                             .id("refresh-button")
-                                            .h(px(26.0))
-                                            .px_2()
+                                            .w(px(28.0))
+                                            .h(px(28.0))
                                             .flex()
                                             .items_center()
+                                            .justify_center()
                                             .rounded_md()
-                                            .text_xs()
-                                            .text_color(colors.text_secondary)
                                             .cursor(CursorStyle::PointingHand)
                                             .hover({
                                                 let cloned = colors.clone();
@@ -3865,16 +3864,25 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.refresh(cx);
                                             }))
-                                            .child("Refresh"),
+                                            .tooltip_content(
+                                                "Refresh",
+                                                "Reload the current view from the cluster",
+                                                colors,
+                                            )
+                                            .child(icons::icon(
+                                                icons::REFRESH,
+                                                14.0,
+                                                colors.text_secondary,
+                                            )),
                                     )
                                     .child(
                                         div()
                                             .id("theme-cycle-button")
-                                            .h(px(26.0))
-                                            .px_2p5()
+                                            .w(px(28.0))
+                                            .h(px(28.0))
                                             .flex()
                                             .items_center()
-                                            .gap_1p5()
+                                            .justify_center()
                                             .rounded_md()
                                             .cursor(CursorStyle::PointingHand)
                                             .hover({
@@ -3888,17 +3896,16 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.cycle_theme(cx);
                                             }))
+                                            .tooltip_content(
+                                                format!("Theme: {}", theme_name),
+                                                "Cycle through available appearance themes",
+                                                colors,
+                                            )
                                             .child(icons::icon(
                                                 icons::THEME,
-                                                13.0,
+                                                14.0,
                                                 colors.text_secondary,
-                                            ))
-                                            .child(
-                                                div()
-                                                    .text_xs()
-                                                    .text_color(colors.text_secondary)
-                                                    .child(theme_name),
-                                            ),
+                                            )),
                                     )
                                     .child(
                                         div()
@@ -3921,6 +3928,11 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, _| {
                                                 this.toggle_settings();
                                             }))
+                                            .tooltip_content(
+                                                "Settings",
+                                                "Open appearance, behavior and telemetry settings",
+                                                colors,
+                                            )
                                             .child(icons::icon(
                                                 icons::SETTINGS,
                                                 15.0,
