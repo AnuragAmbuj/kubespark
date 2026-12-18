@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KubeSpark — Kubernetes, in focus.</title>
-  <meta name="description" content="KubeSpark is a fast, native Kubernetes client for macOS, Linux and Windows, built in Rust with GPUI.">
+  <title>KubeSpark — Native Kubernetes Client for macOS, Linux & Windows</title>
+  <meta name="description" content="KubeSpark is a fast, native Kubernetes GUI client. Browse 26 resource kinds, edit manifests with smart completions, run admin actions, and inspect live workloads — all in one GPU-accelerated window.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -18,130 +18,237 @@
         <img src="assets/icon.png" alt="KubeSpark icon">
         <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
       </a>
-      <nav class="nav">
-        <a href="index.html" class="active">Index</a>
-        <a href="features.html">Features</a>
-        <a href="installation.html">Install</a>
-        <a href="configuration.html">Config</a>
-        <a href="architecture.html">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+      <nav class="nav" role="navigation" aria-label="Main navigation">
+        <a href="index.html" class="active" aria-current="page" aria-label="Product overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+        <a href="features.html" aria-label="Features"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></a>
+        <a href="installation.html" aria-label="Installation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
+        <a href="configuration.html" aria-label="Configuration"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+        <a href="architecture.html" aria-label="Architecture"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M6 12h12"/><path d="M12 6v12"/></svg></a>
+        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener" aria-label="GitHub repository"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.305-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg></a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>DOUBLE SHIFT · COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>DOUBLE SHIFT · COMMAND PALETTE</span><span class="spark">✦</span>
-    </div>
-  </div>
+
   <main>
-    <section class="hero">
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div>
-          <span class="tag orange">Field Manual · Vol. 01</span>
-          <h1>Kubernetes,<br><span class="flame">in</span> <span class="boxed">focus.</span></h1>
-          <p class="lead">KubeSpark is a <strong>native, GPU-accelerated Kubernetes client</strong> for macOS, Linux and Windows. Browse every resource kind, inspect live workloads, run admin actions and edit anything the API server understands — in one fast, keyboard-friendly window.</p>
+          <span class="tag">Native Kubernetes GUI</span>
+          <h1 id="hero-title">Kubernetes, <span class="flame">in focus.</span></h1>
+          <p class="lead">A <strong>GPU-accelerated native client</strong> for macOS, Linux & Windows. Browse every resource, edit YAML with smart completions, run admin actions, and inspect live workloads — in one fast, keyboard-first window.</p>
           <div class="cta-row">
-            <a class="btn btn-primary" href="installation.html">Get started →</a>
-            <a class="btn btn-ghost" href="features.html">Explore features</a>
-            <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source ↗</a>
+            <a class="btn btn-primary" href="installation.html" aria-label="Download for free"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download</span></a>
+            <a class="btn btn-ghost" href="features.html" aria-label="See all features"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Features</span></a>
+            <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener" aria-label="View source on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.305-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg><span>Source</span></a>
           </div>
-          <div class="stats">
-            <div class="stat"><div class="num">26</div><div class="lbl">Resource kinds</div></div>
-            <div class="stat"><div class="num">7</div><div class="lbl">Themes</div></div>
-            <div class="stat"><div class="num">Any CRD</div><div class="lbl">API Catalog</div></div>
-            <div class="stat"><div class="num">3</div><div class="lbl">Platforms</div></div>
+          <div class="trust">
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span>Rust + GPUI + kube-rs</span>
+            </div>
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>MIT License</span>
+            </div>
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+              <span>macOS · Linux · Windows</span>
+            </div>
           </div>
         </div>
-        <div class="mark-stage">
-          <span class="stage-tag">Fig. 00 / The Mark</span>
-          <img src="assets/icon-large.png" alt="KubeSpark logo: a blue Kubernetes helm with an orange spark">
-          <span class="stage-cap">Helm + Spark / KubeSpark</span>
-          <span class="stage-star">✦</span>
+        <div class="hero-visual">
+          <figure class="hero-screenshot">
+            <img src="assets/screenshots/dashboard.jpg" alt="KubeSpark Cluster Overview — health gauges, live charts, recent events" loading="eager">
+            <figcaption>Cluster Overview — health gauges, Top Pods & Node Usage charts, recent events</figcaption>
+          </figure>
+          <div class="hero-badges">
+            <span class="badge"><span class="badge-dot"></span>26 resource kinds</span>
+            <span class="badge"><span class="badge-dot"></span>Smart YAML completions</span>
+            <span class="badge"><span class="badge-dot"></span>7 built-in themes</span>
+            <span class="badge"><span class="badge-dot"></span>Native on 3 platforms</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="features">
+    <!-- FEATURE HIGHLIGHTS WITH SCREENSHOTS -->
+    <section class="section" id="features" aria-labelledby="features-title">
       <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">01</span><span class="line"></span>Capabilities</div>
-          <h2>Built for the cluster in front of you.</h2>
-          <p>A focused native alternative to sprawling dashboards — powered by kube-rs and rendered with GPUI, the GPU-accelerated UI framework from Zed.</p>
+        <header class="section-head">
+          <div class="sec-kicker"><span class="n">01</span><span class="line"></span>What you can do</div>
+          <h2 id="features-title">Everything you reach for daily — in one window</h2>
+          <p>No browser tabs, no kubectl cheatsheets, no context switching.</p>
+        </header>
+
+        <div class="feature-grid">
+          <!-- Feature 1: Resource Browser -->
+          <article class="feature feature-reverse">
+            <div class="feature-content">
+              <span class="tag">Resource Browser</span>
+              <h3>26 resource kinds, instant filtering</h3>
+              <p>Workloads, Network, Config & Storage, Access Control, Cluster — every built-in kind organized in a collapsible sidebar with bold, family-tinted icons. Filter by name, namespace or status in milliseconds. Switch contexts and namespaces from the sidebar without losing your place.</p>
+              <ul class="feature-list">
+                <li>Pods, Deployments, StatefulSets, DaemonSets, Jobs, CronJobs, HPAs, PDBs</li>
+                <li>Services, Ingresses, NetworkPolicies</li>
+                <li>ConfigMaps, Secrets, PVs, PVCs, StorageClasses</li>
+                <li>ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
+                <li>Namespaces, Nodes, Events, CRDs</li>
+              </ul>
+              <a href="features.html#browser" class="btn btn-ghost">Explore browser →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/pods.jpg" alt="Pods list with namespace, status, restarts, age columns and filter input" loading="lazy">
+              <figcaption>Pods list — instant client-side filter, status badges, namespace & age columns</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 2: Dashboard -->
+          <article class="feature">
+            <div class="feature-content">
+              <span class="tag">Cluster Overview</span>
+              <h3>Live health & usage at a glance</h3>
+              <p>Cluster Health donut gauges for pod/node/container readiness, stable pods, CPU & memory against allocatable. Cluster Usage Trend area chart across refreshes. When metrics-server runs, Top Pods and Node Usage gradient bar charts show live CPU/memory with hover tooltips. Recent events stream newest-first via Kubernetes watch API.</p>
+              <a href="features.html#dashboard" class="btn btn-ghost">See dashboard →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/dashboard.jpg" alt="Cluster Overview — health gauges, usage trend, Top Pods and Node Usage charts" loading="lazy">
+              <figcaption>Cluster Overview — health gauges, trend chart, live Top Pods / Node Usage</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 3: Inspector -->
+          <article class="feature feature-reverse">
+            <div class="feature-content">
+              <span class="tag">Inspector</span>
+              <h3>Four tabs, zero context switching</h3>
+              <p>Select any resource to open the right-hand inspector with Summary, YAML, Logs, and Telemetry tabs. Context-aware actions: View Pod Logs, Exec Command, Port Forward, Scale Replicas, Edit YAML, Delete (with confirmation). Deployments add Restart Rollout, Scale, Rollback. Nodes get Cordon, Uncordon, Drain with structured reports.</p>
+              <a href="features.html#inspector" class="btn btn-ghost">Explore inspector →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/pod-detail.jpg" alt="Pod inspector — Summary tab with metadata, status badge, actions" loading="lazy">
+              <figcaption>Pod inspector — Summary, YAML, Logs, Telemetry tabs with contextual actions</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 4: Manifest Editor -->
+          <article class="feature">
+            <div class="feature-content">
+              <span class="tag">Manifest Editor</span>
+              <h3>YAML editing that understands Kubernetes</h3>
+              <p>Create Resources opens a syntax-highlighted editor with line numbers, code folding, and smart indentation. <strong>Kubernetes-aware completions</strong> suggest keys, kinds, API versions, enum values (Service types, restart policies, probe schemes), and scalar list items (accessModes, RBAC verbs, capabilities) — filtered by document context. Press <kbd>Ctrl+Space</kbd> to reopen. Multi-document YAML splits, validates, and applies per document with inline API errors. Apply with <kbd>⌘↵</kbd> / <kbd>Ctrl+↵</kbd>.</p>
+              <a href="features.html#manifests" class="btn btn-ghost">Try the editor →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/manifest-editor.jpg" alt="Create Resources manifest editor — YAML with syntax highlighting, line numbers, completions menu" loading="lazy">
+              <figcaption>Manifest editor — syntax highlighting, line numbers, Kubernetes completions</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 5: Admin Actions -->
+          <article class="feature feature-reverse">
+            <div class="feature-content">
+              <span class="tag">Admin Actions</span>
+              <h3>Do, not just view</h3>
+              <p>Every mutation goes through the Kubernetes API with inline validation and confirmation:</p>
+              <ul class="feature-list">
+                <li><strong>Scale</strong> — Deployments, StatefulSets, ReplicaSets with replica validation</li>
+                <li><strong>Exec</strong> — Run commands in containers, see stdout/stderr</li>
+                <li><strong>Port Forward</strong> — Ephemeral local listeners via API server</li>
+                <li><strong>Logs</strong> — Fetch and follow live from inspector</li>
+                <li><strong>Restart / Rollout undo</strong> — Workload restarts, Deployment rollbacks</li>
+                <li><strong>Node ops</strong> — Cordon, uncordon, drain with structured reports</li>
+                <li><strong>Delete</strong> — Any resource, multi-document, with confirmation</li>
+              </ul>
+              <a href="features.html#actions" class="btn btn-ghost">See actions →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/exec.jpg" alt="Exec Command modal — container selector, command input, output panel" loading="lazy">
+              <figcaption>Exec Command — container selector, live output</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 6: API Catalog -->
+          <article class="feature">
+            <div class="feature-content">
+              <span class="tag">API Catalog</span>
+              <h3>Every type your cluster serves — including CRDs</h3>
+              <p>KubeSpark discovers all API groups/resources via Kubernetes discovery. Browse types, drill into objects across all namespaces, filter by name/namespace/kind, and open any object in the YAML editor. Custom resources become first-class citizens.</p>
+              <a href="features.html#catalog" class="btn btn-ghost">Browse catalog →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/api-catalog.jpg" alt="API Catalog — discovered API types list" loading="lazy">
+              <figcaption>API Catalog — discovered types, filterable, editable</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 7: Command Palette -->
+          <article class="feature feature-reverse">
+            <div class="feature-content">
+              <span class="tag">Command Palette</span>
+              <h3>Keyboard-first navigation</h3>
+              <p>Press <kbd>Double Shift</kbd>, <kbd>⌘K</kbd> (macOS) or <kbd>Ctrl+K</kbd> to fuzzy-search screens, actions, namespaces, and contexts. Navigate with <kbd>↑/↓</kbd>, run with <kbd>↵</kbd>, dismiss with <kbd>Esc</kbd>. Never leave the keyboard.</p>
+              <a href="features.html#palette" class="btn btn-ghost">Try palette →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/command-palette.jpg" alt="Command palette — fuzzy filtering for services" loading="lazy">
+              <figcaption>Command Palette — search resources, namespaces, contexts, actions</figcaption>
+            </figure>
+          </article>
+
+          <!-- Feature 8: Themes & Telemetry -->
+          <article class="feature">
+            <div class="feature-content">
+              <span class="tag">Themes & Telemetry</span>
+              <h3>Your environment, your rules</h3>
+              <p><strong>7 themes</strong> (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast) — switch live from toolbar or Settings. <strong>Application Telemetry</strong> auto-discovers Prometheus & Loki, shows service RED metrics, direct pod <code>/metrics</code> scrapes, and OTel-style event feeds — all scoped to the selected resource.</p>
+              <a href="features.html#themes" class="btn btn-ghost">Customize →</a>
+            </div>
+            <figure class="feature-media">
+              <img src="assets/screenshots/settings.jpg" alt="Settings panel — themes, sidebar, Kubernetes, observability preferences" loading="lazy">
+              <figcaption>Settings — themes, sidebar, Kubernetes, observability</figcaption>
+            </figure>
+          </article>
         </div>
+      </div>
+    </section>
+
+    <!-- SOCIAL PROOF / USE CASES -->
+    <section class="section alt" id="use-cases" aria-labelledby="use-cases-title">
+      <div class="container">
+        <header class="section-head">
+          <div class="sec-kicker"><span class="n">02</span><span class="line"></span>Who it's for</div>
+          <h2 id="use-cases-title">Built for engineers who operate clusters daily</h2>
+          <p>Whether you're debugging a failing pod, scaling a deployment, or exploring a new CRD — KubeSpark stays out of your way.</p>
+        </header>
         <div class="cards">
-          <div class="card"><div class="top"><div class="ico">◈</div><div class="idx">/ 01</div></div><h3>Cluster &amp; App Health</h3><p>Infrastructure gauges and workload charts, Prometheus RED metrics, Loki/OpenTelemetry events and direct annotated-pod scrapes.</p></div>
-          <div class="card"><div class="top"><div class="ico">☰</div><div class="idx">/ 02</div></div><h3>Full Resource Browser</h3><p>26 built-in kinds grouped by Workloads, Network, Config &amp; Storage, Access Control and Cluster — with instant filtering.</p></div>
-          <div class="card"><div class="top"><div class="ico">⌘</div><div class="idx">/ 03</div></div><h3>Command Palette</h3><p>Press Double Shift, or ⌘K / Ctrl+K, to jump to any screen, namespace or context without leaving the keyboard.</p></div>
-          <div class="card"><div class="top"><div class="ico">✎</div><div class="idx">/ 04</div></div><h3>Manifest Editor</h3><p>Apply single or multi-document YAML, edit any resource in place and see server-side validation errors immediately.</p></div>
-          <div class="card"><div class="top"><div class="ico">⚡</div><div class="idx">/ 05</div></div><h3>Admin Actions</h3><p>Scale, restart, rollout undo, exec, port-forward, view logs, cordon/drain nodes and delete with confirmation.</p></div>
-          <div class="card"><div class="top"><div class="ico">◇</div><div class="idx">/ 06</div></div><h3>API Catalog</h3><p>Discover every API type the cluster serves — including CRDs — browse objects across namespaces and edit them as YAML.</p></div>
+          <div class="card">
+            <div class="top"><div class="ico">◈</div></div>
+            <h3>Platform Engineers</h3>
+            <p>Manage multiple clusters, switch contexts instantly, inspect node health, cordon/drain safely with structured drain reports.</p>
+          </div>
+          <div class="card">
+            <div class="top"><div class="ico">☰</div></div>
+            <h3>Backend Developers</h3>
+            <p>Edit manifests with smart completions, exec into containers, port-forward services, follow logs — without leaving your editor.</p>
+          </div>
+          <div class="card">
+            <div class="top"><div class="ico">⌘</div></div>
+            <h3>SREs & Operators</h3>
+            <p>Live cluster health gauges, Prometheus RED metrics, event streams, and quick admin actions when incidents hit.</p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section alt" id="plates">
+    <!-- QUICK START -->
+    <section class="section" id="start" aria-labelledby="start-title">
       <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">02</span><span class="line"></span>Plates</div>
-          <h2>Screenshots</h2>
-          <p>A tour of the current UI — dark by default with six additional themes in Settings.</p>
-        </div>
-        <div class="plates">
-          <figure class="plate wide">
-            <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="KubeSpark cluster overview dashboard"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong> — health gauges, events and live Top Pods / Node Usage charts from metrics-server</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods list"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Workloads</strong> — Pods list with namespace, status, restarts and age</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Inspector</strong> — Summary, YAML and Logs tabs with contextual actions</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>API Catalog</strong> — discover API types and browse objects</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Command Palette</strong> — jump to screens, namespaces and contexts (Double Shift or ⌘K)</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Create Resources</strong> — apply any manifest the API server understands</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings panel"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Settings</strong> — themes, sidebar options and Kubernetes preferences</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward dialog"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Port Forward</strong> — ephemeral local port bound through the API server</span></figcaption>
-          </figure>
-        </div>
-        <p style="margin-top:26px"><a class="btn btn-dark" href="features.html#gallery">See all 15 plates →</a></p>
-      </div>
-    </section>
-
-    <section class="section" id="start">
-      <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">03</span><span class="line"></span>Quick start</div>
-          <h2>Up and running in seconds.</h2>
-          <p>Bring your existing kubeconfig. KubeSpark builds a complete native bundle with icon and metadata and launches it with one command.</p>
-        </div>
+        <header class="section-head">
+          <div class="sec-kicker"><span class="n">03</span><span class="line"></span>Get running</div>
+          <h2 id="start-title">Up in seconds — bring your kubeconfig</h2>
+          <p>No cluster setup required. Point at your existing <code>~/.kube/config</code> and go.</p>
+        </header>
         <div class="terminal-window">
           <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span><span class="title">kubespark — build &amp; run</span></div>
           <pre><code class="cmd">git clone https://github.com/AnuragAmbuj/kubespark.git &amp;&amp; cd kubespark
@@ -152,17 +259,31 @@
 # Linux   → dist/linux/&lt;mode&gt;/KubeSpark
 ./run-app-linux.sh release
 
-# Windows → dist\windows\&lt;mode&gt;\KubeSpark\KubeSpark.exe
-.\run-app-windows.ps1 release</code></pre>
+# Windows → distwindows&lt;mode&gt;KubeSparkKubeSpark.exe
+.un-app-windows.ps1 release</code></pre>
         </div>
         <div class="steps">
-          <div class="step"><div class="n">Step 01</div><h3>Read the manual</h3><p>The installation guide covers system libraries and platform packaging.</p><a href="installation.html">Installation →</a></div>
-          <div class="step"><div class="n">Step 02</div><h3>Tune it</h3><p>Themes, kubeconfig contexts, settings file and keyboard shortcuts.</p><a href="configuration.html">Configuration →</a></div>
-          <div class="step"><div class="n">Step 03</div><h3>Look inside</h3><p>Tech stack, module layout, data flow and the build pipeline.</p><a href="architecture.html">Architecture →</a></div>
+          <div class="step"><div class="n">Step 01</div><h3>Install dependencies</h3><p>See <a href="installation.html">Installation</a> for platform-specific system libraries.</p></div>
+          <div class="step"><div class="n">Step 02</div><h3>Build & launch</h3><p>Run the launcher for your OS — produces a native bundle with icon.</p></div>
+          <div class="step"><div class="n">Step 03</div><h3>Connect</h3><p>Select your context, pick a namespace, start operating.</p></div>
+        </div>
+        <p style="text-align:center; margin-top:28px"><a class="btn btn-primary" href="installation.html">Full installation guide →</a></p>
+      </div>
+    </section>
+
+    <!-- FOOTER CTA -->
+    <section class="section alt" style="padding:100px 0; text-align:center" aria-labelledby="cta-title">
+      <div class="container">
+        <h2 id="cta-title" style="margin-bottom:16px">Ready to stop context-switching?</h2>
+        <p style="font-size:1.1rem; color:var(--ink-soft); max-width:600px; margin:0 auto 32px">Download KubeSpark free. Open source. MIT licensed. Built in Rust.</p>
+        <div class="cta-row" style="justify-content:center">
+          <a class="btn btn-primary" href="installation.html" aria-label="Download now"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download</span></a>
+          <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener" aria-label="Star on GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.305-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg><span>Star</span></a>
         </div>
       </div>
     </section>
   </main>
+
   <footer class="site-footer">
     <div class="inner">
       <div class="footer-word">KUBESPARK</div>
