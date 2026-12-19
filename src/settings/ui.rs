@@ -65,7 +65,9 @@ impl SettingsPanel {
         div()
             .flex()
             .flex_col()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .bg(colors.bg_app)
             .items_center()
             .child(
