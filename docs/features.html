@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Features — KubeSpark</title>
-  <meta name="description" content="KubeSpark feature tour: cluster overview, resource browser, inspector, admin operations, manifest editor, API catalog, command palette and themes.">
+  <meta name="description" content="KubeSpark feature tour: cluster overview, health gauges, observability, resource browser, inspector, admin operations, manifest editor, API catalog, command palette and themes.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,14 +33,14 @@
       <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
       <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
       <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>LIVE HEALTH GAUGES</span><span class="spark">✦</span>
+      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
       <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
       <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
       <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
       <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>LIVE HEALTH GAUGES</span><span class="spark">✦</span>
+      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
       <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
     </div>
   </div>
@@ -49,29 +49,46 @@
       <div class="page-header">
         <span class="tag orange">Product tour</span>
         <h1>Features</h1>
-        <p>KubeSpark wraps the Kubernetes API in a fast, native interface designed for day-to-day cluster operations.</p>
+        <p>KubeSpark wraps the Kubernetes API in a fast, native interface designed for day-to-day cluster operations — from live health at a glance to manifest editing with completions.</p>
       </div>
       <div class="doc-layout">
         <aside class="toc">
           <div class="toc-title">On this page</div>
           <a href="#dashboard">Cluster Overview</a>
+          <a href="#observability">Application Health</a>
           <a href="#browser">Resource Browser</a>
-          <a href="#inspector">Inspector &amp; Actions</a>
+          <a href="#inspector">Inspector &amp; Logs</a>
           <a href="#actions">Admin Operations</a>
           <a href="#manifests">Manifest Editing</a>
           <a href="#catalog">API Catalog</a>
           <a href="#palette">Command Palette</a>
-          <a href="#themes">Themes &amp; Layout</a>
+          <a href="#themes">Themes, Settings &amp; Layout</a>
           <a href="#gallery">All screenshots</a>
         </aside>
         <div class="doc-content">
           <h2 id="dashboard">Cluster Overview</h2>
-          <p>The landing screen summarises the selected context: node readiness, pod counts, namespaces, recent events and live resource usage. When <strong>metrics-server</strong> is available, KubeSpark shows <strong>Top Pods by CPU</strong> and <strong>Top Nodes by CPU</strong> with CPU and memory values; otherwise it shows a clear empty state. Data refreshes automatically on the interval chosen in Settings.</p>
-          <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster overview">
-          <p class="cap">Cluster Overview with metrics-server data</p>
+          <p>The landing screen gives you a live picture of the selected context. Four summary cards show <strong>Nodes ready</strong>, <strong>Pods running</strong>, <strong>Namespaces</strong> and <strong>Recent Events</strong>, while the status footer confirms the API connection with a colored indicator.</p>
+          <p><strong>Cluster Health</strong> adds six donut gauges: pod readiness, node readiness, container readiness, stable pods, and live cluster CPU and memory usage against allocatable capacity. Below it, <strong>Cluster Usage Trend</strong> plots CPU and memory percentages across recent refreshes, and <strong>Top Pods</strong> and <strong>Node Usage</strong> charts surface per-workload and per-node CPU and memory from <strong>metrics-server</strong>, with formatted tooltips. When metrics-server is unavailable the cards show a clear empty state instead of stale numbers.</p>
+          <p>Recent cluster events are newest-first and arrive through the Kubernetes Event watch API. The overview refreshes on the interval chosen in Settings (<em>Off / 5s / 15s / 30s / 60s</em>).</p>
+          <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster Overview with health gauges and usage trend">
+          <p class="cap">Cluster Overview — health gauges for pods, nodes, containers, CPU, memory and stable pods, plus the Cluster Usage Trend</p>
+          <img class="doc-shot" src="assets/screenshots/dashboard-metrics.jpg" alt="Cluster Overview scrolled to Application Health, Top Pods and Node Usage">
+          <p class="cap">Application Health, Top Pods and Node Usage charts rendered from live cluster telemetry</p>
+
+          <h2 id="observability">Application Health &amp; Telemetry</h2>
+          <p>KubeSpark discovers cluster telemetry backends automatically — Prometheus and Loki Services are found through the Kubernetes API — and shows <strong>Application Health</strong> directly on the dashboard. From <strong>Settings → Observability</strong> you can disable discovery or set explicit <code>prometheus_url</code> and <code>loki_url</code> overrides in <code>settings.json</code>.</p>
+          <ul>
+            <li><strong>Prometheus RED metrics</strong> — request rate, error rate and p95 latency grouped by service, with clear empty states when no backend or series is available.</li>
+            <li><strong>Loki / OTel events</strong> — recent OpenTelemetry-style events normalized from Loki records, including service, severity, pod and trace metadata.</li>
+            <li><strong>Direct pod metrics</strong> — scrapes <code>/metrics</code> from pods annotated with <code>prometheus.io/scrape</code> through the Kubernetes API proxy, reporting targets and successful scrapes.</li>
+            <li><strong>Telemetry refresh</strong> — choose <em>Off / 5s / 10s / 30s / 60s</em>; the inspector's <strong>Telemetry</strong> tab scopes service RED metrics, direct samples and OTel events to the selected resource.</li>
+          </ul>
+          <p>If no backends are detected the dashboard reports how many sources are connected and the Telemetry tab explains how to enable discovery or annotate pods — nothing fails silently.</p>
+          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
+          <p class="cap">Observability settings — backend discovery, direct pod scraping and telemetry refresh interval</p>
 
           <h2 id="browser">Resource Browser</h2>
-          <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups:</p>
+          <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups, each with a bold, family-tinted icon and a hover tooltip:</p>
           <ul>
             <li><strong>Workloads</strong> — Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets</li>
             <li><strong>Network</strong> — Services, Ingresses, NetworkPolicies</li>
@@ -79,20 +96,27 @@
             <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
             <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
           </ul>
-          <p>Pick a <strong>context</strong> from the kubeconfig and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.</p>
+          <p>Pick a kubeconfig <strong>context</strong> and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The filter box searches by name, namespace or status and resets when you switch kinds. Tables show Name, Namespace, Status, Restarts (for pods) and a live Age column; status badges use colored dots for Running, Pending, Failed, Succeeded and other states. The navigation scrolls, collapses into a 52px icon rail, and its width can be dragged and is persisted. The bottom bar keeps connection status, Refresh and Settings always within reach as symbol-only controls with descriptive tooltips.</p>
           <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
           <p class="cap">Instant client-side filtering by name, namespace or status</p>
+          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pod list">
+          <p class="cap">Pods with namespace, status, restart count and age</p>
 
-          <h2 id="inspector">Inspector &amp; Actions</h2>
-          <p>Selecting a row opens a right-hand inspector with three tabs:</p>
+          <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
+          <p>Selecting any row opens a right-hand inspector with four tabs:</p>
           <ul>
-            <li><strong>Summary</strong> — metadata, labels, status and key fields</li>
-            <li><strong>YAML</strong> — the live object rendered as YAML</li>
-            <li><strong>Logs</strong> — container logs for pods, with follow support</li>
+            <li><strong>Summary</strong> — metadata, labels, status, age, restarts and key fields, plus contextual action buttons.</li>
+            <li><strong>YAML</strong> — the live object rendered as YAML for quick reading.</li>
+            <li><strong>Logs</strong> — container logs for pods, with container selection, a <strong>Follow</strong> toggle and a full-size log view for reading long output.</li>
+            <li><strong>Telemetry</strong> — service RED metrics, direct pod samples and OTel events scoped to the selected resource, with three source indicators.</li>
           </ul>
-          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step).</p>
+          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step). Deployments additionally expose <em>Restart Rollout</em> and <em>Rollback Revision</em>.</p>
           <img class="doc-shot" src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector">
-          <p class="cap">Pod inspector with contextual actions</p>
+          <p class="cap">Pod inspector with Summary, YAML, Logs and Telemetry tabs and contextual actions</p>
+          <img class="doc-shot" src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow">
+          <p class="cap">Log viewer — container selector, live Follow toggle and Close control</p>
+          <img class="doc-shot" src="assets/screenshots/pod-telemetry.jpg" alt="Telemetry tab in pod inspector">
+          <p class="cap">Telemetry tab with Prometheus, Loki / OTel and Direct Metrics source indicators</p>
           <img class="doc-shot" src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail inspector">
           <p class="cap">Deployments expose Restart Rollout, Scale Replicas and Rollback Revision in the inspector</p>
 
@@ -104,118 +128,151 @@
               <tr><td>Scale</td><td>Scales Deployments, StatefulSets, ReplicaSets and other scalable workloads; validates the replica count and confirms the result.</td></tr>
               <tr><td>Exec</td><td>Runs a command in a pod container and displays stdout/stderr in a result panel.</td></tr>
               <tr><td>Port Forward</td><td>Opens an ephemeral local listener tunnelled to a pod or service port through the API server.</td></tr>
-              <tr><td>Logs</td><td>Fetches container logs and can follow them live from the inspector Logs tab.</td></tr>
+              <tr><td>Logs</td><td>Fetches container logs and can follow them live from the inspector Logs tab and full log view.</td></tr>
               <tr><td>Restart / Rollout undo</td><td>Restarts workloads and rolls back Deployments to a previous revision.</td></tr>
               <tr><td>Node operations</td><td>Cordons, uncordons and drains nodes with a structured drain report.</td></tr>
               <tr><td>Delete</td><td>Deletes any resource after a confirmation dialog; multi-document manifests can be deleted together.</td></tr>
             </tbody>
           </table>
-          <img class="doc-shot" src="assets/screenshots/port-forward.jpg" alt="Port forward dialog">
-          <p class="cap">Port Forward dialog with inline validation</p>
           <img class="doc-shot" src="assets/screenshots/exec.jpg" alt="Exec command dialog">
           <p class="cap">Exec Command inside a running container</p>
+          <img class="doc-shot" src="assets/screenshots/port-forward.jpg" alt="Port forward dialog">
+          <p class="cap">Port Forward dialog with inline validation</p>
 
           <h2 id="manifests">Manifest Editing</h2>
           <p><strong>+ Create</strong> opens a <strong>syntax-highlighted YAML editor</strong> pre-filled with a Deployment example, featuring:</p>
           <ul>
-            <li><strong>Syntax highlighting</strong> with line numbers and code folding</li>
-            <li><strong>Kubernetes-aware completions</strong> — keys, kinds, API versions, enum values (Service types, Secret types, restart policies, probe schemes, boolean fields), and scalar list items (accessModes, RBAC verbs/resources, Linux capabilities)</li>
+            <li><strong>Syntax highlighting</strong> via syntect with line numbers, code folding and auto-close pairs</li>
+            <li><strong>Kubernetes-aware completions</strong> — keys (root and nested), kinds compatible with the current API version, API version recommendations, enum values (Service types, Secret types, restart policies, probe schemes, boolean fields), and scalar list items (accessModes, RBAC verbs/resources, Linux capabilities) across workloads, Services, Ingress, NetworkPolicy, RBAC, HPA, PDB, PVC/PV and StorageClass schemas</li>
             <li><strong>Smart indentation</strong> — Enter increases indent after keys ending in <code>:</code>, block scalars (<code>|</code>, <code>&gt;</code>), and sequence items (<code>-</code>)</li>
             <li><strong>Multi-document support</strong> — paste multiple YAML documents; KubeSpark splits, validates, and applies each with inline API errors</li>
-            <li><strong>Ctrl+Space</strong> to reopen completions anytime</li>
+            <li><strong>Ctrl+Space</strong> reopens the completion menu at any cursor position</li>
             <li>Apply with <code>⌘↵</code> / <code>Ctrl+↵</code>; <code>Esc</code> closes completions first, then the modal</li>
           </ul>
-          <p>Use <strong>Edit YAML</strong> on any resource to modify it in place with the same smart editor. The API Catalog lets you edit arbitrary objects.</p>
-          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor with completions">
-          <p class="cap">Create Resources — syntax highlighting, line numbers, Kubernetes completions</p>
+          <p>Use <strong>Edit YAML</strong> on any resource to modify it in place through the same editor, round-tripping the live object. The API Catalog lets you edit arbitrary objects, including custom resources.</p>
+          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor with syntax highlighting">
+          <p class="cap">Create Resources — syntax highlighting, line numbers and smart indentation</p>
+          <img class="doc-shot" src="assets/screenshots/manifest-editor-completions.jpg" alt="Kubernetes-aware YAML completions popup">
+          <p class="cap">Kubernetes-aware completions with field types and documentation tooltips (Ctrl+Space reopens them)</p>
 
           <h2 id="catalog">API Catalog</h2>
-          <p>The API Catalog discovers every resource type the current cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.</p>
+          <p>The API Catalog discovers every resource type the cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.</p>
           <img class="doc-shot" src="assets/screenshots/api-catalog.jpg" alt="API Catalog types">
           <p class="cap">API Catalog — discovered API types</p>
           <img class="doc-shot" src="assets/screenshots/catalog-objects.jpg" alt="API Catalog objects">
           <p class="cap">Objects of a type across namespaces, ready to edit</p>
 
           <h2 id="palette">Command Palette</h2>
-          <p>Press <code>⌘K</code> (macOS) or <code>Ctrl+K</code> to open the search palette. It fuzzy-filters screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run, and <code>Esc</code> to close.</p>
+          <p>Press <strong>Double Shift</strong> or <code>⌘K</code> (macOS) / <code>Ctrl+K</code> to open the search palette (the toolbar magnifier opens it too). It fuzzy-filters screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run, and <code>Esc</code> to close.</p>
           <img class="doc-shot" src="assets/screenshots/command-palette.jpg" alt="Command palette">
           <p class="cap">Search palette filtering for services</p>
 
-          <h2 id="themes">Themes &amp; Layout</h2>
+          <h2 id="themes">Themes, Settings &amp; Layout</h2>
           <p>The default <strong>Obsidian Dark</strong> theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Seven themes are built in and switch live from Settings or the toolbar theme button:</p>
           <p><span class="pill">Obsidian Dark</span><span class="pill blue">Alabaster Light</span><span class="pill orange">Tokyo Night</span><span class="pill">Catppuccin Mocha</span><span class="pill">Dracula</span><span class="pill blue">Nord</span><span class="pill">High Contrast</span></p>
+          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button. It is a single scrollable panel with four sections and a footer <strong>Reset to Defaults</strong>:</p>
           <ul>
-            <li>Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows.</li>
-            <li>Collapsible sidebar rail and draggable, persisted sidebar width.</li>
-            <li>Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code.</li>
-            <li>Window state: 1400×900 default, minimum 800×600.</li>
+            <li><strong>Theme</strong> — the seven palettes with live preview swatches.</li>
+            <li><strong>Sidebar &amp; Window</strong> — Translucent Sidebar (macOS vibrancy-style glass) and Sidebar Icons toggles.</li>
+            <li><strong>Kubernetes</strong> — Show System Namespaces and Auto-Refresh Interval (<em>Off / 5s / 15s / 30s / 60s</em>).</li>
+            <li><strong>Observability</strong> — Discover Telemetry Backends, Direct Pod Metrics, Telemetry Refresh (<em>Off / 5s / 10s / 30s / 60s</em>) and backend override status.</li>
+          </ul>
+          <p>Changes save automatically. Editor and window preferences (font families and sizes, syntax highlighting, line numbers, word wrap, tab size, validation, window state, traffic light visibility, transparent titlebar and more) live in <code>settings.json</code>; see <a href="configuration.html#schema">Configuration</a> for the full schema.</p>
+          <ul>
+            <li>44px custom title bar: native macOS traffic lights centered; custom window chrome on Linux and Windows.</li>
+            <li>Symbol-only toolbar controls — Command Palette, Create, Namespace cycle, Refresh, Theme cycle, Settings — with hover tooltips.</li>
+            <li>Collapsible 52px sidebar rail and a draggable, persisted sidebar width (160–420px).</li>
+            <li>Typography: SF Pro Display / Inter UI stack at 13px; JetBrains Mono code and YAML stack at 12px.</li>
+            <li>Window state: 1400×900 default, minimum 800×600; inspector panel fixed at 400px.</li>
           </ul>
           <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
-          <p class="cap">Settings — themes, sidebar, Kubernetes preferences</p>
+          <p class="cap">Settings — themes, sidebar options, Kubernetes preferences and observability controls</p>
+          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
+          <p class="cap">Observability section with discovery, direct pod metrics and telemetry refresh controls</p>
           <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
-          <p class="cap">The sidebar collapses into a compact icon rail; resource kinds remain available at a glance</p>
+          <p class="cap">The sidebar collapses into a compact icon rail; every resource kind keeps its bold, family-tinted icon</p>
 
           <h2 id="gallery">All screenshots</h2>
           <div class="plates">
             <figure class="plate wide">
-              <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Dashboard"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong></span></figcaption>
+              <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Cluster Overview dashboard with health gauges and usage trend"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong> — health gauges and Cluster Usage Trend</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/dashboard-metrics.jpg"><img src="assets/screenshots/dashboard-metrics.jpg" alt="Application Health, Top Pods and Node Usage"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Application Health</strong> — telemetry sources and usage charts</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Pods</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods</strong> — namespace, status, restarts and age</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods filtered</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>Filtering</strong> — instant search by name, namespace or status</span></figcaption>
             </figure>
             <figure class="plate">
-              <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>Pod inspector</strong></span></figcaption>
+              <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Pod inspector</strong> — Summary, YAML, Logs and Telemetry tabs</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pod-logs.jpg"><img src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Logs</strong> — container selector and live Follow</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pod-telemetry.jpg"><img src="assets/screenshots/pod-telemetry.jpg" alt="Telemetry tab"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Telemetry tab</strong> — resource-scoped observations and source indicators</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/deployments.jpg"><img src="assets/screenshots/deployments.jpg" alt="Deployments"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Deployments</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Deployments</strong> — replica status and age</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Deployment inspector</strong></span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Collapsed sidebar</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Deployment inspector</strong> — rollout actions and replica scaling</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Services</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 10</span><span><strong>Services</strong> — ClusterIP, NodePort and service types</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/exec.jpg"><img src="assets/screenshots/exec.jpg" alt="Exec"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Exec Command</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 11</span><span><strong>Exec Command</strong> — run a command in a container</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 10</span><span><strong>Port Forward</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 12</span><span><strong>Port Forward</strong> — local listener tunnelled through the API server</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 11</span><span><strong>API Catalog</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 13</span><span><strong>API Catalog</strong> — discovered API types</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/catalog-objects.jpg"><img src="assets/screenshots/catalog-objects.jpg" alt="Catalog objects"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 12</span><span><strong>Catalog objects</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 14</span><span><strong>Catalog objects</strong> — browse across namespaces and edit YAML</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 13</span><span><strong>Command Palette</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 15</span><span><strong>Command Palette</strong> — fuzzy search for screens and actions</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Manifest editor"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 14</span><span><strong>Manifest editor</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 16</span><span><strong>Manifest editor</strong> — syntax-highlighted YAML with line numbers</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/manifest-editor-completions.jpg"><img src="assets/screenshots/manifest-editor-completions.jpg" alt="Manifest editor completions"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 17</span><span><strong>YAML completions</strong> — Kubernetes-aware suggestions with types</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 15</span><span><strong>Settings</strong></span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 18</span><span><strong>Settings</strong> — themes, sidebar and cluster preferences</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/settings-observability.jpg"><img src="assets/screenshots/settings-observability.jpg" alt="Settings Observability"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 19</span><span><strong>Observability settings</strong> — discovery, pod scraping and refresh</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 20</span><span><strong>Collapsed sidebar</strong> — compact icon rail</span></figcaption>
             </figure>
           </div>
         </div>
@@ -226,10 +283,11 @@
     <div class="inner">
       <div class="footer-word">KUBESPARK</div>
       <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
         <div class="footer-links">
           <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
           <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
           <a href="features.html">FEATURES</a>
           <a href="installation.html">INSTALL</a>
         </div>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Configuration — KubeSpark</title>
-  <meta name="description" content="KubeSpark kubeconfig resolution, keyboard shortcuts, settings panel and settings.json reference.">
+  <meta name="description" content="KubeSpark kubeconfig resolution, keyboard shortcuts, settings panel, observability configuration and settings.json reference.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,14 +33,12 @@
       <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
       <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
       <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
       <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
       <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
       <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
       <span>7 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
+      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
       <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
     </div>
   </div>
@@ -49,7 +47,7 @@
       <div class="page-header">
         <span class="tag orange">Reference</span>
         <h1>Configuration</h1>
-        <p>Kubeconfig, keyboard shortcuts, settings persisted to disk and the complete <code>settings.json</code> schema.</p>
+        <p>Kubeconfig, keyboard shortcuts, settings panel, observability and the complete <code>settings.json</code> schema.</p>
       </div>
       <div class="doc-layout">
         <aside class="toc">
@@ -57,6 +55,7 @@
           <a href="#kubeconfig">Kubeconfig</a>
           <a href="#shortcuts">Keyboard shortcuts</a>
           <a href="#settings-ui">Settings panel</a>
+          <a href="#observability">Observability</a>
           <a href="#settings-file">Settings file</a>
           <a href="#schema">Schema &amp; defaults</a>
           <a href="#themes">Themes</a>
@@ -65,32 +64,50 @@
         <div class="doc-content">
           <h2 id="kubeconfig">Kubeconfig &amp; contexts</h2>
           <p>KubeSpark uses the standard kubeconfig resolution from the kube-rs client: <code>~/.kube/config</code> by default, or the path in the <code>KUBECONFIG</code> environment variable. The sidebar's context picker lists every context in the kubeconfig and switches the active cluster (and refreshes all data) without restarting.</p>
-          <p>A <strong>namespace picker</strong> sits above the navigation; choose a specific namespace or <em>All Namespaces</em>. <em>Show System Namespaces</em> in Settings controls whether <code>kube-system</code> and <code>kube-public</code> appear in namespace filters.</p>
+          <p>A <strong>namespace picker</strong> sits above the navigation; choose a specific namespace or <em>All Namespaces</em>. <em>Show System Namespaces</em> in Settings controls whether <code>kube-system</code> and <code>kube-public</code> appear in namespace filters. You can also set a default namespace, kubeconfig path and context in <code>settings.json</code>; the bindings are <code>kubernetes.default_namespace</code>, <code>kubernetes.kubeconfig_path</code> and <code>kubernetes.context</code>.</p>
 
           <h2 id="shortcuts">Keyboard shortcuts</h2>
           <table>
             <thead><tr><th>Action</th><th>macOS</th><th>Linux / Windows</th></tr></thead>
             <tbody>
-              <tr><td>Open command palette / search</td><td><code>⌘K</code></td><td><code>Ctrl+K</code></td></tr>
+              <tr><td>Open command palette / search</td><td><code>Double Shift</code> or <code>⌘K</code></td><td><code>Double Shift</code> or <code>Ctrl+K</code></td></tr>
               <tr><td>Open Settings</td><td><code>⌘,</code></td><td><code>Ctrl+,</code></td></tr>
               <tr><td>Quit</td><td><code>⌘Q</code></td><td><code>Ctrl+Q</code></td></tr>
-              <tr><td>Apply manifest (in Create Resources)</td><td><code>⌘↵</code></td><td><code>Ctrl+↵</code></td></tr>
+              <tr><td>Apply manifest (in Create Resources / Edit YAML)</td><td><code>⌘↵</code></td><td><code>Ctrl+↵</code></td></tr>
               <tr><td>Show YAML completions</td><td colspan="2"><code>Ctrl+Space</code></td></tr>
               <tr><td>Move selection in palette</td><td colspan="2"><code>↑</code> / <code>↓</code></td></tr>
               <tr><td>Run palette entry / submit dialog</td><td colspan="2"><code>↵</code></td></tr>
-              <tr><td>Close palette / dialog / inline editor</td><td colspan="2"><code>Esc</code></td></tr>
+              <tr><td>Close palette / dialog / inline editor</td><td colspan="2"><code>Esc</code> (closes completions first, then the editor)</td></tr>
             </tbody>
           </table>
 
           <h2 id="settings-ui">Settings panel</h2>
-          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button in the title bar. Changes are saved automatically; <strong>Done</strong> closes the panel and <strong>Reset to Defaults</strong> restores every value.</p>
+          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button in the title bar. It is a single scrollable panel with a <strong>Done</strong> button in the header and <strong>Reset to Defaults</strong> in the footer. Changes are saved automatically as you toggle or select them.</p>
           <ul>
-            <li><strong>Theme</strong> — seven built-in themes (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast). The toolbar theme button also cycles themes.</li>
-            <li><strong>Sidebar &amp; Window</strong> — Translucent Sidebar (macOS vibrancy-style glass behind the navigation), Sidebar Icons.</li>
-            <li><strong>Kubernetes</strong> — Show System Namespaces, Auto-Refresh Interval (Off / 5s / 15s / 30s / 60s).</li>
+            <li><strong>Theme</strong> — seven built-in themes (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast) with live color preview dots. The toolbar theme button also cycles themes.</li>
+            <li><strong>Sidebar &amp; Window</strong> — <em>Translucent Sidebar</em> (macOS vibrancy-style glass behind the navigation) and <em>Sidebar Icons</em> (show or hide the monochrome vector icons next to resource groups).</li>
+            <li><strong>Kubernetes</strong> — <em>Show System Namespaces</em> (include <code>kube-system</code> and <code>kube-public</code> in namespace filters) and <em>Auto-Refresh Interval</em> (Off / 5s / 15s / 30s / 60s).</li>
+            <li><strong>Observability</strong> — <em>Discover Telemetry Backends</em>, <em>Direct Pod Metrics</em>, <em>Telemetry Refresh</em> (Off / 5s / 10s / 30s / 60s), plus status rows reporting whether Prometheus and Loki / OTel were auto-discovered. Explicit URL overrides live in <code>settings.json</code>.</li>
           </ul>
+          <p>Additional editor and window preferences (font sizes/families, animations, glass intensity, line numbers, word wrap, tab size, validation, window state, traffic lights and more) are persisted in <code>settings.json</code> and honored by the app; see <a href="#schema">Schema &amp; defaults</a>.</p>
           <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
-          <p class="cap">Settings panel showing themes and sidebar options</p>
+          <p class="cap">Settings panel showing the Theme picker, Sidebar &amp; Window, Kubernetes and Observability sections</p>
+          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings panel scrolled to Observability">
+          <p class="cap">Observability section with backend discovery, direct pod metrics and refresh interval controls</p>
+
+          <h2 id="observability">Observability</h2>
+          <p>KubeSpark's Application Health and inspector Telemetry features are configured under the <code>observability</code> object. By default KubeSpark discovers Prometheus and Loki Services in the cluster automatically and scrapes pods annotated with <code>prometheus.io/scrape</code>.</p>
+          <table>
+            <thead><tr><th>Setting</th><th>Default</th><th>Behavior</th></tr></thead>
+            <tbody>
+              <tr><td><code>auto_discover</code></td><td><code>true</code></td><td>Find Prometheus and Loki Services through Kubernetes API discovery and use their in-cluster endpoints.</td></tr>
+              <tr><td><code>direct_pod_scrape</code></td><td><code>true</code></td><td>Fetch <code>/metrics</code> from annotated pods through the Kubernetes API proxy and summarize target health.</td></tr>
+              <tr><td><code>refresh_seconds</code></td><td><code>10</code></td><td>How often RED metrics, Loki/OTel events and direct pod samples refresh. <code>0</code> disables telemetry refresh; the UI offers Off / 5s / 10s / 30s / 60s.</td></tr>
+              <tr><td><code>prometheus_url</code></td><td><code>""</code></td><td>Optional explicit Prometheus base URL that overrides discovery (for example a port-forwarded endpoint).</td></tr>
+              <tr><td><code>loki_url</code></td><td><code>""</code></td><td>Optional explicit Loki base URL that overrides discovery. Loki records are normalized into the OpenTelemetry-style event feed.</td></tr>
+            </tbody>
+          </table>
+          <p>If no Prometheus or Loki backend is found, the dashboard shows an Application Health empty state and the Telemetry tab explains how to enable discovery or annotate pods — no background polling error is surfaced as a failure. The dashboard uses Prometheus RED metrics (request rate, error rate, p95 latency), Loki/OTel events and direct <code>/metrics</code> samples; metrics-server supplies the CPU/memory gauges and Top Pods / Node Usage charts independently.</p>
 
           <h2 id="settings-file">Settings file</h2>
           <p>Settings are stored as JSON in the platform config directory under <code>kubespark/settings.json</code>:</p>
@@ -102,7 +119,7 @@
               <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
             </tbody>
           </table>
-          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
+          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults; missing newer sections such as <code>observability</code> in older files fall back to their defaults automatically. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
 
           <h2 id="schema">Schema &amp; defaults</h2>
           <pre><code>{
@@ -128,9 +145,16 @@
     "max_items_per_page": 100,
     "watch_mode_enabled": true,
     "kubeconfig_path": "",
-    "context": "default",
+    "context": "",
     "show_metrics": true,
     "enable_notifications": true
+  },
+  "observability": {
+    "auto_discover": true,
+    "direct_pod_scrape": true,
+    "prometheus_url": "",
+    "loki_url": "",
+    "refresh_seconds": 10
   },
   "editor": {
     "syntax_highlighting": true,
@@ -151,7 +175,7 @@
     "show_status_bar": true
   }
 }</code></pre>
-          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme.</p>
+          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme. <code>kubernetes.auto_refresh_interval</code> accepts <code>0</code> (off) or seconds such as <code>5</code>, <code>15</code>, <code>30</code>, <code>60</code>; <code>observability.refresh_seconds</code> uses the same convention with <code>0</code> disabling telemetry refresh.</p>
 
           <h2 id="themes">Themes</h2>
           <table>
@@ -168,7 +192,7 @@
           </table>
 
           <h2 id="palette">Command palette</h2>
-          <p><code>⌘K</code> / <code>Ctrl+K</code> focuses the palette input. Type to fuzzy-filter screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run the highlighted entry, and <code>Esc</code> to dismiss. The palette button in the toolbar (magnifier with <code>⌘K</code>) opens the same overlay.</p>
+          <p><strong>Double Shift</strong> or <code>⌘K</code> / <code>Ctrl+K</code> opens the palette. Type to fuzzy-filter screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run the highlighted entry, and <code>Esc</code> to dismiss. The palette button in the toolbar (magnifier with <code>⌘K</code>) opens the same overlay.</p>
         </div>
       </div>
     </div>
@@ -177,10 +201,11 @@
     <div class="inner">
       <div class="footer-word">KUBESPARK</div>
       <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
         <div class="footer-links">
           <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
           <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
           <a href="features.html">FEATURES</a>
           <a href="installation.html">INSTALL</a>
         </div>

@@ -88,19 +88,23 @@
 │   ├── theme.rs                 # ThemeColors, ThemeExt, component-theme sync
 │   ├── ui/
 │   │   ├── sidebar.rs           # scrolling navigation, context picker, collapse rail
-│   │   ├── dashboard.rs         # cluster overview cards, events, metrics
+│   │   ├── dashboard.rs         # counts, health gauges, usage trend, application health, metrics charts
 │   │   ├── resource_list.rs     # resource table + filter input
-│   │   ├── detail_view.rs       # Summary / YAML / Logs inspector + actions
-│   │   ├── logs.rs              # pod log viewer
+│   │   ├── detail_view.rs       # Summary / YAML / Logs / Telemetry inspector + actions
+│   │   ├── logs.rs              # pod log viewer with container selector and follow
 │   │   ├── yaml_completion.rs   # YAML language completion engine + provider
 │   │   ├── yaml_schema.rs       # Kubernetes field and enum completion tables
 │   │   ├── glass.rs             # translucent surface styling
 │   │   ├── components.rs        # shared widgets
 │   │   └── icons.rs             # embedded SVG icon set
 │   ├── kubernetes/
-│   │   ├── client.rs            # kube-rs connection, listing, watch, logs
+│   │   ├── client.rs            # kube-rs connection, listing, watch, logs, observability snapshot
 │   │   ├── admin.rs             # apply/delete/scale/exec/port-forward/drain/discovery/metrics
 │   │   └── resources.rs         # resource abstraction
+│   ├── observability/
+│   │   ├── prometheus.rs        # Prometheus discovery, RED metric queries, pod /metrics scrape
+│   │   ├── loki.rs              # Loki discovery and OpenTelemetry-style event normalization
+│   │   └── mod.rs               # combined observability snapshot
 │   └── settings/
 │       ├── config.rs            # settings structs, Theme enum, defaults
 │       ├── manager.rs           # JSON persistence (dirs::config_dir)
@@ -125,7 +129,7 @@
             <li><code>KubeSparkApp</code> creates a <code>KubeClient</code> (kube-rs) and spawns async tasks on the Tokio runtime for listing, metrics and watches; results return to the GPUI entity via channels and trigger re-render.</li>
             <li>Listing supports every built-in <code>ResourceKind</code> plus dynamic discovery: the API Catalog asks the cluster for its API groups/resources (including CRDs) and lists arbitrary objects through dynamic API calls.</li>
             <li>Mutations (apply YAML, scale, delete, exec, port-forward, node drain, rollout undo) go through <code>KubernetesAdmin</code> in <code>admin.rs</code>. Errors are mapped to user-facing messages shown inline in dialogs.</li>
-            <li>Watch mode streams cluster changes; the app debounces refreshes so lists stay current while auto-refresh also runs on the configured interval.</li>
+            <li>Watch mode streams cluster changes; the app debounces refreshes so lists stay current while auto-refresh also runs on the configured interval. A separate observability watcher refreshes Application Health and inspector Telemetry on its own configured interval.</li>
             <li>Settings live in an <code>Arc&lt;RwLock&lt;AppSettings&gt;&gt;</code> managed by <code>SettingsManager</code>; updates persist atomically to JSON and sync the component theme.</li>
           </ol>
 
@@ -135,10 +139,17 @@
             <li><code>KubeClient</code> — kubeconfig contexts, namespaces, cluster overview, resource listing, pod logs (fetch and follow), delete, restart, watch.</li>
             <li><code>KubernetesAdmin</code> — manifest application (multi-document, per-document validation), dynamic resource list/delete, YAML round-tripping for editing, workload scaling, node cordon/drain, rollout undo, exec, pod/service port-forward, metrics top pods/nodes, API discovery, quantity parsing/formatting.</li>
           </ul>
+          <h3>Observability layer</h3>
+          <ul>
+            <li><code>observability::prometheus</code> — discovers Prometheus Services (or uses <code>observability.prometheus_url</code>), queries request rate / error rate / p95 latency by service for Application Health, and scrapes <code>/metrics</code> from annotated pods through the Kubernetes API proxy.</li>
+            <li><code>observability::loki</code> — discovers Loki Services (or uses <code>observability.loki_url</code>) and normalizes recent log records into an OpenTelemetry-style event feed with service, severity, pod and trace metadata.</li>
+            <li><code>observability::mod</code> — combines both with direct pod scrape summaries into one snapshot consumed by the dashboard and the inspector Telemetry tab.</li>
+          </ul>
           <h3>UI layer</h3>
           <ul>
-            <li><code>KubeSparkApp</code> — central state machine: active view, selection, namespace, context, overlays (API Catalog, Create Resources, Scale, Exec, Port Forward, Delete confirmation, command palette, Settings), title bar and toolbar.</li>
-            <li>Views — dashboard, resource list, inspector, log viewer, settings panel; all themed through <code>ThemeExt::colors()</code> and <code>GlassExt</code>.</li>
+            <li><code>KubeSparkApp</code> — central state machine: active view, selection, namespace, context, overlays (API Catalog, Create Resources, Scale, Exec, Port Forward, Delete confirmation, command palette, full log viewer, Settings), title bar and toolbar.</li>
+            <li>Views — dashboard with health gauges, usage charts and Application Health; resource list; four-tab inspector (Summary / YAML / Logs / Telemetry); log viewer; settings panel; all themed through <code>ThemeExt::colors()</code> and <code>GlassExt</code>.</li>
+            <li>YAML editing — schema-driven completion engine (<code>yaml_completion.rs</code> + <code>yaml_schema.rs</code>) wired into the gpui-component editor with syntect highlighting, line numbers, folding and smart indentation.</li>
           </ul>
 
           <h2 id="design">Design system</h2>
@@ -174,10 +185,11 @@
     <div class="inner">
       <div class="footer-word">KUBESPARK</div>
       <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
         <div class="footer-links">
           <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
           <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
           <a href="features.html">FEATURES</a>
           <a href="installation.html">INSTALL</a>
         </div>

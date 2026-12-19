@@ -70,7 +70,8 @@
             <li><strong>Rust</strong> 1.70+ (2021 edition) with Cargo.</li>
             <li><strong>kubectl</strong> configured with access to a Kubernetes cluster, or a valid kubeconfig file at <code>~/.kube/config</code>.</li>
             <li>Network access to the Kubernetes API server and RBAC permissions to list the resources you want to view.</li>
-            <li><strong>metrics-server</strong> (optional) for CPU/memory metrics on the dashboard and Top Pods/Nodes panels.</li>
+            <li><strong>metrics-server</strong> (optional) for CPU/memory health gauges, Cluster Usage Trend and Top Pods / Node Usage charts.</li>
+            <li><strong>Prometheus and/or Loki</strong> (optional) for Application Health RED metrics, Loki / OpenTelemetry events and direct pod <code>/metrics</code> scraping.</li>
           </ul>
           <div class="callout"><strong>Platforms:</strong> macOS, Linux and Windows are supported. The Windows build/packaging scripts are best-effort and require a Rust MSVC toolchain.</div>
 
@@ -174,10 +175,11 @@ RUST_LOG=debug cargo run</code></pre>
     <div class="inner">
       <div class="footer-word">KUBESPARK</div>
       <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI</div>
+        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
         <div class="footer-links">
           <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
           <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
+          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
           <a href="features.html">FEATURES</a>
           <a href="installation.html">INSTALL</a>
         </div>
