@@ -575,20 +575,20 @@ impl KubeSparkApp {
     }
 
     /// Clean up async tasks and subscriptions before quitting.
-    pub fn cleanup_on_quit(&mut self, cx: &mut Context<Self>) {
+    pub fn cleanup_on_quit(&mut self, _cx: &mut Context<Self>) {
         // Cancel any pending async tasks by incrementing the context generation.
         // This causes all in-flight requests to discard their results when they complete.
         self.context_generation = self.context_generation.wrapping_add(1);
-        
+
         // Close any open overlays
         self.overlay = Overlay::None;
         self.show_settings = false;
         self.show_context_menu = false;
-        
+
         // Drop watch streams and log handles to cancel them
         self.watch_streams.clear();
         self.log_follow_handles.clear();
-        
+
         info!("Application cleanup complete, quitting...");
     }
 

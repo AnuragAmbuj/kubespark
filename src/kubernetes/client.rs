@@ -1637,8 +1637,10 @@ impl KubeClient {
         name: String,
         namespace: Option<String>,
     ) -> Option<ResourceItem> {
-        let metadata =
-            serde_json::from_value::<kube::core::ObjectMeta>(metadata_value.clone()).ok()?;
+        let metadata = metadata_value
+            .get("metadata")
+            .and_then(|value| serde_json::from_value::<kube::core::ObjectMeta>(value.clone()).ok())
+            .unwrap_or_default();
         let age = metadata
             .creation_timestamp
             .as_ref()
