@@ -105,20 +105,20 @@
           <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
           <p>Selecting any row opens a right-hand inspector with four tabs:</p>
           <ul>
-            <li><strong>Summary</strong> — metadata, labels, status, age, restarts and key fields, plus contextual action buttons.</li>
+            <li><strong>Summary</strong> — metadata, labels, status, age, restarts and key fields, plus a compact row of symbol-only action buttons.</li>
             <li><strong>YAML</strong> — the live object rendered as YAML for quick reading.</li>
             <li><strong>Logs</strong> — container logs for pods, with container selection, a <strong>Follow</strong> toggle and a full-size log view for reading long output.</li>
             <li><strong>Telemetry</strong> — service RED metrics, direct pod samples and OTel events scoped to the selected resource, with three source indicators.</li>
           </ul>
-          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step). Deployments additionally expose <em>Restart Rollout</em> and <em>Rollback Revision</em>.</p>
+          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step). Deployments additionally expose <em>Restart Rollout</em> and <em>Rollback Revision</em>. Each action is shown as a compact symbol button whose hover tooltip names the action and explains what it does.</p>
           <img class="doc-shot" src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector">
-          <p class="cap">Pod inspector with Summary, YAML, Logs and Telemetry tabs and contextual actions</p>
+          <p class="cap">Pod inspector with Summary, YAML, Logs and Telemetry tabs and a compact tooltip-labeled action row</p>
           <img class="doc-shot" src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow">
           <p class="cap">Log viewer — container selector, live Follow toggle and Close control</p>
           <img class="doc-shot" src="assets/screenshots/pod-telemetry.jpg" alt="Telemetry tab in pod inspector">
           <p class="cap">Telemetry tab with Prometheus, Loki / OTel and Direct Metrics source indicators</p>
           <img class="doc-shot" src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail inspector">
-          <p class="cap">Deployments expose Restart Rollout, Scale Replicas and Rollback Revision in the inspector</p>
+          <p class="cap">Deployments expose Restart Rollout, Scale Replicas, Rollback Revision, Edit YAML and Delete as symbol actions</p>
 
           <h2 id="actions">Admin Operations</h2>
           <p>KubeSpark performs mutations through the Kubernetes API and reports API errors inline in the dialog:</p>
@@ -231,7 +231,7 @@
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Deployment inspector</strong> — rollout actions and replica scaling</span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Deployment inspector</strong> — compact symbol actions with hover tooltips</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a>

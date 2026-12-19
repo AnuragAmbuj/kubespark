@@ -65,7 +65,7 @@
 
 ### Inspector & Resource Actions
 - **Summary / YAML / Logs / Telemetry** tabs; pod logs can follow live output, and Telemetry scopes service RED metrics, direct pod samples and OTel events to the selected resource.
-- Context-aware actions: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML**, **Delete Resource** (with confirmation).
+- Context-aware actions: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML**, **Delete Resource** (with confirmation). Each renders as a compact symbol button with a hover tooltip naming the action and what it does.
 - Deployment actions include **Restart Rollout**, **Scale Replicas** and **Rollback Revision**.
 - Node operations: cordon, uncordon and drain with a structured drain report.
 

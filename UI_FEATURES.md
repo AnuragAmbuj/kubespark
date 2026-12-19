@@ -100,9 +100,9 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 │  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│   │
 │  ▸ CronJobs          │  ├─────────────────────────────────┤   │
 │  ▸ HPAs              │  │ Metadata, status, actions       │   │
-│  ▸ PDBs              │  │ [View Logs] [Exec] [Port Fwd]   │   │
-│                      │  │ [Scale] [Edit YAML] [Delete]    │   │
-│  NETWORK             │  └─────────────────────────────────┘   │
+│  ▸ PDBs              │  │ [≡] [>_] [⇄] [✎] [🗑]  (tools)  │   │
+│                      │  └─────────────────────────────────┘   │
+│  NETWORK             │                                         │
 │  ▸ Services          │                                         │
 │  ▸ Ingresses         │                                         │
 │  ▸ NetworkPolicies   │                                         │
@@ -140,7 +140,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ### Detail Panel (Inspector)
 - Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**
-- **Summary**: Metadata K/V, status badge, age, restarts (pods), context actions
+- **Summary**: Metadata K/V, status badge, age, restarts (pods), compact symbol action row (each with a hover tooltip naming the action and what it does)
 - **YAML**: Live object as YAML (read-only)
 - **Logs**: Container selector, follow toggle, live tail
 - **Telemetry**: Service RED metrics, direct pod samples, OTel events (scoped to resource)
