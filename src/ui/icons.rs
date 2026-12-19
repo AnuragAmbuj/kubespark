@@ -7,6 +7,15 @@ use std::borrow::Cow;
 pub const SIDEBAR: &str = "icons/sidebar.svg";
 pub const SETTINGS: &str = "icons/settings.svg";
 pub const CLOSE: &str = "icons/close.svg";
+pub const LOGS: &str = "icons/logs.svg";
+pub const EDIT: &str = "icons/edit.svg";
+pub const TRASH: &str = "icons/trash.svg";
+pub const RESTART: &str = "icons/restart.svg";
+pub const SCALE: &str = "icons/scale.svg";
+pub const ROLLBACK: &str = "icons/rollback.svg";
+pub const CORDON: &str = "icons/cordon.svg";
+pub const DRAIN: &str = "icons/drain.svg";
+pub const PORT_FORWARD: &str = "icons/port-forward.svg";
 pub const CHEVRON_DOWN: &str = "icons/chevron-down.svg";
 pub const CHEVRON_UP: &str = "icons/chevron-up.svg";
 pub const DASHBOARD: &str = "icons/dashboard.svg";
@@ -72,6 +81,15 @@ impl AssetSource for EmbeddedAssets {
             SIDEBAR => Some(include_bytes!("../../assets/icons/sidebar.svg")),
             SETTINGS => Some(include_bytes!("../../assets/icons/settings.svg")),
             CLOSE => Some(include_bytes!("../../assets/icons/close.svg")),
+            LOGS => Some(include_bytes!("../../assets/icons/logs.svg")),
+            EDIT => Some(include_bytes!("../../assets/icons/edit.svg")),
+            TRASH => Some(include_bytes!("../../assets/icons/trash.svg")),
+            RESTART => Some(include_bytes!("../../assets/icons/restart.svg")),
+            SCALE => Some(include_bytes!("../../assets/icons/scale.svg")),
+            ROLLBACK => Some(include_bytes!("../../assets/icons/rollback.svg")),
+            CORDON => Some(include_bytes!("../../assets/icons/cordon.svg")),
+            DRAIN => Some(include_bytes!("../../assets/icons/drain.svg")),
+            PORT_FORWARD => Some(include_bytes!("../../assets/icons/port-forward.svg")),
             CHEVRON_DOWN => Some(include_bytes!("../../assets/icons/chevron-down.svg")),
             CHEVRON_UP => Some(include_bytes!("../../assets/icons/chevron-up.svg")),
             DASHBOARD => Some(include_bytes!("../../assets/icons/dashboard.svg")),
@@ -123,6 +141,15 @@ impl AssetSource for EmbeddedAssets {
             SIDEBAR.into(),
             SETTINGS.into(),
             CLOSE.into(),
+            LOGS.into(),
+            EDIT.into(),
+            TRASH.into(),
+            RESTART.into(),
+            SCALE.into(),
+            ROLLBACK.into(),
+            CORDON.into(),
+            DRAIN.into(),
+            PORT_FORWARD.into(),
             CHEVRON_DOWN.into(),
             CHEVRON_UP.into(),
             DASHBOARD.into(),
@@ -181,7 +208,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 40);
+        assert_eq!(paths.len(), 49);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())

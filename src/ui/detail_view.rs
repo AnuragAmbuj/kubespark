@@ -6,7 +6,9 @@ use crate::observability::{
     relative_time, MetricSample, ObservabilitySnapshot, ServiceHealth, TelemetryEvent,
 };
 use crate::theme::ThemeColors;
-use crate::ui::components::{ui_badge, ui_button, ui_kv_row, ui_section_header, ButtonVariant};
+use crate::ui::components::{
+    ui_badge, ui_button, ui_kv_row, ui_section_header, ui_symbol_button, ButtonVariant,
+};
 use crate::ui::glass::{GlassExt, GlassStyle};
 use crate::ui::icons;
 
@@ -319,13 +321,15 @@ impl DetailView {
             ));
         }
 
-        let mut actions = div().flex().flex_col().gap_2();
+        let mut action_row = div().flex().flex_wrap().items_center().gap_2();
 
         if resource.kind == ResourceKind::Pod {
             let pod_name = resource.name.clone();
-            actions = actions.child(ui_button(
+            action_row = action_row.child(ui_symbol_button(
                 "inspector-open-logs",
+                icons::icon(icons::LOGS, 16.0, colors.text_inverse),
                 "View Pod Logs",
+                "Open live logs for this pod's containers",
                 ButtonVariant::Primary,
                 colors,
                 move |_, win, app| on_view_logs(pod_name.clone(), win, app),
@@ -337,40 +341,56 @@ impl DetailView {
             ResourceKind::Deployment | ResourceKind::StatefulSet | ResourceKind::DaemonSet
         ) {
             let res_restart = resource.clone();
-            actions = actions.child(ui_button(
+            action_row = action_row.child(ui_symbol_button(
                 "inspector-restart-btn",
+                icons::icon(icons::RESTART, 16.0, colors.text_secondary),
                 "Restart Rollout",
+                "Restart this workload's pods with a fresh rollout",
                 ButtonVariant::Secondary,
                 colors,
                 move |_, win, app| on_restart(res_restart.clone(), win, app),
             ));
         }
 
-        let mut admin_buttons: Vec<(SharedString, String, AdminAction)> = Vec::new();
+        let mut admin_buttons: Vec<(
+            &'static str,
+            &'static str,
+            String,
+            &'static str,
+            AdminAction,
+        )> = Vec::new();
         match resource.kind {
             ResourceKind::Pod => {
                 admin_buttons.push((
-                    "inspector-exec-btn".into(),
+                    "inspector-exec-btn",
+                    icons::TERMINAL,
                     "Exec Command".to_string(),
+                    "Run a command inside this pod's container",
                     AdminAction::Exec,
                 ));
                 admin_buttons.push((
-                    "inspector-port-forward-btn".into(),
+                    "inspector-port-forward-btn",
+                    icons::PORT_FORWARD,
                     "Port Forward".to_string(),
+                    "Forward a local port to this pod",
                     AdminAction::PortForward,
                 ));
             }
             ResourceKind::Service => {
                 admin_buttons.push((
-                    "inspector-port-forward-btn".into(),
+                    "inspector-port-forward-btn",
+                    icons::PORT_FORWARD,
                     "Port Forward".to_string(),
+                    "Forward a local port to this service",
                     AdminAction::PortForward,
                 ));
             }
             ResourceKind::Deployment | ResourceKind::StatefulSet | ResourceKind::ReplicaSet => {
                 admin_buttons.push((
-                    "inspector-scale-btn".into(),
+                    "inspector-scale-btn",
+                    icons::SCALE,
                     "Scale Replicas".to_string(),
+                    "Change the desired replica count",
                     AdminAction::Scale,
                 ));
             }
@@ -378,8 +398,10 @@ impl DetailView {
         }
         if resource.kind == ResourceKind::Deployment {
             admin_buttons.push((
-                "inspector-rollout-undo-btn".into(),
+                "inspector-rollout-undo-btn",
+                icons::ROLLBACK,
                 "Rollback Revision".to_string(),
+                "Roll back to the previous deployment revision",
                 AdminAction::RolloutUndo,
             ));
         }
@@ -391,32 +413,44 @@ impl DetailView {
                 .and_then(|value| value.as_bool())
                 .unwrap_or(false);
             admin_buttons.push((
-                "inspector-cordon-btn".into(),
+                "inspector-cordon-btn",
+                icons::CORDON,
                 if unschedulable {
                     "Uncordon Node".to_string()
                 } else {
                     "Cordon Node".to_string()
                 },
+                if unschedulable {
+                    "Allow pods to schedule on this node again"
+                } else {
+                    "Stop new pods from scheduling on this node"
+                },
                 AdminAction::Cordon,
             ));
             admin_buttons.push((
-                "inspector-drain-btn".into(),
+                "inspector-drain-btn",
+                icons::DRAIN,
                 "Drain Node".to_string(),
+                "Evict pods and cordon this node for maintenance",
                 AdminAction::Drain,
             ));
         }
         admin_buttons.push((
-            "inspector-edit-yaml-btn".into(),
+            "inspector-edit-yaml-btn",
+            icons::EDIT,
             "Edit YAML".to_string(),
+            "Open this resource's manifest in the YAML editor",
             AdminAction::EditYaml,
         ));
 
-        for (id, label, action) in admin_buttons {
+        for (id, icon_path, title, description, action) in admin_buttons {
             let res = resource.clone();
             let on_admin = on_admin.clone();
-            actions = actions.child(ui_button(
+            action_row = action_row.child(ui_symbol_button(
                 id,
-                label,
+                icons::icon(icon_path, 16.0, colors.text_secondary),
+                title,
+                description,
                 ButtonVariant::Secondary,
                 colors,
                 move |_, win, app| on_admin(action, res.clone(), win, app),
@@ -429,6 +463,7 @@ impl DetailView {
                 && pending.namespace == resource.namespace
         });
 
+        let mut actions = div().flex().flex_col().gap_3();
         if delete_pending {
             let mut confirmation = div()
                 .flex()
@@ -478,16 +513,19 @@ impl DetailView {
                         )),
                 );
             }
-            actions = actions.child(confirmation);
+            actions = actions.child(action_row).child(confirmation);
         } else {
             let res_del = resource.clone();
-            actions = actions.child(ui_button(
+            action_row = action_row.child(ui_symbol_button(
                 "inspector-delete-btn",
+                icons::icon(icons::TRASH, 16.0, colors.destructive),
                 "Delete Resource",
-                ButtonVariant::Secondary,
+                "Delete this resource from the cluster",
+                ButtonVariant::Danger,
                 colors,
                 move |_, win, app| on_delete(res_del.clone(), win, app),
             ));
+            actions = actions.child(action_row);
         }
 
         div().flex().flex_col().gap_4().child(card).child(actions)

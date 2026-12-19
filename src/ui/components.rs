@@ -88,72 +88,61 @@ pub fn ui_button(
     el
 }
 
-/// Icon-only button
-pub fn ui_icon_button(
+/// Compact icon-only action button with a descriptive hover tooltip.
+///
+/// The visible glyph keeps toolbars compact; the tooltip and aria-label carry
+/// the full action name and a one-line explanation of what it does.
+pub fn ui_symbol_button(
     id: impl Into<SharedString>,
     icon: impl IntoElement + 'static,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
     variant: ButtonVariant,
     colors: &ThemeColors,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    _tooltip: Option<&str>,
 ) -> impl IntoElement {
-    let (bg, hover_bg, fg, border) = match variant {
+    let title = title.into();
+    let description = description.into();
+    let (bg, hover_bg, border, hover_border) = match variant {
         ButtonVariant::Primary => (
             colors.accent,
             colors.accent_hover,
-            colors.text_inverse,
             colors.accent,
+            colors.accent_hover,
         ),
-        ButtonVariant::Secondary => (
+        ButtonVariant::Secondary | ButtonVariant::Ghost => (
             colors.bg_element,
             colors.bg_element_hover,
-            colors.text_primary,
+            colors.border,
             colors.border,
         ),
-        ButtonVariant::Destructive => (
+        ButtonVariant::Destructive | ButtonVariant::Danger => (
+            with_alpha(colors.destructive, 0.08),
+            with_alpha(colors.destructive, 0.18),
+            with_alpha(colors.destructive, 0.4),
             colors.destructive,
-            colors.destructive_hover,
-            colors.text_inverse,
-            colors.destructive,
-        ),
-        ButtonVariant::Danger => (
-            colors.destructive,
-            colors.destructive_hover,
-            colors.text_inverse,
-            colors.destructive,
-        ),
-        ButtonVariant::Ghost => (
-            colors.bg_app,
-            colors.bg_element_hover,
-            colors.text_secondary,
-            colors.bg_app,
         ),
     };
 
-    let mut el = div()
+    div()
         .id(id.into())
+        .role(Role::Button)
+        .aria_label(title.clone())
         .flex()
         .items_center()
         .justify_center()
-        .w(px(36.0))
-        .h(px(36.0))
+        .w(px(32.0))
+        .h(px(32.0))
+        .flex_none()
         .rounded_md()
-        .text_color(fg)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
         .cursor(CursorStyle::PointingHand)
+        .hover(move |s| s.bg(hover_bg).border_color(hover_border))
         .on_click(on_click)
-        .child(icon);
-
-    if variant == ButtonVariant::Ghost {
-        el = el.bg(bg).hover(|s| s.bg(hover_bg));
-    } else {
-        el = el
-            .bg(bg)
-            .border_1()
-            .border_color(border)
-            .hover(|s| s.bg(hover_bg).border_color(hover_bg));
-    }
-
-    el
+        .tooltip_content(title, description, colors)
+        .child(icon)
 }
 
 /// Reusable status/tag pill with optional indicator dot
