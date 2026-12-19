@@ -105,6 +105,9 @@ impl Default for AppearanceSettings {
 pub enum Theme {
     Dark,
     Light,
+    CatppuccinLatte,
+    SolarizedLight,
+    GitHubLight,
     TokyoNight,
     CatppuccinMocha,
     Dracula,
@@ -117,6 +120,9 @@ impl Theme {
         vec![
             Theme::Dark,
             Theme::Light,
+            Theme::CatppuccinLatte,
+            Theme::SolarizedLight,
+            Theme::GitHubLight,
             Theme::TokyoNight,
             Theme::CatppuccinMocha,
             Theme::Dracula,
@@ -125,16 +131,26 @@ impl Theme {
         ]
     }
 
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &'static str {
         match self {
             Theme::Dark => "Obsidian Dark",
             Theme::Light => "Alabaster Light",
+            Theme::CatppuccinLatte => "Catppuccin Latte",
+            Theme::SolarizedLight => "Solarized Light",
+            Theme::GitHubLight => "GitHub Light",
             Theme::TokyoNight => "Tokyo Night",
             Theme::CatppuccinMocha => "Catppuccin Mocha",
             Theme::Dracula => "Dracula",
             Theme::Nord => "Nord",
             Theme::HighContrast => "High Contrast",
         }
+    }
+
+    pub fn is_light(&self) -> bool {
+        matches!(
+            self,
+            Theme::Light | Theme::CatppuccinLatte | Theme::SolarizedLight | Theme::GitHubLight
+        )
     }
 }
 
@@ -281,5 +297,31 @@ mod tests {
         assert!(partial.auto_discover);
         assert_eq!(partial.refresh_seconds, 30);
         assert!(partial.prometheus_url.is_empty());
+    }
+
+    #[test]
+    fn theme_catalog_includes_multiple_light_themes_with_distinct_names() {
+        let themes = Theme::all();
+        assert_eq!(themes.len(), 10);
+        assert_eq!(themes.iter().filter(|t| t.is_light()).count(), 4);
+        for theme in themes {
+            assert!(
+                theme.is_light()
+                    == matches!(
+                        theme,
+                        Theme::Light
+                            | Theme::CatppuccinLatte
+                            | Theme::SolarizedLight
+                            | Theme::GitHubLight
+                    )
+            );
+        }
+        let mut names: Vec<&str> = Theme::all().iter().map(|t| t.name()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), 10);
+        let roundtrip: Theme =
+            serde_json::from_str(&serde_json::to_string(&Theme::SolarizedLight).unwrap()).unwrap();
+        assert_eq!(roundtrip, Theme::SolarizedLight);
     }
 }
