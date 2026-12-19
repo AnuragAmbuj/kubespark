@@ -12,7 +12,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
   - Create (+) — opens Create Resources manifest editor
   - Namespace — cycles `All Namespaces` → specific namespace
   - Refresh — reloads current view
-  - Theme — cycles through 10 built-in themes
+  - Theme — cycles through 17 built-in themes
   - Settings (gear) — opens Settings panel (`⌘,` / `Ctrl+,`)
 
 ### Window Chrome
@@ -167,13 +167,13 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ### Settings Panel (`⌘,` / `Ctrl+,`)
 - Tabs: Appearance, Kubernetes, Observability, Editor, Window
-- Live theme switching (10 themes, including four light palettes), glassmorphism toggles/sliders
+- Live theme switching (17 themes, including seven light palettes and eye-comfort options), glassmorphism toggles/sliders
 - Auto-refresh interval, watch mode, system namespaces
 - Prometheus/Loki auto-discovery + explicit URL overrides
 - Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
 - Window: remember state, fullscreen, traffic lights, transparent titlebar
 
-## Themes (10 built-in)
+## Themes (17 built-in)
 
 | Name | Serialized | Mood |
 |------|------------|------|
@@ -182,11 +182,18 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 | Catppuccin Latte | `CatppuccinLatte` | Soft warm light palette with mauve accent |
 | Solarized Light | `SolarizedLight` | Warm cream paper surfaces with teal accent |
 | GitHub Light | `GitHubLight` | Crisp white surfaces with Primer blue accent |
+| Parchment | `Parchment` | Warm, low-glare paper light with sage-green accent |
+| Sage Mist | `SageMist` | Desaturated green-grey light for calm reading |
+| High Contrast Light | `HighContrastLight` | Pure white, black text, electric blue accents |
 | Tokyo Night | `TokyoNight` | Deep navy, blue accent |
 | Catppuccin Mocha | `CatppuccinMocha` | Soft mauve dark palette |
 | Dracula | `Dracula` | Purple-tinted dark palette |
 | Nord | `Nord` | Arctic blue-grey palette |
+| Twilight Slate | `TwilightSlate` | Soft blue-grey dark with gentle contrast |
+| Cinder | `Cinder` | Warm dim charcoal with soft amber accents |
 | High Contrast | `HighContrast` | Maximum legibility, yellow accent |
+| High Contrast Blue | `HighContrastBlue` | Deep navy-black with bright sky accents |
+| Ember Contrast | `EmberContrast` | Warm near-black with vivid amber accents |
 
 ## Accessibility
 
