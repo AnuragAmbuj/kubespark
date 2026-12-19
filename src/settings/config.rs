@@ -108,11 +108,18 @@ pub enum Theme {
     CatppuccinLatte,
     SolarizedLight,
     GitHubLight,
+    HighContrastLight,
+    Parchment,
+    SageMist,
     TokyoNight,
     CatppuccinMocha,
     Dracula,
     Nord,
     HighContrast,
+    HighContrastBlue,
+    EmberContrast,
+    TwilightSlate,
+    Cinder,
 }
 
 impl Theme {
@@ -123,11 +130,18 @@ impl Theme {
             Theme::CatppuccinLatte,
             Theme::SolarizedLight,
             Theme::GitHubLight,
+            Theme::HighContrastLight,
+            Theme::Parchment,
+            Theme::SageMist,
             Theme::TokyoNight,
             Theme::CatppuccinMocha,
             Theme::Dracula,
             Theme::Nord,
             Theme::HighContrast,
+            Theme::HighContrastBlue,
+            Theme::EmberContrast,
+            Theme::TwilightSlate,
+            Theme::Cinder,
         ]
     }
 
@@ -138,18 +152,31 @@ impl Theme {
             Theme::CatppuccinLatte => "Catppuccin Latte",
             Theme::SolarizedLight => "Solarized Light",
             Theme::GitHubLight => "GitHub Light",
+            Theme::HighContrastLight => "High Contrast Light",
+            Theme::Parchment => "Parchment",
+            Theme::SageMist => "Sage Mist",
             Theme::TokyoNight => "Tokyo Night",
             Theme::CatppuccinMocha => "Catppuccin Mocha",
             Theme::Dracula => "Dracula",
             Theme::Nord => "Nord",
             Theme::HighContrast => "High Contrast",
+            Theme::HighContrastBlue => "High Contrast Blue",
+            Theme::EmberContrast => "Ember Contrast",
+            Theme::TwilightSlate => "Twilight Slate",
+            Theme::Cinder => "Cinder",
         }
     }
 
     pub fn is_light(&self) -> bool {
         matches!(
             self,
-            Theme::Light | Theme::CatppuccinLatte | Theme::SolarizedLight | Theme::GitHubLight
+            Theme::Light
+                | Theme::CatppuccinLatte
+                | Theme::SolarizedLight
+                | Theme::GitHubLight
+                | Theme::HighContrastLight
+                | Theme::Parchment
+                | Theme::SageMist
         )
     }
 }
@@ -302,8 +329,8 @@ mod tests {
     #[test]
     fn theme_catalog_includes_multiple_light_themes_with_distinct_names() {
         let themes = Theme::all();
-        assert_eq!(themes.len(), 10);
-        assert_eq!(themes.iter().filter(|t| t.is_light()).count(), 4);
+        assert_eq!(themes.len(), 17);
+        assert_eq!(themes.iter().filter(|t| t.is_light()).count(), 7);
         for theme in themes {
             assert!(
                 theme.is_light()
@@ -313,13 +340,16 @@ mod tests {
                             | Theme::CatppuccinLatte
                             | Theme::SolarizedLight
                             | Theme::GitHubLight
+                            | Theme::HighContrastLight
+                            | Theme::Parchment
+                            | Theme::SageMist
                     )
             );
         }
         let mut names: Vec<&str> = Theme::all().iter().map(|t| t.name()).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 10);
+        assert_eq!(names.len(), 17);
         let roundtrip: Theme =
             serde_json::from_str(&serde_json::to_string(&Theme::SolarizedLight).unwrap()).unwrap();
         assert_eq!(roundtrip, Theme::SolarizedLight);
