@@ -12,7 +12,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
   - Create (+) — opens Create Resources manifest editor
   - Namespace — cycles `All Namespaces` → specific namespace
   - Refresh — reloads current view
-  - Theme — cycles through 7 built-in themes
+  - Theme — cycles through 10 built-in themes
   - Settings (gear) — opens Settings panel (`⌘,` / `Ctrl+,`)
 
 ### Window Chrome
@@ -167,18 +167,21 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ### Settings Panel (`⌘,` / `Ctrl+,`)
 - Tabs: Appearance, Kubernetes, Observability, Editor, Window
-- Live theme switching (7 themes), glassmorphism toggles/sliders
+- Live theme switching (10 themes, including four light palettes), glassmorphism toggles/sliders
 - Auto-refresh interval, watch mode, system namespaces
 - Prometheus/Loki auto-discovery + explicit URL overrides
 - Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
 - Window: remember state, fullscreen, traffic lights, transparent titlebar
 
-## Themes (7 built-in)
+## Themes (10 built-in)
 
 | Name | Serialized | Mood |
 |------|------------|------|
 | Obsidian Dark | `Dark` | Default. Slate-950 OLED surfaces, green accent (`#22C55E`) |
 | Alabaster Light | `Light` | Light slate surfaces, same green accent |
+| Catppuccin Latte | `CatppuccinLatte` | Soft warm light palette with mauve accent |
+| Solarized Light | `SolarizedLight` | Warm cream paper surfaces with teal accent |
+| GitHub Light | `GitHubLight` | Crisp white surfaces with Primer blue accent |
 | Tokyo Night | `TokyoNight` | Deep navy, blue accent |
 | Catppuccin Mocha | `CatppuccinMocha` | Soft mauve dark palette |
 | Dracula | `Dracula` | Purple-tinted dark palette |

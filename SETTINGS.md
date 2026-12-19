@@ -13,7 +13,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
   - Enable/disable glassomorphism
   - Adjustable blur intensity (0-100)
   - Configurable glass opacity (0-1.0)
-- **Theme Selection**: Choose from 7 built-in themes (Obsidian Dark, Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast)
+- **Theme Selection**: Choose from 10 built-in themes (Obsidian Dark, Alabaster Light, Catppuccin Latte, Solarized Light, GitHub Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast), including four light palettes
 - **Typography**: Customize font sizes for UI and code elements
 - **Sidebar Configuration**: Toggle icons and adjust width (160-420px, persisted)
 - **Animations**: Control transitions and their duration (0-500ms)

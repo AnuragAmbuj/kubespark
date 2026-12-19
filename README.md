@@ -26,7 +26,7 @@
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
 - **Live cluster & app insight** — health gauges and workload charts, Prometheus RED metrics, Loki/OpenTelemetry events, and direct `/metrics` scrapes from annotated pods.
 - **Keyboard-first** — a command palette (Double Shift, or ⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
-- **Polished by default** — seven built-in themes, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, symbol-only toolbar and footer controls with descriptive tooltips, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
+- **Polished by default** — ten built-in themes including four light palettes, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, symbol-only toolbar and footer controls with descriptive tooltips, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
 
 ## Screenshots
 
@@ -76,7 +76,7 @@
 
 ### Command Palette & Themes
 - **Search palette** (double-tap Shift, or ⌘K / Ctrl+K) fuzzy-filters screens, actions, namespaces and contexts; navigate with ↑/↓, open with ↵, close with Esc.
-- **7 built-in themes**: Obsidian Dark (default, slate + green accent), Alabaster Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast. Switch from Settings or the toolbar theme button.
+- **10 built-in themes**: Obsidian Dark (default, slate + green accent), four light palettes (Alabaster Light, Catppuccin Latte, Solarized Light, GitHub Light), and Tokyo Night, Catppuccin Mocha, Dracula, Nord, High Contrast. Switch from Settings or the toolbar theme button.
 - **Settings panel** (⌘, / Ctrl+,): theme picker, translucent sidebar, sidebar icons, show system namespaces, auto-refresh interval, telemetry discovery/direct scraping and telemetry refresh interval; changes save automatically and **Reset to Defaults** restores everything.
 
 ## Getting Started
