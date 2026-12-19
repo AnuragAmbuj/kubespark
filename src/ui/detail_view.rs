@@ -321,7 +321,13 @@ impl DetailView {
             ));
         }
 
-        let mut action_row = div().flex().flex_wrap().items_center().gap_2();
+        let mut action_row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_center()
+            .w_full()
+            .gap_2();
 
         if resource.kind == ResourceKind::Pod {
             let pod_name = resource.name.clone();
