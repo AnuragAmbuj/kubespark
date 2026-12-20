@@ -59,6 +59,7 @@
           <a href="#providers">Any Cluster, Any Cloud</a>
           <a href="#metrics">Inline Metrics Sparklines</a>
           <a href="#browser">Resource Browser</a>
+          <a href="#platform">AI, GPU &amp; Platform Modules</a>
           <a href="#inspector">Inspector &amp; Logs</a>
           <a href="#actions">Admin Operations</a>
           <a href="#manifests">Manifest Editing</a>
@@ -126,6 +127,16 @@
           <p class="cap">Pods — sortable, resizable columns with fixed Name/Age, inline sparklines and alert pills</p>
           <img class="doc-shot" src="assets/screenshots/pods-context.jpg" alt="Pod row context menu with resource actions">
           <p class="cap">Right-click a row for Inspect, logs, exec, port-forward, Edit YAML and Delete actions</p>
+
+          <h2 id="platform">AI, GPU &amp; Platform Modules</h2>
+          <p>Optional modules are capability-gated from API group discovery and never shell out to <code>kubectl</code>, <code>helm</code>, <code>virtctl</code> or <code>hubble</code>. Everything goes through kubeconfig API calls, the Pod/Service <code>/metrics</code> proxy and ephemeral 127.0.0.1 port-forwards with drop cleanup and idle TTLs. Missing CRDs or 403 responses hide the related view/columns or show a subtle RBAC note without retry storms.</p>
+          <ul>
+            <li><strong>Accelerators</strong> — static NVIDIA/AMD/Intel/Habana GPU and MIG allocation, time-slicing labels, DRA v1/v1beta2/v1beta1 claims/slices/device classes and pending diagnosis, live DCGM exporter telemetry with circuit breakers, and an Idle GPU waste detector. Nodes &amp; Topology, Idle Waste and DRA Claims tabs; GPU columns appear in Pod/Node tables only when GPUs are present.</li>
+            <li><strong>Inference</strong> — vLLM, SGLang, Triton, TGI and Ollama detection from images/args/env plus LeaderWorkerSet, InferencePool/InferenceModel/InferenceObjective, KServe and Ray CRDs. Live KV-cache, queue depth and token-throughput telemetry; startup tracking for init weight downloads, PVCs and image pulls; one-click <strong>Smoke Test</strong> drawer with ephemeral port-forward, model discovery, streaming SSE TTFT/TPOT and Embeddings mode.</li>
+            <li><strong>Training</strong> — Kueue ClusterQueue quota bars and pending workload reasons; Volcano Queue/PodGroup; logical grouping for PyTorchJob, TrainJob, Ray, JobSet and Indexed Jobs; split Rank-0 log view with up to 16 prioritized worker streams and an error-filter toggle.</li>
+            <li><strong>Data &amp; Streaming, GitOps, VMs, Hubble</strong> — CloudNativePG and Strimzi grouping with role badges and dry-run/confirmation-gated safe actions; ArgoCD/Flux owner badges, YAML Drift Guard banner and reconcile/hard-refresh actions; KubeVirt lifecycle subresources, serial console stream and local VNC bridge; Cilium Hubble gRPC flow table over a port-forward with client-side DROPPED filter.</li>
+          </ul>
+          <p><strong>Read-only mode</strong> in Settings blocks mutating actions. New API mutations run server-side <code>?dryRun=All</code> first and present a human-readable summary in the confirmation modal before the live request.</p>
 
           <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
           <p>Selecting any row opens a right-hand inspector with four tabs:</p>

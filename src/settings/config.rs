@@ -210,6 +210,7 @@ impl Theme {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct KubernetesSettings {
     /// Auto-refresh interval in seconds (0 = disabled)
     pub auto_refresh_interval: u64,
@@ -237,6 +238,18 @@ pub struct KubernetesSettings {
 
     /// Enable event notifications
     pub enable_notifications: bool,
+
+    /// Global read-only lock: disables every mutating action.
+    pub read_only: bool,
+
+    /// Idle GPU detector threshold percentage.
+    pub gpu_idle_threshold_pct: f32,
+
+    /// Idle GPU detector duration in minutes.
+    pub gpu_idle_duration_minutes: u64,
+
+    /// Run the GPU idle detector in the background even when not on the view.
+    pub background_gpu_watcher: bool,
 }
 
 impl Default for KubernetesSettings {
@@ -251,6 +264,10 @@ impl Default for KubernetesSettings {
             context: String::new(),
             show_metrics: true,
             enable_notifications: true,
+            read_only: false,
+            gpu_idle_threshold_pct: 5.0,
+            gpu_idle_duration_minutes: 15,
+            background_gpu_watcher: false,
         }
     }
 }

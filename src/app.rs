@@ -1,3 +1,31 @@
+use crate::core::capabilities::{CapabilityRegistry, ClusterCapabilities};
+use crate::modules::extensions::databases::{
+    cnpg_backup_manifest, cnpg_reload_patch, CnpgClusterInfo,
+};
+use crate::modules::extensions::gitops::{
+    argocd_hard_refresh_patch, flux_reconcile_patch, FluxKind, GitOpsIndex, GitOpsOwner, GitOpsTool,
+};
+use crate::modules::extensions::hubble::{
+    flow_to_row, FlowBuffer, HubbleFilter, HubbleFlowSession, HUBBLE_FLOW_BUFFER_CAP,
+};
+use crate::modules::extensions::kubevirt::{
+    connect_serial_console, start_vnc_bridge, vm_action_request, VirtualMachineInfo, VmAction,
+    VncBridgeGuard,
+};
+use crate::modules::inference::detector::InferenceWorkload;
+use crate::modules::inference::smoke_test::{
+    open_smoke_session, run_chat_smoke_test, run_embeddings_smoke_test, SmokeTestResult,
+    SmokeTestSession,
+};
+use crate::modules::snapshot::{
+    collect_gpu_table_snapshot, fetch_gitops_index, ExtensionCollector, ExtensionSnapshot,
+    ExtensionViewKind, GpuTableSnapshot,
+};
+use crate::modules::training::grouping::TrainingJobGroup;
+use crate::modules::training::rank_logs::{
+    select_worker_streams, WorkerCandidate, MAX_WORKER_STREAMS,
+};
+use crate::ui::views::{render_extension_view, ExtensionViewActions};
 use futures::channel::oneshot;
 use gpui::component::input::{Editor, EditorState, Input, InputEvent, InputState};
 use gpui::component::table::{ColumnSort, TableEvent, TableState};
@@ -104,6 +132,20 @@ pub struct KubeSparkApp {
     port_forwards: Vec<PortForwardSession>,
     observability: ObservabilitySnapshot,
     observability_loading: bool,
+    capability_registry: CapabilityRegistry,
+    extension_snapshot: ExtensionSnapshot,
+    extension_snapshot_loading: bool,
+    extension_view_task: Option<Task<()>>,
+    extension_tab: usize,
+    gitops_index: GitOpsIndex,
+    hubble_flow_task: Option<Task<()>>,
+    hubble_flows: FlowBuffer,
+    hubble_status: Option<String>,
+    hubble_error: Option<String>,
+    hubble_dropped_only: bool,
+    smoke_prompt_input: Entity<InputState>,
+    background_gpu_task: Option<Task<()>>,
+    gpu_table_snapshot: GpuTableSnapshot,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +168,10 @@ enum Overlay {
     Catalog(CatalogBrowser),
     Palette(CommandPalette),
     CloudConnect(CloudConnect),
+    SmokeTest(SmokeTestPanel),
+    RankLogs(RankLogsPanel),
+    SerialConsole(SerialConsolePanel),
+    VncBridge(VncBridgePanel),
 }
 
 impl Overlay {
@@ -141,6 +187,10 @@ impl Overlay {
             Overlay::Catalog(editor) => Some(editor.id),
             Overlay::Palette(editor) => Some(editor.id),
             Overlay::CloudConnect(editor) => Some(editor.id),
+            Overlay::SmokeTest(editor) => Some(editor.id),
+            Overlay::RankLogs(editor) => Some(editor.id),
+            Overlay::SerialConsole(editor) => Some(editor.id),
+            Overlay::VncBridge(editor) => Some(editor.id),
         }
     }
 }
@@ -155,6 +205,7 @@ struct ManifestEditor {
     delete_armed: bool,
     message: Option<String>,
     error: Option<String>,
+    gitops_owner: Option<GitOpsOwner>,
 }
 
 struct ScaleEditor {
@@ -326,6 +377,62 @@ struct ConfirmDialog {
 #[derive(Clone)]
 enum PendingCommand {
     Drain(ResourceItem),
+    Api(ApiMutation),
+}
+
+#[derive(Clone)]
+struct ApiMutation {
+    summary: String,
+    method: String,
+    path: String,
+    body: Option<serde_json::Value>,
+    content_type: String,
+}
+
+struct SmokeTestPanel {
+    id: u64,
+    workload: InferenceWorkload,
+    status: String,
+    session: Option<SmokeTestSession>,
+    models: Vec<String>,
+    selected_model: usize,
+    mode_chat: bool,
+    is_busy: bool,
+    result: Option<SmokeTestResult>,
+    error: Option<String>,
+}
+
+struct RankLogsPanel {
+    id: u64,
+    group: TrainingJobGroup,
+    status: String,
+    coordinator_pod: Option<String>,
+    coordinator_lines: Vec<String>,
+    worker_lines: Vec<(usize, String, String)>,
+    errors_only: bool,
+    banner: Option<String>,
+    is_loading: bool,
+    error: Option<String>,
+}
+
+struct SerialConsolePanel {
+    id: u64,
+    vm_name: String,
+    namespace: String,
+    lines: Vec<String>,
+    status: String,
+    error: Option<String>,
+    task: Option<Task<()>>,
+}
+
+struct VncBridgePanel {
+    id: u64,
+    vm_name: String,
+    namespace: String,
+    url: Option<String>,
+    error: Option<String>,
+    guard: Option<VncBridgeGuard>,
+    task: Option<Task<()>>,
 }
 
 impl KubeSparkApp {
@@ -435,6 +542,8 @@ impl KubeSparkApp {
                         app.start_overview_watcher(cx);
                         app.start_cluster_events_watcher(cx);
                         app.start_observability_watcher(cx);
+                        app.start_capability_discovery(cx);
+                        app.ensure_background_gpu_watcher(cx);
                         cx.notify();
                     });
                 }
@@ -526,6 +635,11 @@ impl KubeSparkApp {
             cx.new(|cx| InputState::new(window, cx).placeholder("Google Cloud project (optional)"));
         let cloud_resource_group_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Azure resource group"));
+        let smoke_prompt_input = cx.new(|cx| {
+            let mut state = InputState::new(window, cx).placeholder("Ask the model something…");
+            state.set_value("Say hello in one short sentence.", window, cx);
+            state
+        });
 
         let filter_subscription = cx.subscribe(&filter, |this, _input, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -773,6 +887,20 @@ impl KubeSparkApp {
             port_forwards: Vec::new(),
             observability: ObservabilitySnapshot::default(),
             observability_loading: false,
+            capability_registry: CapabilityRegistry::empty(),
+            extension_snapshot: ExtensionSnapshot::default(),
+            extension_snapshot_loading: false,
+            extension_view_task: None,
+            extension_tab: 0,
+            gitops_index: GitOpsIndex::new(),
+            hubble_flow_task: None,
+            hubble_flows: FlowBuffer::new(HUBBLE_FLOW_BUFFER_CAP),
+            hubble_status: None,
+            hubble_error: None,
+            hubble_dropped_only: false,
+            smoke_prompt_input,
+            background_gpu_task: None,
+            gpu_table_snapshot: GpuTableSnapshot::default(),
         }
     }
 
@@ -790,6 +918,9 @@ impl KubeSparkApp {
         // Drop watch streams and log handles to cancel them
         self.watch_streams.clear();
         self.log_follow_handles.clear();
+        self.extension_view_task = None;
+        self.hubble_flow_task = None;
+        self.background_gpu_task = None;
 
         info!("Application cleanup complete, quitting...");
     }
@@ -939,8 +1070,18 @@ impl KubeSparkApp {
                                     app.start_resource_watcher(kind, cx);
                                 }
                                 ActiveView::Logs(_) => {}
+                                ActiveView::Accelerators
+                                | ActiveView::Inference
+                                | ActiveView::Training
+                                | ActiveView::Data
+                                | ActiveView::VirtualMachines => {
+                                    if let Some(kind) = app.active_view.extension_kind() {
+                                        app.start_extension_watcher(kind, cx);
+                                    }
+                                }
                             }
                             app.start_observability_watcher(cx);
+                            app.start_capability_discovery(cx);
                             app.refresh(cx);
                             cx.notify();
                         });
@@ -971,10 +1112,14 @@ impl KubeSparkApp {
         self.selected_resource = None;
         self.show_detail = false;
         self.stop_watchers();
+        let is_gpu_table = matches!(kind, ResourceKind::Node | ResourceKind::Pod);
         self.sync_resource_table(cx);
         self.refresh(cx);
         self.start_resource_watcher(kind, cx);
         self.start_observability_watcher(cx);
+        if is_gpu_table {
+            self.refresh_gpu_table_snapshot(cx);
+        }
     }
 
     pub fn select_dashboard(&mut self, cx: &mut Context<Self>) {
@@ -1182,6 +1327,10 @@ impl KubeSparkApp {
     pub fn manual_refresh(&mut self, cx: &mut Context<Self>) {
         self.refresh(cx);
         self.refresh_observability_once(cx);
+        self.start_capability_discovery(cx);
+        if let Some(kind) = self.active_view.extension_kind() {
+            self.start_extension_watcher(kind, cx);
+        }
     }
 
     pub fn close_detail(&mut self, cx: &mut Context<Self>) {
@@ -1189,6 +1338,10 @@ impl KubeSparkApp {
         self.selected_resource = None;
         self.pending_delete = None;
         self.is_deleting = false;
+        self.stop_hubble_flows();
+        if self.inspector_tab == InspectorTab::NetworkFlows {
+            self.inspector_tab = InspectorTab::Summary;
+        }
         self.resource_table.update(cx, |state, cx| {
             state.delegate_mut().set_selected_key(None);
             if state.selected_row().is_some() {
@@ -1200,6 +1353,11 @@ impl KubeSparkApp {
     fn stop_watchers(&mut self) {
         self.watch_streams.clear();
         self.log_follow_handles.clear();
+        self.extension_view_task = None;
+        self.hubble_flow_task = None;
+        self.hubble_status = None;
+        self.hubble_error = None;
+        self.hubble_flows.clear();
     }
 
     fn start_resource_watcher(&mut self, kind: ResourceKind, cx: &mut Context<Self>) {
@@ -1548,6 +1706,19 @@ impl KubeSparkApp {
                 }
             }
         });
+        if self.inspector_tab == InspectorTab::NetworkFlows {
+            if let Some(resource) = self.selected_resource.clone() {
+                if resource.kind == ResourceKind::Pod
+                    && self
+                        .capability_registry
+                        .has(ClusterCapabilities::CILIUM_HUBBLE)
+                {
+                    self.start_hubble_flows(&resource, cx);
+                } else {
+                    self.stop_hubble_flows();
+                }
+            }
+        }
         cx.notify();
     }
 
@@ -1603,8 +1774,10 @@ impl KubeSparkApp {
             .map(ResourceKey::from_resource);
         let is_loading = self.is_loading;
         let has_query = !query.is_empty();
+        let gpu_snapshot = self.gpu_table_snapshot.clone();
         self.resource_table.update(cx, |state, cx| {
             state.delegate_mut().set_selected_key(selected_key.clone());
+            state.delegate_mut().set_gpu_snapshot(gpu_snapshot);
             let columns_changed = state.delegate_mut().sync_data(
                 Some(kind),
                 show_metric_columns,
@@ -1763,6 +1936,1119 @@ impl KubeSparkApp {
         .detach();
     }
 
+    fn is_read_only(&self) -> bool {
+        self.settings_manager.get_settings().kubernetes.read_only
+    }
+
+    fn read_only_guard(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.is_read_only() {
+            self.last_error = Some("Read-only mode enabled.".to_string());
+            cx.notify();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn refresh_gpu_table_snapshot(&mut self, cx: &mut Context<Self>) {
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let Ok(client) = client.get_client().await else {
+                return;
+            };
+            let snapshot = collect_gpu_table_snapshot(&client).await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if !matches!(
+                    app.active_view,
+                    ActiveView::Resources(ResourceKind::Node)
+                        | ActiveView::Resources(ResourceKind::Pod)
+                ) {
+                    return;
+                }
+                app.gpu_table_snapshot = snapshot;
+                app.sync_resource_table(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_background_gpu_watcher(&mut self, cx: &mut Context<Self>) {
+        self.background_gpu_task = None;
+        let settings = self.settings_manager.get_settings().kubernetes;
+        if !settings.background_gpu_watcher {
+            return;
+        }
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let registry = self.capability_registry.clone();
+        let waste_config = crate::modules::gpu::waste::WasteConfig {
+            idle_threshold_pct: settings.gpu_idle_threshold_pct.clamp(0.0, 100.0),
+            idle_duration: std::time::Duration::from_secs(
+                settings.gpu_idle_duration_minutes.max(1).saturating_mul(60),
+            ),
+        };
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let Ok(client) = client.get_client().await else {
+                return;
+            };
+            let mut collector = ExtensionCollector::new(client, registry, None, waste_config);
+            loop {
+                if !weak
+                    .update(cx, |app, _| {
+                        app.context_generation == generation
+                            && app
+                                .settings_manager
+                                .get_settings()
+                                .kubernetes
+                                .background_gpu_watcher
+                    })
+                    .unwrap_or(false)
+                {
+                    break;
+                }
+                let snapshot = collector.collect(ExtensionViewKind::Accelerators).await;
+                let keep_going = weak
+                    .update(cx, |app, cx| {
+                        if app.context_generation != generation
+                            || !app
+                                .settings_manager
+                                .get_settings()
+                                .kubernetes
+                                .background_gpu_watcher
+                        {
+                            return false;
+                        }
+                        if app.active_view.extension_kind() != Some(ExtensionViewKind::Accelerators)
+                        {
+                            let kind = app.extension_snapshot.kind;
+                            app.extension_snapshot.accelerator = snapshot.accelerator;
+                            app.extension_snapshot.kind = kind;
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            }
+        });
+        self.background_gpu_task = Some(task);
+    }
+
+    fn start_capability_discovery(&mut self, cx: &mut Context<Self>) {
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let namespace = self.selected_namespace.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let registry = match client.get_client().await {
+                Ok(client) => CapabilityRegistry::discover(&client, namespace.as_deref()).await,
+                Err(error) => {
+                    let mut registry = CapabilityRegistry::empty();
+                    registry.last_error = Some(error.to_string());
+                    registry
+                }
+            };
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                app.capability_registry = registry;
+                if let Some(kind) = app.active_view.extension_kind() {
+                    app.start_extension_watcher(kind, cx);
+                }
+                app.ensure_background_gpu_watcher(cx);
+                app.refresh_gitops_index(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn refresh_gitops_index(&mut self, cx: &mut Context<Self>) {
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let registry = self.capability_registry.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            if let Ok(client) = client.get_client().await {
+                let index = fetch_gitops_index(&client, &registry).await;
+                let _ = weak.update(cx, |app, cx| {
+                    if app.context_generation != generation {
+                        return;
+                    }
+                    app.gitops_index = index;
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn select_extension_view(&mut self, view: ActiveView, cx: &mut Context<Self>) {
+        let Some(kind) = view.extension_kind() else {
+            return;
+        };
+        self.active_view = view;
+        self.close_detail(cx);
+        self.close_overlay();
+        self.stop_watchers();
+        self.extension_snapshot = ExtensionSnapshot::default();
+        self.extension_snapshot.kind = Some(kind);
+        self.extension_snapshot_loading = true;
+        self.extension_tab = 0;
+        cx.notify();
+        self.start_extension_watcher(kind, cx);
+    }
+
+    fn start_extension_watcher(&mut self, kind: ExtensionViewKind, cx: &mut Context<Self>) {
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let registry = self.capability_registry.clone();
+        let namespace = self.selected_namespace.clone();
+        let settings = self.settings_manager.get_settings().kubernetes;
+        let waste_config = crate::modules::gpu::waste::WasteConfig {
+            idle_threshold_pct: settings.gpu_idle_threshold_pct.clamp(0.0, 100.0),
+            idle_duration: std::time::Duration::from_secs(
+                settings.gpu_idle_duration_minutes.max(1).saturating_mul(60),
+            ),
+        };
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let Ok(client) = client.get_client().await else {
+                let _ = weak.update(cx, |app, cx| {
+                    if app.context_generation == generation {
+                        app.extension_snapshot_loading = false;
+                        app.extension_snapshot
+                            .errors
+                            .push("Not connected to Kubernetes".into());
+                        cx.notify();
+                    }
+                });
+                return;
+            };
+            let mut collector = ExtensionCollector::new(client, registry, namespace, waste_config);
+            loop {
+                let snapshot = collector.collect(kind).await;
+                let updated = weak
+                    .update(cx, |app, cx| {
+                        if app.context_generation != generation
+                            || app.active_view.extension_kind() != Some(kind)
+                        {
+                            return false;
+                        }
+                        app.extension_snapshot = snapshot;
+                        app.extension_snapshot_loading = false;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !updated {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            }
+        });
+        self.extension_view_task = Some(task);
+    }
+
+    fn render_extension_screen(
+        &mut self,
+        kind: ExtensionViewKind,
+        colors: &ThemeColors,
+        glass_style: GlassStyle,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let actions = self.extension_actions(cx);
+        let snapshot = if self.extension_snapshot.kind == Some(kind) {
+            Some(&self.extension_snapshot)
+        } else {
+            None
+        };
+        render_extension_view(
+            kind,
+            self.capability_registry.capabilities,
+            self.extension_tab,
+            snapshot,
+            self.extension_snapshot_loading,
+            self.is_read_only(),
+            colors,
+            glass_style,
+            &actions,
+        )
+    }
+
+    fn gitops_owner_for_resource(&self, resource: &ResourceItem) -> Option<GitOpsOwner> {
+        let meta = resource.metadata.get("metadata")?;
+        let meta = serde_json::from_value::<
+            k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta,
+        >(meta.clone())
+        .ok()?;
+        self.gitops_index.lookup(&meta)
+    }
+
+    fn gitops_owner_for_selected(&self) -> Option<GitOpsOwner> {
+        self.selected_resource
+            .as_ref()
+            .and_then(|resource| self.gitops_owner_for_resource(resource))
+    }
+
+    fn extension_actions(&self, cx: &mut Context<Self>) -> ExtensionViewActions {
+        let weak = cx.entity().downgrade();
+        let on_select_tab = {
+            let weak = weak.clone();
+            Rc::new(move |tab: usize, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.extension_tab = tab;
+                    cx.notify();
+                });
+            })
+        };
+        let on_smoke_test = {
+            let weak = weak.clone();
+            Rc::new(
+                move |workload: InferenceWorkload, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.open_smoke_test(workload, cx);
+                    });
+                },
+            )
+        };
+        let on_rank_logs = {
+            let weak = weak.clone();
+            Rc::new(
+                move |group: TrainingJobGroup, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.open_rank_logs(group, cx);
+                    });
+                },
+            )
+        };
+        let on_cnpg_backup = {
+            let weak = weak.clone();
+            Rc::new(
+                move |cluster: CnpgClusterInfo, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.request_cnpg_backup(cluster, cx);
+                    });
+                },
+            )
+        };
+        let on_cnpg_reload = {
+            let weak = weak.clone();
+            Rc::new(
+                move |cluster: CnpgClusterInfo, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.request_cnpg_reload(cluster, cx);
+                    });
+                },
+            )
+        };
+        let on_vm_action = {
+            let weak = weak.clone();
+            Rc::new(
+                move |vm: VirtualMachineInfo,
+                      action: VmAction,
+                      _window: &mut Window,
+                      cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.request_vm_action(vm, action, cx);
+                    });
+                },
+            )
+        };
+        let on_vm_serial = {
+            let weak = weak.clone();
+            Rc::new(
+                move |vm: VirtualMachineInfo, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.open_serial_console(vm, cx);
+                    });
+                },
+            )
+        };
+        let on_vm_vnc = {
+            let weak = weak.clone();
+            Rc::new(
+                move |vm: VirtualMachineInfo, _window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.open_vnc_bridge(vm, cx);
+                    });
+                },
+            )
+        };
+        ExtensionViewActions {
+            on_select_tab,
+            on_smoke_test,
+            on_rank_logs,
+            on_cnpg_backup,
+            on_cnpg_reload,
+            on_vm_action,
+            on_vm_serial,
+            on_vm_vnc,
+        }
+    }
+
+    fn open_smoke_test(&mut self, workload: InferenceWorkload, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::SmokeTest(SmokeTestPanel {
+            id,
+            workload: workload.clone(),
+            status: "Connecting via ephemeral port-forward…".to_string(),
+            session: None,
+            models: Vec::new(),
+            selected_model: 0,
+            mode_chat: true,
+            is_busy: false,
+            result: None,
+            error: None,
+        });
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = match client.get_client().await {
+                Ok(client) => {
+                    open_smoke_session(
+                        client,
+                        &workload.namespace,
+                        &workload.pod,
+                        workload.api_port,
+                        std::time::Duration::from_secs(5),
+                    )
+                    .await
+                }
+                Err(error) => Err(error),
+            };
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if let Overlay::SmokeTest(panel) = &mut app.overlay {
+                    if panel.id != id {
+                        return;
+                    }
+                    match result {
+                        Ok(session) => {
+                            panel.models = session.models.clone();
+                            panel.session = Some(session);
+                            panel.selected_model = 0;
+                            panel.status = "Connected".to_string();
+                            panel.error = None;
+                        }
+                        Err(error) => {
+                            panel.status = "Connection failed".to_string();
+                            panel.error = Some(format!("{error:#}"));
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn cycle_smoke_model(&mut self, cx: &mut Context<Self>) {
+        if let Overlay::SmokeTest(panel) = &mut self.overlay {
+            if !panel.models.is_empty() {
+                panel.selected_model = (panel.selected_model + 1) % panel.models.len();
+            }
+            cx.notify();
+        }
+    }
+
+    fn toggle_smoke_mode(&mut self, cx: &mut Context<Self>) {
+        if let Overlay::SmokeTest(panel) = &mut self.overlay {
+            panel.mode_chat = !panel.mode_chat;
+            panel.result = None;
+            panel.error = None;
+            cx.notify();
+        }
+    }
+
+    fn run_smoke_test(&mut self, cx: &mut Context<Self>) {
+        let prompt = self.smoke_prompt_input.read(cx).value().to_string();
+        let generation = self.context_generation;
+        let (id, base_url, model, mode_chat) = match &mut self.overlay {
+            Overlay::SmokeTest(panel) => {
+                if panel.is_busy {
+                    return;
+                }
+                let Some(session) = panel.session.as_ref() else {
+                    panel.error = Some("Not connected to the inference endpoint yet.".into());
+                    cx.notify();
+                    return;
+                };
+                let model = panel
+                    .models
+                    .get(panel.selected_model)
+                    .cloned()
+                    .or_else(|| panel.workload.model.clone())
+                    .unwrap_or_else(|| "default".to_string());
+                panel.is_busy = true;
+                panel.error = None;
+                panel.result = None;
+                panel.status = "Running request…".to_string();
+                (panel.id, session.base_url.clone(), model, panel.mode_chat)
+            }
+            _ => return,
+        };
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = if mode_chat {
+                run_chat_smoke_test(
+                    &base_url,
+                    &model,
+                    &prompt,
+                    Some(256),
+                    std::time::Duration::from_secs(30),
+                )
+                .await
+                .map_err(|error| format!("{error:#}"))
+            } else {
+                run_embeddings_smoke_test(
+                    &base_url,
+                    &model,
+                    &prompt,
+                    std::time::Duration::from_secs(30),
+                )
+                .await
+                .map_err(|error| format!("{error:#}"))
+            };
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if let Overlay::SmokeTest(panel) = &mut app.overlay {
+                    if panel.id != id {
+                        return;
+                    }
+                    panel.is_busy = false;
+                    match result {
+                        Ok(result) => {
+                            panel.status = "Completed".to_string();
+                            panel.result = Some(result);
+                        }
+                        Err(error) => {
+                            panel.status = "Request failed".to_string();
+                            panel.error = Some(error);
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn open_rank_logs(&mut self, group: TrainingJobGroup, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::RankLogs(RankLogsPanel {
+            id,
+            group: group.clone(),
+            status: "Loading logs…".to_string(),
+            coordinator_pod: group.rank0_pod.clone(),
+            coordinator_lines: Vec::new(),
+            worker_lines: Vec::new(),
+            errors_only: true,
+            banner: None,
+            is_loading: true,
+            error: None,
+        });
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let Ok(client) = client.get_client().await else {
+                let _ = weak.update(cx, |app, cx| {
+                    if let Overlay::RankLogs(panel) = &mut app.overlay {
+                        if panel.id == id {
+                            panel.is_loading = false;
+                            panel.error = Some("Not connected to Kubernetes".into());
+                        }
+                    }
+                    cx.notify();
+                });
+                return;
+            };
+            let pods_api: kube::Api<k8s_openapi::api::core::v1::Pod> =
+                kube::Api::namespaced(client.clone(), &group.namespace);
+            let pods = pods_api
+                .list(&kube::api::ListParams::default())
+                .await
+                .map(|list| list.items)
+                .unwrap_or_default();
+            let status_map: std::collections::HashMap<
+                String,
+                (Option<String>, Option<String>, i32),
+            > = pods
+                .iter()
+                .filter_map(|pod| {
+                    let name = pod.metadata.name.clone()?;
+                    let status = pod.status.as_ref();
+                    let phase = status.and_then(|status| status.phase.clone());
+                    let waiting = status
+                        .and_then(|status| status.container_statuses.as_ref())
+                        .and_then(|containers| {
+                            containers.iter().find_map(|container| {
+                                container.state.as_ref()?.waiting.as_ref()?.reason.clone()
+                            })
+                        });
+                    let restarts = status
+                        .and_then(|status| status.container_statuses.as_ref())
+                        .map(|containers| containers.iter().map(|c| c.restart_count).sum())
+                        .unwrap_or(0);
+                    Some((name, (phase, waiting, restarts)))
+                })
+                .collect();
+            let rank0 = group
+                .rank0_pod
+                .clone()
+                .or_else(|| group.pod_names.first().cloned());
+            let mut candidates = Vec::new();
+            for (index, pod_name) in group.pod_names.iter().enumerate() {
+                if Some(pod_name) == rank0.as_ref() {
+                    continue;
+                }
+                let (phase, waiting_reason, restarts) =
+                    status_map.get(pod_name).cloned().unwrap_or((None, None, 0));
+                candidates.push(WorkerCandidate {
+                    rank: index,
+                    pod_name: pod_name.clone(),
+                    phase,
+                    waiting_reason,
+                    restarts,
+                });
+            }
+            let selection = select_worker_streams(&candidates, MAX_WORKER_STREAMS);
+            let selection_banner = selection.banner.clone();
+            let coordinator_pod = rank0.clone();
+            let coordinator_lines = if let Some(pod) = &rank0 {
+                pods_api
+                    .logs(
+                        pod,
+                        &kube::api::LogParams {
+                            tail_lines: Some(500),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .map(|text| text.lines().map(str::to_string).collect())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let log_futures = selection.selected.into_iter().map(|worker| {
+                let api = pods_api.clone();
+                async move {
+                    let lines = api
+                        .logs(
+                            &worker.pod_name,
+                            &kube::api::LogParams {
+                                tail_lines: Some(500),
+                                ..Default::default()
+                            },
+                        )
+                        .await
+                        .map(|text| text.lines().map(str::to_string).collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    (worker.rank, worker.pod_name, lines)
+                }
+            });
+            let results = futures::future::join_all(log_futures).await;
+            let mut worker_lines = Vec::new();
+            for (rank, pod, lines) in results {
+                for line in lines {
+                    worker_lines.push((rank, pod.clone(), line));
+                }
+            }
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if let Overlay::RankLogs(panel) = &mut app.overlay {
+                    if panel.id != id {
+                        return;
+                    }
+                    panel.is_loading = false;
+                    panel.coordinator_pod = coordinator_pod;
+                    panel.coordinator_lines = coordinator_lines;
+                    panel.worker_lines = worker_lines;
+                    panel.banner = selection_banner;
+                    panel.status = format!(
+                        "{} coordinator lines · {} worker lines",
+                        panel.coordinator_lines.len(),
+                        panel.worker_lines.len()
+                    );
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn request_api_mutation(
+        &mut self,
+        title: String,
+        confirm_label: String,
+        mutation: ApiMutation,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_read_only() {
+            self.last_error = Some("Read-only mode enabled.".to_string());
+            cx.notify();
+            return;
+        }
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        let summary = mutation.summary.clone();
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let dry_run = send_kube_request(
+                    &client,
+                    &mutation.method,
+                    &mutation.path,
+                    mutation.body.as_ref(),
+                    &mutation.content_type,
+                    true,
+                )
+                .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation {
+                        return;
+                    }
+                    if app.is_read_only() {
+                        app.last_error = Some("Read-only mode enabled.".to_string());
+                        cx.notify();
+                        return;
+                    }
+                    match dry_run {
+                        Ok(response) => {
+                            let message = if response.trim().is_empty() {
+                                summary.clone()
+                            } else {
+                                format!("{summary}\n\nDry-run response: {}", response.trim())
+                            };
+                            app.open_api_confirmation(title.clone(), confirm_label.clone(), message, mutation.clone(), cx);
+                        }
+                        Err(error) if dry_run_unsupported(&error) => {
+                            let message = format!(
+                                "{summary}\n\nServer-side dry-run is not supported by this endpoint; the confirmation above still applies."
+                            );
+                            app.open_api_confirmation(title.clone(), confirm_label.clone(), message, mutation.clone(), cx);
+                        }
+                        Err(error) => {
+                            app.last_error = Some(format!("Dry-run failed: {error}"));
+                            cx.notify();
+                        }
+                    }
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn open_api_confirmation(
+        &mut self,
+        title: String,
+        confirm_label: String,
+        message: String,
+        mutation: ApiMutation,
+        cx: &mut Context<Self>,
+    ) {
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::Confirm(ConfirmDialog {
+            id,
+            focus: self.overlay_focus.clone(),
+            title,
+            message,
+            confirm_label,
+            command: PendingCommand::Api(mutation),
+            is_busy: false,
+            error: None,
+        });
+        cx.notify();
+    }
+
+    fn request_cnpg_backup(&mut self, cluster: CnpgClusterInfo, cx: &mut Context<Self>) {
+        let manifest = cnpg_backup_manifest(&cluster.name, &cluster.namespace);
+        let mutation = ApiMutation {
+            summary: format!(
+                "Create an on-demand CloudNativePG Backup for cluster {}/{}.",
+                cluster.namespace, cluster.name
+            ),
+            method: "POST".to_string(),
+            path: format!(
+                "/apis/postgresql.cnpg.io/v1/namespaces/{}/backups",
+                cluster.namespace
+            ),
+            body: Some(manifest),
+            content_type: "application/json".to_string(),
+        };
+        self.request_api_mutation(
+            format!("Backup {}", cluster.name),
+            "Create Backup".to_string(),
+            mutation,
+            cx,
+        );
+    }
+
+    fn request_cnpg_reload(&mut self, cluster: CnpgClusterInfo, cx: &mut Context<Self>) {
+        let timestamp = chrono::Utc::now().to_rfc3339();
+        let mutation = ApiMutation {
+            summary: format!(
+                "Annotate CloudNativePG cluster {}/{} with cnpg.io/reloadedAt={timestamp} to reload configuration.",
+                cluster.namespace, cluster.name
+            ),
+            method: "PATCH".to_string(),
+            path: format!(
+                "/apis/postgresql.cnpg.io/v1/namespaces/{}/clusters/{}",
+                cluster.namespace, cluster.name
+            ),
+            body: Some(cnpg_reload_patch(&timestamp)),
+            content_type: "application/merge-patch+json".to_string(),
+        };
+        self.request_api_mutation(
+            format!("Reload {}", cluster.name),
+            "Reload Config".to_string(),
+            mutation,
+            cx,
+        );
+    }
+
+    fn request_gitops_reconcile(&mut self, owner: GitOpsOwner, cx: &mut Context<Self>) {
+        let Some(namespace) = owner.namespace.clone() else {
+            self.last_error = Some("GitOps owner has no namespace.".into());
+            cx.notify();
+            return;
+        };
+        let timestamp = chrono::Utc::now().to_rfc3339();
+        let (title, path, body) = match owner.tool {
+            GitOpsTool::ArgoCD => (
+                format!("Hard Refresh {}", owner.name),
+                format!(
+                    "/apis/argoproj.io/v1alpha1/namespaces/{namespace}/applications/{}",
+                    owner.name
+                ),
+                argocd_hard_refresh_patch(),
+            ),
+            GitOpsTool::Flux => {
+                let kind = owner.resource_kind.unwrap_or(FluxKind::Kustomization);
+                let (group, version, plural) = match kind {
+                    FluxKind::Kustomization => {
+                        ("kustomize.toolkit.fluxcd.io", "v1", "kustomizations")
+                    }
+                    FluxKind::HelmRelease => ("helm.toolkit.fluxcd.io", "v2", "helmreleases"),
+                };
+                (
+                    format!("Reconcile {} {}", kind.label(), owner.name),
+                    format!(
+                        "/apis/{group}/{version}/namespaces/{namespace}/{plural}/{}",
+                        owner.name
+                    ),
+                    flux_reconcile_patch(&timestamp),
+                )
+            }
+        };
+        let mutation = ApiMutation {
+            summary: format!(
+                "Request {} for {} '{}' in namespace {}. This only asks the GitOps controller to reconcile sooner; it does not modify the application spec.",
+                if owner.tool == GitOpsTool::ArgoCD { "a hard refresh" } else { "reconciliation" },
+                owner.tool.label(),
+                owner.name,
+                namespace
+            ),
+            method: "PATCH".into(),
+            path,
+            body: Some(body),
+            content_type: "application/merge-patch+json".into(),
+        };
+        self.request_api_mutation(title, "Confirm".into(), mutation, cx);
+    }
+
+    fn request_vm_action(
+        &mut self,
+        vm: VirtualMachineInfo,
+        action: VmAction,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_read_only() {
+            self.last_error = Some("Read-only mode enabled.".to_string());
+            cx.notify();
+            return;
+        }
+        let request = vm_action_request(action, &vm.namespace, &vm.name, vm.vmi_name.as_deref());
+        let summary = format!(
+            "KubeVirt {} action on {}/{} ({}).",
+            action.label(),
+            vm.namespace,
+            vm.name,
+            vm.printable_status
+        );
+        let mutation = ApiMutation {
+            summary,
+            method: request.method,
+            path: request.path,
+            body: request.body,
+            content_type: "application/json".into(),
+        };
+        self.request_api_mutation(
+            format!("{} {}", action.label(), vm.name),
+            format!("Confirm {}", action.label()),
+            mutation,
+            cx,
+        );
+    }
+
+    fn open_serial_console(&mut self, vm: VirtualMachineInfo, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        let namespace = vm.namespace.clone();
+        let vmi_name = vm.vmi_name.clone().unwrap_or_else(|| vm.name.clone());
+        self.overlay = Overlay::SerialConsole(SerialConsolePanel {
+            id,
+            vm_name: vm.name.clone(),
+            namespace: namespace.clone(),
+            lines: Vec::new(),
+            status: "Opening serial console…".to_string(),
+            error: None,
+            task: None,
+        });
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let client = match client.get_client().await {
+                Ok(client) => client,
+                Err(error) => {
+                    let _ = weak.update(cx, |app, cx| {
+                        if let Overlay::SerialConsole(panel) = &mut app.overlay {
+                            if panel.id == id {
+                                panel.status = "Failed".into();
+                                panel.error = Some(format!("{error:#}"));
+                            }
+                        }
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let mut stream = match connect_serial_console(&client, &namespace, &vmi_name).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    let _ = weak.update(cx, |app, cx| {
+                        if let Overlay::SerialConsole(panel) = &mut app.overlay {
+                            if panel.id == id {
+                                panel.status = "Failed".into();
+                                panel.error = Some(format!("{error:#}"));
+                            }
+                        }
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let _ = weak.update(cx, |app, cx| {
+                if let Overlay::SerialConsole(panel) = &mut app.overlay {
+                    if panel.id == id {
+                        panel.status = "Connected".into();
+                    }
+                }
+                cx.notify();
+            });
+            use futures::StreamExt;
+            while let Some(frame) = stream.next().await {
+                let bytes = match frame {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        let _ = weak.update(cx, |app, cx| {
+                            if let Overlay::SerialConsole(panel) = &mut app.overlay {
+                                if panel.id == id {
+                                    panel.error = Some(error);
+                                    panel.status = "Disconnected".into();
+                                }
+                            }
+                            cx.notify();
+                        });
+                        break;
+                    }
+                };
+                let text = String::from_utf8_lossy(&bytes);
+                let _ = weak.update(cx, |app, cx| {
+                    if let Overlay::SerialConsole(panel) = &mut app.overlay {
+                        if panel.id == id {
+                            push_console_chunk(&mut panel.lines, &text, 10_000);
+                        }
+                    }
+                    cx.notify();
+                });
+            }
+        });
+        if let Overlay::SerialConsole(panel) = &mut self.overlay {
+            panel.task = Some(task);
+        }
+        cx.notify();
+    }
+
+    fn open_vnc_bridge(&mut self, vm: VirtualMachineInfo, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        let namespace = vm.namespace.clone();
+        let vmi_name = vm.vmi_name.clone().unwrap_or_else(|| vm.name.clone());
+        self.overlay = Overlay::VncBridge(VncBridgePanel {
+            id,
+            vm_name: vm.name.clone(),
+            namespace: namespace.clone(),
+            url: None,
+            error: None,
+            guard: None,
+            task: None,
+        });
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let result = match client.get_client().await {
+                Ok(client) => start_vnc_bridge(client, &namespace, &vmi_name).await,
+                Err(error) => Err(error),
+            };
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if let Overlay::VncBridge(panel) = &mut app.overlay {
+                    if panel.id != id {
+                        return;
+                    }
+                    match result {
+                        Ok(guard) => {
+                            panel.url =
+                                Some(format!("vnc://127.0.0.1:{}", guard.local_addr.port()));
+                            panel.guard = Some(guard);
+                            panel.error = None;
+                        }
+                        Err(error) => panel.error = Some(format!("{error:#}")),
+                    }
+                }
+                cx.notify();
+            });
+        });
+        if let Overlay::VncBridge(panel) = &mut self.overlay {
+            panel.task = Some(task);
+        }
+        cx.notify();
+    }
+
+    fn start_hubble_flows(&mut self, resource: &ResourceItem, cx: &mut Context<Self>) {
+        if !self
+            .capability_registry
+            .has(ClusterCapabilities::CILIUM_HUBBLE)
+            || resource.kind != ResourceKind::Pod
+        {
+            self.hubble_error = Some("Hubble/Cilium is not available for this pod.".into());
+            return;
+        }
+        self.hubble_flow_task = None;
+        self.hubble_flows.clear();
+        self.hubble_status = Some("Connecting to hubble-relay over port-forward…".into());
+        self.hubble_error = None;
+        let generation = self.context_generation;
+        let namespace = resource.namespace.clone().unwrap_or_default();
+        let pod = resource.name.clone();
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let client = match client.get_client().await {
+                Ok(client) => client,
+                Err(error) => {
+                    let _ = weak.update(cx, |app, cx| {
+                        app.hubble_error = Some(format!("{error:#}"));
+                        app.hubble_status = Some("Unavailable".into());
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let mut session = match HubbleFlowSession::open(client, Some(&namespace)).await {
+                Ok(session) => session,
+                Err(error) => {
+                    let _ = weak.update(cx, |app, cx| {
+                        app.hubble_error = Some(format!("{error:#}"));
+                        app.hubble_status = Some("Unavailable".into());
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let mut stream = match session.stream_pod_flows(&namespace, &pod).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    let _ = weak.update(cx, |app, cx| {
+                        app.hubble_error = Some(format!("{error:#}"));
+                        app.hubble_status = Some("Unavailable".into());
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let _ = weak.update(cx, |app, cx| {
+                app.hubble_status = Some("Streaming flows".into());
+                cx.notify();
+            });
+            loop {
+                match stream.message().await {
+                    Ok(Some(response)) => {
+                        if let Some(
+                            crate::modules::extensions::hubble::observer_proto::ResponseTypes::Flow(
+                                flow,
+                            ),
+                        ) = response.response_types
+                        {
+                            let row = flow_to_row(&flow);
+                            let _ = weak.update(cx, |app, cx| {
+                                if app.context_generation != generation {
+                                    return;
+                                }
+                                app.hubble_flows.push(row);
+                                cx.notify();
+                            });
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(error) => {
+                        let _ = weak.update(cx, |app, cx| {
+                            app.hubble_error = Some(format!("Flow stream ended: {error}"));
+                            cx.notify();
+                        });
+                        break;
+                    }
+                }
+            }
+        });
+        self.hubble_flow_task = Some(task);
+    }
+
+    fn stop_hubble_flows(&mut self) {
+        self.hubble_flow_task = None;
+        self.hubble_status = None;
+        self.hubble_error = None;
+    }
+
+    fn toggle_hubble_dropped(&mut self, cx: &mut Context<Self>) {
+        self.hubble_dropped_only = !self.hubble_dropped_only;
+        cx.notify();
+    }
+
     pub fn refresh_dashboard(&mut self, cx: &mut Context<Self>) {
         self.dashboard_request_id = self.dashboard_request_id.wrapping_add(1);
         let request_id = self.dashboard_request_id;
@@ -1827,9 +3113,22 @@ impl KubeSparkApp {
             }
             ActiveView::Resources(kind) => kind.clone(),
             ActiveView::Logs(_) => return,
+            ActiveView::Accelerators
+            | ActiveView::Inference
+            | ActiveView::Training
+            | ActiveView::Data
+            | ActiveView::VirtualMachines => {
+                if let Some(kind) = self.active_view.extension_kind() {
+                    self.start_extension_watcher(kind, cx);
+                }
+                return;
+            }
         };
 
         info!("Refreshing resources: {:?}", kind);
+        if matches!(kind, ResourceKind::Node | ResourceKind::Pod) {
+            self.refresh_gpu_table_snapshot(cx);
+        }
         self.request_id = self.request_id.wrapping_add(1);
         let request_id = self.request_id;
         let generation = self.context_generation;
@@ -1884,6 +3183,9 @@ impl KubeSparkApp {
     }
 
     pub fn restart_resource(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let mut cx_async = cx.to_async();
@@ -1929,6 +3231,9 @@ impl KubeSparkApp {
     }
 
     pub fn confirm_delete(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         if self.is_deleting {
             return;
         }
@@ -2027,6 +3332,7 @@ impl KubeSparkApp {
             delete_armed: false,
             message: None,
             error: None,
+            gitops_owner: None,
         });
         cx.notify();
     }
@@ -2406,12 +3712,24 @@ impl KubeSparkApp {
                 self.start_cluster_events_watcher(cx);
             }
             ActiveView::Logs(_) => {}
+            ActiveView::Accelerators
+            | ActiveView::Inference
+            | ActiveView::Training
+            | ActiveView::Data
+            | ActiveView::VirtualMachines => {
+                if let Some(kind) = self.active_view.extension_kind() {
+                    self.start_extension_watcher(kind, cx);
+                }
+            }
         }
         self.start_observability_watcher(cx);
         cx.notify();
     }
 
     fn open_drain_confirmation(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let id = self.next_overlay_id();
         self.overlay = Overlay::Confirm(ConfirmDialog {
             id,
@@ -2445,7 +3763,11 @@ impl KubeSparkApp {
                     ),
                     None => format!("{} · applied with server-side apply", resource.name),
                 };
+                let owner = self.gitops_owner_for_resource(&resource);
                 self.open_manifest_editor(title, subtitle, yaml, true, cx);
+                if let Overlay::Manifest(editor) = &mut self.overlay {
+                    editor.gitops_owner = owner;
+                }
             }
             AdminAction::Scale => self.open_scale_editor(resource, cx),
             AdminAction::Exec => self.open_exec_panel(resource, cx),
@@ -2457,6 +3779,9 @@ impl KubeSparkApp {
     }
 
     fn toggle_cordon(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let unschedulable = resource
             .metadata
             .get("spec")
@@ -2494,6 +3819,9 @@ impl KubeSparkApp {
     }
 
     fn rollout_undo(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let mut cx_async = cx.to_async();
@@ -2535,11 +3863,18 @@ impl KubeSparkApp {
             | Overlay::Catalog(_)
             | Overlay::Palette(_)
             | Overlay::CloudConnect(_)
+            | Overlay::SmokeTest(_)
+            | Overlay::RankLogs(_)
+            | Overlay::SerialConsole(_)
+            | Overlay::VncBridge(_)
             | Overlay::None => {}
         }
     }
 
     fn submit_manifest(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let yaml = self.manifest_input.read(cx).value().to_string();
         let Overlay::Manifest(editor) = &mut self.overlay else {
             return;
@@ -2607,6 +3942,9 @@ impl KubeSparkApp {
     }
 
     fn submit_manifest_delete(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let yaml = self.manifest_input.read(cx).value().to_string();
         let Overlay::Manifest(editor) = &mut self.overlay else {
             return;
@@ -2662,6 +4000,9 @@ impl KubeSparkApp {
     }
 
     fn submit_scale(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let requested = self.scale_input.read(cx).value().trim().to_string();
         let Overlay::Scale(editor) = &mut self.overlay else {
             return;
@@ -2725,6 +4066,9 @@ impl KubeSparkApp {
     }
 
     fn submit_exec(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let requested = self.exec_input.read(cx).value().to_string();
         let Overlay::Exec(editor) = &mut self.overlay else {
             return;
@@ -2849,6 +4193,9 @@ impl KubeSparkApp {
     }
 
     fn submit_confirm(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let Overlay::Confirm(dialog) = &mut self.overlay else {
             return;
         };
@@ -2866,29 +4213,44 @@ impl KubeSparkApp {
 
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                let result = match command {
-                    PendingCommand::Drain(resource) => client.drain_node(&resource.name).await,
+                let result: Result<(), String> = match command {
+                    PendingCommand::Drain(resource) => {
+                        match client.drain_node(&resource.name).await {
+                            Ok(report) if report.failures.is_empty() => Ok(()),
+                            Ok(report) => Err(describe_drain(&report)),
+                            Err(error) => Err(format!("{error:#}")),
+                        }
+                    }
+                    PendingCommand::Api(mutation) => send_kube_request(
+                        &client,
+                        &mutation.method,
+                        &mutation.path,
+                        mutation.body.as_ref(),
+                        &mutation.content_type,
+                        false,
+                    )
+                    .await
+                    .map(|_| ()),
                 };
                 let _ = this.update(&mut cx_async, |app, cx| {
                     if app.context_generation != generation || app.overlay.id() != Some(id) {
                         return;
                     }
                     match result {
-                        Ok(report) if report.failures.is_empty() => {
+                        Ok(()) => {
                             app.last_error = None;
                             app.close_overlay();
-                            app.refresh(cx);
-                        }
-                        Ok(report) => {
-                            if let Overlay::Confirm(dialog) = &mut app.overlay {
-                                dialog.is_busy = false;
-                                dialog.error = Some(describe_drain(&report));
+                            if let Some(kind) = app.active_view.extension_kind() {
+                                app.start_extension_watcher(kind, cx);
+                            } else {
+                                app.refresh(cx);
                             }
+                            app.refresh_gitops_index(cx);
                         }
                         Err(error) => {
                             if let Overlay::Confirm(dialog) = &mut app.overlay {
                                 dialog.is_busy = false;
-                                dialog.error = Some(format!("{error:#}"));
+                                dialog.error = Some(error);
                             }
                         }
                     }
@@ -3270,14 +4632,66 @@ impl KubeSparkApp {
                         cx.notify();
                     }
                 });
-                let body = div().flex_1().min_h_0().w_full().on_key_down(on_key).child(
-                    Editor::new(&self.manifest_input)
-                        .h(px(380.0))
-                        .w_full()
-                        .bg(colors.bg_app)
-                        .text_color(colors.text_primary)
-                        .border_color(colors.border)
-                        .font_family(crate::theme::FONT_MONO),
+                let mut body_col = div().flex().flex_col().gap_2().flex_1().min_h_0().w_full();
+                if let Some(owner) = &editor.gitops_owner {
+                    let message = owner.drift_guard_message();
+                    let mut banner = div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .p_3()
+                        .rounded_md()
+                        .bg(Hsla::from(colors.status_warning).alpha(0.14))
+                        .border_1()
+                        .border_color(Hsla::from(colors.status_warning).alpha(0.6))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.status_warning)
+                                .child(message),
+                        );
+                    if !self.is_read_only() {
+                        let owner = owner.clone();
+                        let weak = cx.entity().downgrade();
+                        banner = banner.child(ui_button(
+                            "drift-reconcile",
+                            match owner.tool {
+                                GitOpsTool::ArgoCD => "Hard Refresh",
+                                GitOpsTool::Flux => "Reconcile now",
+                            },
+                            ButtonVariant::Secondary,
+                            colors,
+                            move |_, _window, cx| {
+                                let owner = owner.clone();
+                                let _ = weak.update(cx, |this, cx| {
+                                    this.request_gitops_reconcile(owner, cx);
+                                });
+                            },
+                        ));
+                    }
+                    body_col = body_col.child(banner);
+                } else if self.is_read_only() {
+                    body_col = body_col.child(
+                        div()
+                            .p_3()
+                            .rounded_md()
+                            .bg(colors.bg_element)
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("Read-only mode enabled — applying and deleting are disabled."),
+                    );
+                }
+                let body = body_col.child(
+                    div().flex_1().min_h_0().w_full().on_key_down(on_key).child(
+                        Editor::new(&self.manifest_input)
+                            .h(px(380.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border)
+                            .font_family(crate::theme::FONT_MONO),
+                    ),
                 );
                 let footer = div()
                     .flex()
@@ -4620,6 +6034,450 @@ impl KubeSparkApp {
                     }),
                 ))
             }
+            Overlay::SmokeTest(panel) => {
+                let mut body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(panel.status.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(ui_secondary_button(
+                                "smoke-cycle-model",
+                                if panel.models.is_empty() {
+                                    "Model: default"
+                                } else {
+                                    "Model"
+                                },
+                                colors,
+                                cx.listener(|this, _, _, cx| this.cycle_smoke_model(cx)),
+                            ))
+                            .child(
+                                div().text_sm().text_color(colors.text_primary).child(
+                                    panel
+                                        .models
+                                        .get(panel.selected_model)
+                                        .cloned()
+                                        .or_else(|| panel.workload.model.clone())
+                                        .unwrap_or_else(|| "default".to_string()),
+                                ),
+                            )
+                            .child(ui_secondary_button(
+                                "smoke-toggle-mode",
+                                if panel.mode_chat {
+                                    "Chat Completions"
+                                } else {
+                                    "Embeddings"
+                                },
+                                colors,
+                                cx.listener(|this, _, _, cx| this.toggle_smoke_mode(cx)),
+                            )),
+                    )
+                    .child(
+                        Input::new(&self.smoke_prompt_input)
+                            .id("smoke-test-prompt")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    );
+                if let Some(result) = &panel.result {
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_3()
+                            .rounded_md()
+                            .bg(colors.bg_element)
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(format!(
+                                        "TTFT {} · TPOT {} · {} tokens · total {:.0}ms",
+                                        result
+                                            .ttft_ms
+                                            .map(|v| format!("{v:.0}ms"))
+                                            .unwrap_or_else(|| "—".into()),
+                                        result
+                                            .tpot_ms
+                                            .map(|v| format!("{v:.0}ms"))
+                                            .unwrap_or_else(|| "—".into()),
+                                        result.tokens,
+                                        result.total_ms
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_secondary)
+                                    .child(result.output_preview.clone()),
+                            ),
+                    );
+                }
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .w_full()
+                    .child(ui_secondary_button(
+                        "smoke-close",
+                        "Close",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(ui_button(
+                        "smoke-run",
+                        if panel.is_busy {
+                            "Running…"
+                        } else {
+                            "Run Smoke Test"
+                        },
+                        ButtonVariant::Primary,
+                        colors,
+                        cx.listener(|this, _, _, cx| this.run_smoke_test(cx)),
+                    ));
+                Some(self.modal_shell(
+                    format!("Smoke Test · {}", panel.workload.pod),
+                    format!(
+                            "{} · {} · local port-forward 127.0.0.1:{} → pod:{}",
+                            panel.workload.namespace,
+                            panel.workload.engine.label(),
+                            panel
+                                .session
+                                .as_ref()
+                                .map(|s| s.guard.local_port())
+                                .unwrap_or(0),
+                            panel.workload.api_port
+                        ),
+                    620.0,
+                    None,
+                    colors,
+                    overlay_status(Some(&panel.status), panel.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
+            Overlay::RankLogs(panel) => {
+                let errors_only = panel.errors_only;
+                let matching_workers: Vec<_> = panel
+                    .worker_lines
+                    .iter()
+                    .filter(|(_, _, line)| {
+                        !errors_only
+                            || crate::modules::training::rank_logs::line_matches_error_filter(line)
+                    })
+                    .collect();
+                let start = matching_workers.len().saturating_sub(600);
+                let worker_text = matching_workers[start..]
+                    .iter()
+                    .map(|(rank, pod, line)| {
+                        format!(
+                            "[rank-{rank} | {}] {line}",
+                            crate::modules::training::rank_logs::pod_short_name(pod)
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let coordinator_text = panel
+                    .coordinator_lines
+                    .iter()
+                    .rev()
+                    .take(600)
+                    .rev()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(panel.status.clone()),
+                            )
+                            .child(ui_secondary_button(
+                                "rank-logs-filter",
+                                if panel.errors_only {
+                                    "Errors only"
+                                } else {
+                                    "All lines"
+                                },
+                                colors,
+                                cx.listener(|this, _, _, cx| {
+                                    if let Overlay::RankLogs(panel) = &mut this.overlay {
+                                        panel.errors_only = !panel.errors_only;
+                                    }
+                                    cx.notify();
+                                }),
+                            )),
+                    )
+                    .when_some(panel.banner.clone(), |body, banner| {
+                        body.child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.status_warning)
+                                .child(banner),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .gap_3()
+                            .w_full()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child(format!(
+                                                "Coordinator {}",
+                                                panel
+                                                    .coordinator_pod
+                                                    .clone()
+                                                    .unwrap_or_else(|| "—".into())
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("rank-logs-coordinator")
+                                            .p_2()
+                                            .h(px(320.0))
+                                            .overflow_y_scroll()
+                                            .rounded_md()
+                                            .bg(colors.bg_app)
+                                            .font_family(crate::theme::FONT_MONO)
+                                            .text_xs()
+                                            .text_color(colors.text_secondary)
+                                            .child(if coordinator_text.is_empty() {
+                                                "(no logs)".to_string()
+                                            } else {
+                                                coordinator_text
+                                            }),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child("Workers (errors multiplexer)"),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("rank-logs-workers")
+                                            .p_2()
+                                            .h(px(320.0))
+                                            .overflow_y_scroll()
+                                            .rounded_md()
+                                            .bg(colors.bg_app)
+                                            .font_family(crate::theme::FONT_MONO)
+                                            .text_xs()
+                                            .text_color(colors.text_secondary)
+                                            .child(if worker_text.is_empty() {
+                                                "(no matching lines)".to_string()
+                                            } else {
+                                                worker_text
+                                            }),
+                                    ),
+                            ),
+                    );
+                let footer =
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        .w_full()
+                        .child(ui_secondary_button(
+                            "rank-logs-close",
+                            "Close",
+                            colors,
+                            cx.listener(|this, _, _, cx| {
+                                this.close_overlay();
+                                cx.notify();
+                            }),
+                        ));
+                Some(self.modal_shell(
+                    format!("Rank Logs · {}", panel.group.job_name),
+                    format!(
+                        "{} · {}/{}",
+                        panel.group.framework.label(),
+                        panel.group.namespace,
+                        panel.group.job_name
+                    ),
+                    1000.0,
+                    None,
+                    colors,
+                    overlay_status(None, panel.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
+            Overlay::SerialConsole(panel) => {
+                let text = panel.lines.join("\n");
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(panel.status.clone()),
+                    )
+                    .child(
+                        div()
+                            .id("serial-console-scroll")
+                            .p_3()
+                            .h(px(360.0))
+                            .overflow_y_scroll()
+                            .rounded_md()
+                            .bg(colors.bg_app)
+                            .border_1()
+                            .border_color(colors.border)
+                            .font_family(crate::theme::FONT_MONO)
+                            .text_xs()
+                            .text_color(colors.text_primary)
+                            .child(if text.is_empty() {
+                                "Waiting for serial console output…".to_string()
+                            } else {
+                                text
+                            }),
+                    );
+                let footer =
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        .w_full()
+                        .child(ui_secondary_button(
+                            "serial-close",
+                            "Close Console",
+                            colors,
+                            cx.listener(|this, _, _, cx| {
+                                this.close_overlay();
+                                cx.notify();
+                            }),
+                        ));
+                Some(self.modal_shell(
+                    format!("Serial Console · {}", panel.vm_name),
+                    panel.namespace.clone(),
+                    760.0,
+                    None,
+                    colors,
+                    overlay_status(Some(&panel.status), panel.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
+            Overlay::VncBridge(panel) => {
+                let url = panel.url.clone();
+                let body = div().flex().flex_col().gap_3().w_full().child(
+                    div()
+                        .p_3()
+                        .rounded_md()
+                        .bg(colors.bg_element)
+                        .font_family(crate::theme::FONT_MONO)
+                        .text_sm()
+                        .text_color(colors.text_primary)
+                        .child(
+                            url.clone()
+                                .unwrap_or_else(|| "Starting local VNC bridge…".to_string()),
+                        ),
+                );
+                let mut footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .w_full()
+                    .child(ui_secondary_button(
+                        "vnc-close",
+                        "Close",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ));
+                if let Some(url) = url {
+                    footer = footer.child(ui_button(
+                        "vnc-open-system",
+                        "Open in System VNC Viewer",
+                        ButtonVariant::Primary,
+                        colors,
+                        move |_, _, cx| cx.open_url(&url),
+                    ));
+                }
+                Some(self.modal_shell(
+                    format!("VNC Bridge · {}", panel.vm_name),
+                    format!(
+                        "{} · local RFB proxy via Kubernetes WebSocket",
+                        panel.namespace
+                    ),
+                    520.0,
+                    None,
+                    colors,
+                    overlay_status(None, panel.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
         }
     }
 
@@ -4696,6 +6554,11 @@ impl KubeSparkApp {
             Overlay::Confirm(dialog) => {
                 window.focus(&dialog.focus, cx);
             }
+            Overlay::SmokeTest(_) => {
+                let input = self.smoke_prompt_input.clone();
+                input.update(cx, |state, cx| state.focus(window, cx));
+            }
+            Overlay::RankLogs(_) | Overlay::SerialConsole(_) | Overlay::VncBridge(_) => {}
             Overlay::None => {}
         }
     }
@@ -4792,6 +6655,11 @@ impl KubeSparkApp {
             ActiveView::Dashboard => "Cluster Overview".to_string(),
             ActiveView::Resources(kind) => kind.display_name().to_string(),
             ActiveView::Logs(log) => format!("Logs — {}", log.pod_name),
+            ActiveView::Accelerators => "Accelerators".to_string(),
+            ActiveView::Inference => "Inference".to_string(),
+            ActiveView::Training => "Training".to_string(),
+            ActiveView::Data => "Data & Streaming".to_string(),
+            ActiveView::VirtualMachines => "Virtual Machines".to_string(),
         };
         let collapsed = self.is_sidebar_collapsed;
         // The kit title bar already pads past the macOS traffic lights (80px)
@@ -5267,6 +7135,7 @@ impl Render for KubeSparkApp {
                                 let theme = this.settings_manager.get_settings().appearance.theme;
                                 this.apply_theme(theme, cx);
                                 this.sync_resource_table(cx);
+                                this.ensure_background_gpu_watcher(cx);
                                 cx.notify();
                             });
                         }
@@ -5315,6 +7184,7 @@ impl Render for KubeSparkApp {
                     glass_style,
                     &settings.appearance,
                     &active_view,
+                    self.capability_registry.capabilities,
                     is_sidebar_collapsed,
                     self.current_context.clone(),
                     self.available_contexts.clone(),
@@ -5343,6 +7213,13 @@ impl Render for KubeSparkApp {
                                 this.select_resource_kind(kind, cx);
                             }
                             ActiveView::Logs(_) => {}
+                            view @ (ActiveView::Accelerators
+                            | ActiveView::Inference
+                            | ActiveView::Training
+                            | ActiveView::Data
+                            | ActiveView::VirtualMachines) => {
+                                this.select_extension_view(view, cx);
+                            }
                         });
                     },
                     move |_win, cx| {
@@ -5399,6 +7276,36 @@ impl Render for KubeSparkApp {
                         )
                         .render()
                         .into_any_element(),
+                        ActiveView::Accelerators => self.render_extension_screen(
+                            ExtensionViewKind::Accelerators,
+                            &colors,
+                            glass_style,
+                            cx,
+                        ),
+                        ActiveView::Inference => self.render_extension_screen(
+                            ExtensionViewKind::Inference,
+                            &colors,
+                            glass_style,
+                            cx,
+                        ),
+                        ActiveView::Training => self.render_extension_screen(
+                            ExtensionViewKind::Training,
+                            &colors,
+                            glass_style,
+                            cx,
+                        ),
+                        ActiveView::Data => self.render_extension_screen(
+                            ExtensionViewKind::Data,
+                            &colors,
+                            glass_style,
+                            cx,
+                        ),
+                        ActiveView::VirtualMachines => self.render_extension_screen(
+                            ExtensionViewKind::VirtualMachines,
+                            &colors,
+                            glass_style,
+                            cx,
+                        ),
                         ActiveView::Resources(kind) => {
                             let detail_width = if show_detail { detail_width } else { px(0.0) };
                             let available =
@@ -5541,6 +7448,26 @@ impl Render for KubeSparkApp {
                 .as_ref()
                 .and_then(|r| r.namespace.clone())
                 .unwrap_or_default();
+            let show_flows_tab = self
+                .capability_registry
+                .has(ClusterCapabilities::CILIUM_HUBBLE)
+                && selected
+                    .as_ref()
+                    .is_some_and(|r| r.kind == ResourceKind::Pod);
+            let flow_rows = self.hubble_flows.filtered(if self.hubble_dropped_only {
+                HubbleFilter::DroppedOnly
+            } else {
+                HubbleFilter::All
+            });
+            let inspector_extras = crate::ui::detail_view::InspectorExtras {
+                gitops_owner: self.gitops_owner_for_selected(),
+                read_only: self.is_read_only(),
+                show_flows_tab,
+                flows: flow_rows,
+                flow_dropped_only: self.hubble_dropped_only,
+                flow_status: self.hubble_status.clone(),
+                flow_error: self.hubble_error.clone(),
+            };
 
             let weak_close = weak.clone();
             let weak_tab = weak.clone();
@@ -5556,6 +7483,13 @@ impl Render for KubeSparkApp {
                 move |tab, _win, cx| {
                     let _ = weak_tab.update(cx, |this, cx| {
                         this.inspector_tab = tab;
+                        if tab == InspectorTab::NetworkFlows {
+                            if let Some(resource) = this.selected_resource.clone() {
+                                this.start_hubble_flows(&resource, cx);
+                            }
+                        } else {
+                            this.stop_hubble_flows();
+                        }
                         cx.notify();
                     });
                 },
@@ -5601,6 +7535,15 @@ impl Render for KubeSparkApp {
                         cx.notify();
                     });
                 },
+                {
+                    let weak_toggle_flow = cx.entity().downgrade();
+                    move |_, _win, cx| {
+                        let _ = weak_toggle_flow.update(cx, |this, cx| {
+                            this.toggle_hubble_dropped(cx);
+                        });
+                    }
+                },
+                inspector_extras,
                 self.observability.clone(),
                 self.observability_loading,
                 &colors,
@@ -5775,6 +7718,74 @@ fn format_exec_output(output: &ExecOutput) -> String {
         text.push_str("(no output)");
     }
     text
+}
+
+async fn send_kube_request(
+    client: &KubeClient,
+    method: &str,
+    path: &str,
+    body: Option<&serde_json::Value>,
+    content_type: &str,
+    dry_run: bool,
+) -> Result<String, String> {
+    let kube = client
+        .get_client()
+        .await
+        .map_err(|error| format!("{error:#}"))?;
+    let uri = if dry_run {
+        if path.contains('?') {
+            format!("{path}&dryRun=All")
+        } else {
+            format!("{path}?dryRun=All")
+        }
+    } else {
+        path.to_string()
+    };
+    let payload = match body {
+        Some(body) => serde_json::to_vec(body).map_err(|error| error.to_string())?,
+        None => Vec::new(),
+    };
+    let mut builder = http::Request::builder().method(method).uri(&uri);
+    if body.is_some()
+        || method.eq_ignore_ascii_case("PATCH")
+        || method.eq_ignore_ascii_case("POST")
+        || method.eq_ignore_ascii_case("PUT")
+    {
+        builder = builder.header("content-type", content_type);
+    }
+    let request = builder.body(payload).map_err(|error| error.to_string())?;
+    kube.request_text(request)
+        .await
+        .map_err(|error| format!("{error:#}"))
+}
+
+fn dry_run_unsupported(error: &str) -> bool {
+    let lower = error.to_lowercase();
+    lower.contains("dryrun")
+        || lower.contains("dry run")
+        || lower.contains("unsupported")
+        || lower.contains(" 400")
+        || lower.contains(" 405")
+        || lower.contains("bad request")
+}
+
+fn push_console_chunk(lines: &mut Vec<String>, chunk: &str, cap: usize) {
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    let normalized = chunk.replace("\r\n", "\n").replace('\r', "");
+    let mut pieces = normalized.split('\n');
+    let first = pieces.next().unwrap_or("");
+    if let Some(last) = lines.last_mut() {
+        last.push_str(first);
+    }
+    for piece in pieces {
+        lines.push(piece.to_string());
+    }
+    if lines.len() > cap {
+        let excess = lines.len() - cap;
+        lines.drain(..excess);
+    }
 }
 
 #[cfg(test)]

@@ -11,7 +11,9 @@ gpui::actions!(
 );
 
 pub mod app;
+pub mod core;
 pub mod kubernetes;
+pub mod modules;
 pub mod observability;
 pub mod settings;
 pub mod theme;

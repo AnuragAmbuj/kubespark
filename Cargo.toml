@@ -19,11 +19,18 @@ k8s-openapi = { version = "0.23", features = ["latest"] }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 futures = "0.3"
 async-stream = "0.3"
 
+# Capability flags, gRPC/Protobuf (Hubble over port-forward)
+bitflags = "2"
+tonic = { version = "0.12", default-features = false, features = ["transport", "codegen", "prost"] }
+prost = "0.13"
+tokio-tungstenite = "0.24"
+
 # Application telemetry HTTP clients and raw Kubernetes API proxy requests
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
 http = "1"
 
 # Serialization

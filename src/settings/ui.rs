@@ -318,6 +318,12 @@ impl SettingsPanel {
 
         let mgr_sys = settings_manager.clone();
         let cb_sys = on_change.clone();
+        let mgr_ro = settings_manager.clone();
+        let cb_ro = on_change.clone();
+        let mgr_bg = settings_manager.clone();
+        let cb_bg = on_change.clone();
+        let read_only = settings.kubernetes.read_only;
+        let background_gpu = settings.kubernetes.background_gpu_watcher;
 
         let intervals: &[(u64, &str)] =
             &[(0, "Off"), (5, "5s"), (15, "15s"), (30, "30s"), (60, "60s")];
@@ -348,6 +354,35 @@ impl SettingsPanel {
                                     !s.kubernetes.show_system_namespaces;
                             });
                             cb_sys(win, app);
+                        },
+                    ))
+                    .child(Self::render_toggle_row(
+                        "toggle-read-only",
+                        "Read-only mode",
+                        "Disable every mutating action; confirmation dialogs show a read-only guard",
+                        read_only,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_ro.update_settings(|s| {
+                                s.kubernetes.read_only = !s.kubernetes.read_only;
+                            });
+                            cb_ro(win, app);
+                        },
+                    ))
+                    .child(Self::render_toggle_row(
+                        "toggle-bg-gpu",
+                        "Background GPU idle watcher",
+                        "Run the DCGM idle-GPU detector while other views are open",
+                        background_gpu,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_bg.update_settings(|s| {
+                                s.kubernetes.background_gpu_watcher =
+                                    !s.kubernetes.background_gpu_watcher;
+                            });
+                            cb_bg(win, app);
                         },
                     ))
                     .child(

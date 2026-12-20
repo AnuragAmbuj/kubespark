@@ -2,6 +2,8 @@ use gpui::prelude::*;
 use gpui::*;
 
 use crate::kubernetes::{ResourceItem, ResourceKind};
+use crate::modules::extensions::gitops::GitOpsOwner;
+use crate::modules::extensions::hubble::{FlowDirection, FlowRow, FlowVerdict};
 use crate::observability::{
     relative_time, MetricSample, ObservabilitySnapshot, ServiceHealth, TelemetryEvent,
 };
@@ -18,6 +20,18 @@ pub enum InspectorTab {
     Yaml,
     Logs,
     Telemetry,
+    NetworkFlows,
+}
+
+#[derive(Clone, Default)]
+pub struct InspectorExtras {
+    pub gitops_owner: Option<GitOpsOwner>,
+    pub read_only: bool,
+    pub show_flows_tab: bool,
+    pub flows: Vec<FlowRow>,
+    pub flow_dropped_only: bool,
+    pub flow_status: Option<String>,
+    pub flow_error: Option<String>,
 }
 
 /// Administrative operations offered by the inspector. The app turns these into
@@ -52,6 +66,8 @@ impl DetailView {
         on_confirm_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        on_toggle_flow_filter: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        extras: InspectorExtras,
         observability: ObservabilitySnapshot,
         observability_loading: bool,
         colors: &ThemeColors,
@@ -65,6 +81,7 @@ impl DetailView {
             .border_color(colors.border)
             .child(Self::render_header(
                 selected.as_ref(),
+                extras.gitops_owner.as_ref(),
                 glass_style,
                 on_close,
                 colors,
@@ -72,7 +89,12 @@ impl DetailView {
 
         if let Some(resource) = selected {
             base = base
-                .child(Self::render_tab_bar(active_tab, on_tab_change, colors))
+                .child(Self::render_tab_bar(
+                    active_tab,
+                    extras.show_flows_tab,
+                    on_tab_change,
+                    colors,
+                ))
                 .child(
                     div()
                         .id("inspector-scroll")
@@ -94,13 +116,17 @@ impl DetailView {
                                 is_deleting,
                                 on_confirm_delete,
                                 on_cancel_delete,
+                                extras.read_only,
                                 colors,
                             )
                             .into_any_element(),
-                            InspectorTab::Yaml => {
-                                Self::render_yaml_tab(&resource, glass_style, colors)
-                                    .into_any_element()
-                            }
+                            InspectorTab::Yaml => Self::render_yaml_tab(
+                                &resource,
+                                extras.gitops_owner.as_ref(),
+                                glass_style,
+                                colors,
+                            )
+                            .into_any_element(),
                             InspectorTab::Logs => {
                                 Self::render_logs_tab(&resource, glass_style, on_view_logs, colors)
                                     .into_any_element()
@@ -112,6 +138,10 @@ impl DetailView {
                                 observability_loading,
                                 colors,
                             ),
+                            InspectorTab::NetworkFlows => {
+                                Self::render_flows_tab(&extras, on_toggle_flow_filter, colors)
+                                    .into_any_element()
+                            }
                         }),
                 );
         } else {
@@ -144,6 +174,7 @@ impl DetailView {
 
     fn render_header(
         selected: Option<&ResourceItem>,
+        gitops_owner: Option<&GitOpsOwner>,
         glass_style: GlassStyle,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         colors: &ThemeColors,
@@ -178,6 +209,22 @@ impl DetailView {
                             false,
                             glass_style,
                         ))
+                    })
+                    .when_some(gitops_owner, |el, owner| {
+                        let tint = if owner.sync_status == "Synced" || owner.sync_status == "Ready"
+                        {
+                            colors.status_ok
+                        } else if owner.suspended {
+                            colors.status_warning
+                        } else {
+                            colors.status_info
+                        };
+                        el.child(ui_badge(
+                            format!("{} · {}", owner.tool.label(), owner.sync_status),
+                            tint,
+                            false,
+                            glass_style,
+                        ))
                     }),
             )
             .child(
@@ -204,15 +251,19 @@ impl DetailView {
 
     fn render_tab_bar(
         active_tab: InspectorTab,
+        show_flows_tab: bool,
         on_tab_change: impl Fn(InspectorTab, &mut Window, &mut App) + 'static + Clone,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        let tabs = [
+        let mut tabs = vec![
             ("Summary", InspectorTab::Summary),
             ("YAML", InspectorTab::Yaml),
             ("Logs", InspectorTab::Logs),
             ("Telemetry", InspectorTab::Telemetry),
         ];
+        if show_flows_tab {
+            tabs.push(("Flows", InspectorTab::NetworkFlows));
+        }
 
         div()
             .flex()
@@ -268,6 +319,7 @@ impl DetailView {
         is_deleting: bool,
         on_confirm_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        read_only: bool,
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let status_color = crate::theme::status_color(&resource.status, colors);
@@ -470,7 +522,22 @@ impl DetailView {
         });
 
         let mut actions = div().flex().flex_col().gap_3();
-        if delete_pending {
+        if read_only {
+            actions = actions.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p_3()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(colors.border)
+                    .bg(colors.bg_element)
+                    .text_xs()
+                    .text_color(colors.text_muted)
+                    .child("Read-only mode enabled — mutating resource actions are disabled."),
+            );
+        } else if delete_pending {
             let mut confirmation = div()
                 .flex()
                 .flex_col()
@@ -537,8 +604,179 @@ impl DetailView {
         div().flex().flex_col().gap_4().child(card).child(actions)
     }
 
+    fn render_flows_tab(
+        extras: &InspectorExtras,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let rows: Vec<&FlowRow> = extras
+            .flows
+            .iter()
+            .filter(|row| !extras.flow_dropped_only || row.is_dropped())
+            .collect();
+        let truncated = rows.len() > 300;
+        let visible: Vec<&FlowRow> = if truncated {
+            rows[rows.len() - 300..].to_vec()
+        } else {
+            rows
+        };
+        let mut container = div().flex().flex_col().gap_3().w_full();
+        container = container.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(colors.text_primary)
+                                .child("Network Flows"),
+                        )
+                        .child(div().text_xs().text_color(colors.text_muted).child(
+                            match (&extras.flow_status, &extras.flow_error) {
+                                (_, Some(error)) => error.clone(),
+                                (Some(status), None) => status.clone(),
+                                _ => "Waiting for Hubble flows…".to_string(),
+                            },
+                        )),
+                )
+                .child(ui_button(
+                    "flows-toggle-dropped",
+                    if extras.flow_dropped_only {
+                        "Showing DROPPED only"
+                    } else {
+                        "Show DROPPED only"
+                    },
+                    if extras.flow_dropped_only {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Secondary
+                    },
+                    colors,
+                    on_toggle,
+                )),
+        );
+        if visible.is_empty() {
+            return container.child(
+                div()
+                    .text_xs()
+                    .text_color(colors.text_muted)
+                    .child("No flows captured for this pod yet."),
+            );
+        }
+        let header = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(colors.text_muted)
+            .child(div().w(px(58.0)).child("Time"))
+            .child(div().w(px(64.0)).child("Direction"))
+            .child(div().flex_1().min_w_0().child("Source"))
+            .child(div().flex_1().min_w_0().child("Destination"))
+            .child(div().w(px(70.0)).child("Proto/Port"))
+            .child(div().w(px(120.0)).child("L7"))
+            .child(div().w(px(78.0)).child("Verdict"))
+            .child(div().w(px(110.0)).child("Drop reason"));
+        let mut list = div().flex().flex_col().gap_1().w_full();
+        for row in visible {
+            let time = row
+                .time_ms
+                .map(|ms| {
+                    chrono::DateTime::from_timestamp_millis(ms)
+                        .map(|dt| dt.format("%H:%M:%S").to_string())
+                        .unwrap_or_else(|| "—".to_string())
+                })
+                .unwrap_or_else(|| "—".to_string());
+            let verdict_color = match row.verdict {
+                FlowVerdict::Forwarded => colors.status_ok,
+                FlowVerdict::Dropped => colors.status_error,
+                FlowVerdict::Error => colors.status_error,
+                FlowVerdict::Audit => colors.status_warning,
+                FlowVerdict::Unknown => colors.text_muted,
+            };
+            let direction = match row.direction {
+                FlowDirection::Ingress => "INGRESS",
+                FlowDirection::Egress => "EGRESS",
+                FlowDirection::Unknown => "UNKNOWN",
+            };
+            list = list.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .py_1p5()
+                    .rounded_md()
+                    .when(row.is_dropped(), |el| {
+                        el.bg(Hsla::from(colors.status_error).alpha(0.08))
+                    })
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(div().w(px(58.0)).text_color(colors.text_muted).child(time))
+                    .child(div().w(px(64.0)).child(direction))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(row.source.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(row.destination.clone()),
+                    )
+                    .child(div().w(px(70.0)).child(row.proto_port_label()))
+                    .child(
+                        div()
+                            .w(px(120.0))
+                            .truncate()
+                            .child(row.l7_summary.clone().unwrap_or_else(|| "—".into())),
+                    )
+                    .child(
+                        div()
+                            .w(px(78.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(verdict_color)
+                            .child(row.verdict.label()),
+                    )
+                    .child(
+                        div()
+                            .w(px(110.0))
+                            .truncate()
+                            .child(row.drop_reason.clone().unwrap_or_else(|| "—".into())),
+                    ),
+            );
+        }
+        container =
+            container.child(header).child(list).when(truncated, |col| {
+                col.child(div().text_xs().text_color(colors.text_muted).child(
+                    "Showing the latest 300 flows; older ones remain in the 5,000-flow buffer.",
+                ))
+            });
+        container.child(
+            div()
+                .text_xs()
+                .text_color(colors.text_muted)
+                .child("Drop filter is client-side; the gRPC stream stops when leaving this tab."),
+        )
+    }
+
     fn render_yaml_tab(
         resource: &ResourceItem,
+        gitops_owner: Option<&GitOpsOwner>,
         glass_style: GlassStyle,
         colors: &ThemeColors,
     ) -> impl IntoElement {
@@ -572,6 +810,19 @@ impl DetailView {
             .gap_2()
             .glass_card(glass_style, colors)
             .child(ui_section_header("Manifest Preview", colors))
+            .when_some(gitops_owner, |tab, owner| {
+                tab.child(
+                    div()
+                        .p_3()
+                        .rounded_md()
+                        .bg(Hsla::from(colors.status_warning).alpha(0.14))
+                        .border_1()
+                        .border_color(Hsla::from(colors.status_warning).alpha(0.6))
+                        .text_xs()
+                        .text_color(colors.status_warning)
+                        .child(owner.drift_guard_message()),
+                )
+            })
             .child(
                 div()
                     .flex_1()

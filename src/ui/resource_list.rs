@@ -1,5 +1,6 @@
 use crate::kubernetes::admin::{format_cpu, format_memory, NodeMetric, PodMetric, PodResources};
 use crate::kubernetes::{ResourceItem, ResourceKind};
+use crate::modules::snapshot::{GpuTableSnapshot, PodGpuTableRow};
 use crate::settings::{ResourceTableSettings, SortDirection};
 use crate::theme::{ThemeColors, FONT_SANS};
 use crate::ui::components::TooltipExt;
@@ -27,6 +28,12 @@ const COLUMN_RESTARTS: &str = "restarts";
 const COLUMN_CPU: &str = "cpu";
 const COLUMN_MEMORY: &str = "memory";
 const COLUMN_ALERTS: &str = "alerts";
+const COLUMN_GPU_ALLOC: &str = "gpu_alloc";
+const COLUMN_GPU_MODEL: &str = "gpu_model";
+const COLUMN_GPU_UTIL: &str = "gpu_util";
+const COLUMN_GPU_VRAM: &str = "gpu_vram";
+const COLUMN_GPU_TEMP: &str = "gpu_temp_power";
+const COLUMN_GPU_REQ: &str = "gpu_req";
 const COLUMN_AGE: &str = "age";
 
 const MIN_NAME_WIDTH: f32 = 120.0;
@@ -456,6 +463,12 @@ fn column_display_name(key: &str) -> &'static str {
         COLUMN_CPU => "CPU",
         COLUMN_MEMORY => "Memory",
         COLUMN_ALERTS => "Alerts",
+        COLUMN_GPU_ALLOC => "GPU Alloc/Cap",
+        COLUMN_GPU_MODEL => "GPU Model",
+        COLUMN_GPU_UTIL => "GPU Util",
+        COLUMN_GPU_VRAM => "VRAM",
+        COLUMN_GPU_TEMP => "Temp/Power",
+        COLUMN_GPU_REQ => "GPU Req",
         COLUMN_AGE => "Age",
         _ => "",
     }
@@ -470,6 +483,12 @@ fn default_column_width(key: &str) -> f32 {
         COLUMN_CPU => 64.0,
         COLUMN_MEMORY => 80.0,
         COLUMN_ALERTS => 96.0,
+        COLUMN_GPU_ALLOC => 104.0,
+        COLUMN_GPU_MODEL => 148.0,
+        COLUMN_GPU_UTIL => 74.0,
+        COLUMN_GPU_VRAM => 72.0,
+        COLUMN_GPU_TEMP => 110.0,
+        COLUMN_GPU_REQ => 86.0,
         COLUMN_AGE => 72.0,
         _ => 100.0,
     }
@@ -484,6 +503,12 @@ fn min_column_width(key: &str) -> f32 {
         COLUMN_CPU => 56.0,
         COLUMN_MEMORY => 64.0,
         COLUMN_ALERTS => 76.0,
+        COLUMN_GPU_ALLOC => 88.0,
+        COLUMN_GPU_MODEL => 110.0,
+        COLUMN_GPU_UTIL => 64.0,
+        COLUMN_GPU_VRAM => 64.0,
+        COLUMN_GPU_TEMP => 92.0,
+        COLUMN_GPU_REQ => 72.0,
         COLUMN_AGE => 64.0,
         _ => 40.0,
     }
@@ -507,6 +532,7 @@ fn parse_age_seconds(age: &str) -> u64 {
 fn compare_resources(
     key: &str,
     metrics: &ResourceRowMetrics,
+    gpu: &GpuTableSnapshot,
     a: &ResourceItem,
     a_view: &RowMetricView,
     b: &ResourceItem,
@@ -528,6 +554,75 @@ fn compare_resources(
         COLUMN_CPU => resource_cpu_millicores(a, metrics).cmp(&resource_cpu_millicores(b, metrics)),
         COLUMN_MEMORY => resource_memory_bytes(a, metrics).cmp(&resource_memory_bytes(b, metrics)),
         COLUMN_ALERTS => a_view.flags.len().cmp(&b_view.flags.len()),
+        COLUMN_GPU_ALLOC => {
+            let a_alloc = gpu.nodes.get(&a.name).map(|row| row.allocated).unwrap_or(0);
+            let b_alloc = gpu.nodes.get(&b.name).map(|row| row.allocated).unwrap_or(0);
+            a_alloc.cmp(&b_alloc)
+        }
+        COLUMN_GPU_MODEL => {
+            let a_model = gpu
+                .nodes
+                .get(&a.name)
+                .and_then(|row| row.info.model.clone())
+                .unwrap_or_default()
+                .to_lowercase();
+            let b_model = gpu
+                .nodes
+                .get(&b.name)
+                .and_then(|row| row.info.model.clone())
+                .unwrap_or_default()
+                .to_lowercase();
+            a_model.cmp(&b_model)
+        }
+        COLUMN_GPU_UTIL => {
+            let a_util = gpu
+                .pod_row(a.namespace.as_deref(), &a.name)
+                .and_then(|row| row.util_pct)
+                .unwrap_or(-1.0);
+            let b_util = gpu
+                .pod_row(b.namespace.as_deref(), &b.name)
+                .and_then(|row| row.util_pct)
+                .unwrap_or(-1.0);
+            a_util.total_cmp(&b_util)
+        }
+        COLUMN_GPU_VRAM => {
+            let value = |resource: &ResourceItem| {
+                gpu.pod_row(resource.namespace.as_deref(), &resource.name)
+                    .and_then(|row| row.vram_pct)
+                    .or_else(|| {
+                        if resource.kind == ResourceKind::Node {
+                            gpu.dcgm
+                                .iter()
+                                .filter(|metrics| metrics.key.node == resource.name)
+                                .filter_map(|metrics| metrics.vram_pct)
+                                .max_by(|x, y| x.total_cmp(y))
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
+        }
+        COLUMN_GPU_TEMP => {
+            let value = |resource: &ResourceItem| {
+                gpu.dcgm
+                    .iter()
+                    .filter(|metrics| metrics.key.node == resource.name)
+                    .filter_map(|metrics| metrics.temp_c)
+                    .max_by(|x, y| x.total_cmp(y))
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
+        }
+        COLUMN_GPU_REQ => {
+            let value = |resource: &ResourceItem| {
+                gpu.pod_row(resource.namespace.as_deref(), &resource.name)
+                    .map(|row| row.request.requested_gpus())
+                    .unwrap_or(0)
+            };
+            value(a).cmp(&value(b))
+        }
         COLUMN_AGE => parse_age_seconds(&a.age).cmp(&parse_age_seconds(&b.age)),
         _ => Ordering::Equal,
     }
@@ -706,6 +801,7 @@ pub struct ResourceTableDelegate {
     sort: Option<(String, ColumnSort)>,
     selected_key: Option<ResourceKey>,
     table_weak: Option<WeakEntity<TableState<ResourceTableDelegate>>>,
+    gpu_snapshot: GpuTableSnapshot,
     actions: ResourceTableActions,
     on_sort_changed: SortChangeHandler,
 }
@@ -748,6 +844,7 @@ impl ResourceTableDelegate {
             sort,
             selected_key: None,
             table_weak: None,
+            gpu_snapshot: GpuTableSnapshot::default(),
             actions,
             on_sort_changed,
         }
@@ -759,6 +856,10 @@ impl ResourceTableDelegate {
 
     pub fn set_selected_key(&mut self, key: Option<ResourceKey>) {
         self.selected_key = key;
+    }
+
+    pub fn set_gpu_snapshot(&mut self, snapshot: GpuTableSnapshot) {
+        self.gpu_snapshot = snapshot;
     }
 
     pub fn set_colors(&mut self, colors: ThemeColors) {
@@ -907,7 +1008,38 @@ impl ResourceTableDelegate {
         metrics: ResourceRowMetrics,
         colors: ThemeColors,
     ) -> bool {
-        let active = active_column_keys(kind.as_ref(), show_metric_columns);
+        let mut active = active_column_keys(kind.as_ref(), show_metric_columns);
+        let kind_ref = kind.as_ref();
+        let has_gpu_columns = match kind_ref {
+            Some(ResourceKind::Node) => rows
+                .iter()
+                .any(|resource| self.gpu_snapshot.nodes.contains_key(&resource.name)),
+            Some(ResourceKind::Pod) => rows.iter().any(|resource| {
+                self.gpu_snapshot
+                    .pod_row(resource.namespace.as_deref(), &resource.name)
+                    .is_some()
+            }),
+            _ => false,
+        };
+        if has_gpu_columns {
+            let age = active.pop();
+            match kind_ref {
+                Some(ResourceKind::Node) => active.extend([
+                    COLUMN_GPU_ALLOC,
+                    COLUMN_GPU_MODEL,
+                    COLUMN_GPU_UTIL,
+                    COLUMN_GPU_VRAM,
+                    COLUMN_GPU_TEMP,
+                ]),
+                Some(ResourceKind::Pod) => {
+                    active.extend([COLUMN_GPU_REQ, COLUMN_GPU_UTIL, COLUMN_GPU_VRAM])
+                }
+                _ => {}
+            }
+            if let Some(age) = age {
+                active.push(age);
+            }
+        }
         let desired_columns = ordered_column_keys(&active, &self.preferred_order);
         let columns_changed = desired_columns != self.columns;
         if columns_changed {
@@ -955,9 +1087,17 @@ impl ResourceTableDelegate {
         };
         let descending = sort == ColumnSort::Descending;
         let metrics = &self.metrics;
+        let gpu = &self.gpu_snapshot;
         self.entries.sort_by(|a, b| {
-            let order =
-                compare_resources(&key, metrics, &a.resource, &a.view, &b.resource, &b.view);
+            let order = compare_resources(
+                &key,
+                metrics,
+                gpu,
+                &a.resource,
+                &a.view,
+                &b.resource,
+                &b.view,
+            );
             if descending {
                 order.reverse()
             } else {
@@ -1010,6 +1150,80 @@ impl ResourceTableDelegate {
         width
     }
 
+    fn gpu_pod_row(&self, resource: &ResourceItem) -> Option<&PodGpuTableRow> {
+        self.gpu_snapshot
+            .pod_row(resource.namespace.as_deref(), &resource.name)
+    }
+
+    fn gpu_node_row(
+        &self,
+        resource: &ResourceItem,
+    ) -> Option<&crate::modules::snapshot::NodeGpuTableRow> {
+        self.gpu_snapshot.nodes.get(&resource.name)
+    }
+
+    fn gpu_node_metrics(&self, node_name: &str) -> Vec<&crate::modules::gpu::dcgm::DcgmGpuMetrics> {
+        self.gpu_snapshot
+            .dcgm
+            .iter()
+            .filter(|metrics| metrics.key.node == node_name)
+            .collect()
+    }
+
+    fn gpu_node_util(&self, node_name: &str) -> Option<f32> {
+        self.gpu_node_metrics(node_name)
+            .into_iter()
+            .filter_map(|metrics| metrics.gpu_util_pct)
+            .max_by(|a, b| a.total_cmp(b))
+    }
+
+    fn gpu_node_vram(&self, node_name: &str) -> Option<f32> {
+        self.gpu_node_metrics(node_name)
+            .into_iter()
+            .filter_map(|metrics| metrics.vram_pct)
+            .max_by(|a, b| a.total_cmp(b))
+    }
+
+    fn gpu_node_temp_power(&self, node_name: &str) -> Option<(f32, f32)> {
+        let metrics = self.gpu_node_metrics(node_name);
+        let temp = metrics
+            .iter()
+            .filter_map(|metrics| metrics.temp_c)
+            .max_by(|a, b| a.total_cmp(b));
+        let power: f32 = metrics.iter().filter_map(|metrics| metrics.power_w).sum();
+        let has_power = metrics.iter().any(|metrics| metrics.power_w.is_some());
+        match (temp, has_power) {
+            (Some(temp), true) => Some((temp, power)),
+            (Some(temp), false) => Some((temp, 0.0)),
+            (None, true) => Some((0.0, power)),
+            (None, false) => None,
+        }
+    }
+
+    fn gpu_pod_request_label(row: &PodGpuTableRow) -> String {
+        if row.request.resources.is_empty() {
+            if !row.request.dra_claims.is_empty() {
+                return format!("{} DRA", row.request.dra_claims.len());
+            }
+            return "—".to_string();
+        }
+        let mig: Vec<String> = row
+            .request
+            .resources
+            .iter()
+            .filter(|(key, _)| key.starts_with("nvidia.com/mig-"))
+            .map(|(key, count)| {
+                let profile = key.trim_start_matches("nvidia.com/");
+                format!("{profile} ×{count}")
+            })
+            .collect();
+        if !mig.is_empty() {
+            return mig.join(", ");
+        }
+        let total: u64 = row.request.resources.values().sum();
+        format!("{total} GPU")
+    }
+
     fn cell_text_for_column(
         &self,
         key: &str,
@@ -1059,6 +1273,62 @@ impl ResourceTableDelegate {
                         .join(", ")
                 }
             }
+            COLUMN_GPU_ALLOC => self
+                .gpu_node_row(resource)
+                .map(|row| format!("{}/{}", row.allocated, row.info.total_gpus))
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_GPU_MODEL => self
+                .gpu_node_row(resource)
+                .map(|row| {
+                    let model = row
+                        .info
+                        .model
+                        .clone()
+                        .unwrap_or_else(|| "Unknown".to_string());
+                    match row.info.time_slicing_badge() {
+                        Some(badge) => format!("{model} · {badge}"),
+                        None => model,
+                    }
+                })
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_GPU_UTIL => match self.kind {
+                Some(ResourceKind::Node) => self
+                    .gpu_node_util(&resource.name)
+                    .map(|util| format!("GPU {util:.0}%"))
+                    .unwrap_or_else(|| "GPU no data".to_string()),
+                Some(ResourceKind::Pod) => self
+                    .gpu_pod_row(resource)
+                    .and_then(|row| row.util_pct)
+                    .map(|util| format!("GPU {util:.0}%"))
+                    .unwrap_or_else(|| "GPU no data".to_string()),
+                _ => "GPU".to_string(),
+            },
+            COLUMN_GPU_VRAM => match self.kind {
+                Some(ResourceKind::Node) => self
+                    .gpu_node_vram(&resource.name)
+                    .map(|vram| format!("VRAM {vram:.0}%"))
+                    .unwrap_or_else(|| "VRAM no data".to_string()),
+                Some(ResourceKind::Pod) => self
+                    .gpu_pod_row(resource)
+                    .and_then(|row| row.vram_pct)
+                    .map(|vram| format!("VRAM {vram:.0}%"))
+                    .unwrap_or_else(|| "VRAM no data".to_string()),
+                _ => "VRAM".to_string(),
+            },
+            COLUMN_GPU_TEMP => self
+                .gpu_node_temp_power(&resource.name)
+                .map(|(temp, power)| {
+                    if power > 0.0 {
+                        format!("{temp:.0}°C, {power:.0}W")
+                    } else {
+                        format!("{temp:.0}°C")
+                    }
+                })
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_GPU_REQ => self
+                .gpu_pod_row(resource)
+                .map(Self::gpu_pod_request_label)
+                .unwrap_or_else(|| "—".to_string()),
             COLUMN_AGE => resource.age.clone(),
             _ => String::new(),
         }
@@ -1132,6 +1402,39 @@ impl ResourceTableDelegate {
             );
         }
         cell.into_any_element()
+    }
+
+    fn render_gpu_spark_cell(id: String, value: Option<f32>, colors: &ThemeColors) -> AnyElement {
+        match value {
+            Some(value) => {
+                let baseline = Hsla::from(colors.border).alpha(0.55);
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .id(SharedString::from(id))
+                            .flex()
+                            .items_center()
+                            .tooltip_content("GPU utilization", format!("{value:.0}%"), colors)
+                            .child(sparkline(
+                                &[value],
+                                Some(100.0),
+                                Hsla::from(colors.accent),
+                                baseline,
+                                SPARKLINE_WIDTH,
+                                SPARKLINE_HEIGHT,
+                            )),
+                    )
+                    .into_any_element()
+            }
+            None => div()
+                .text_xs()
+                .text_color(Hsla::from(colors.text_muted).alpha(0.6))
+                .child("—")
+                .into_any_element(),
+        }
     }
 
     fn render_status(status: &str, colors: &ThemeColors) -> AnyElement {
@@ -1282,6 +1585,41 @@ impl TableDelegate for ResourceTableDelegate {
                     }
                 }
                 COLUMN_ALERTS => self.flags_width(&entry.view, xs, window),
+                COLUMN_GPU_ALLOC => {
+                    let sample = self
+                        .gpu_node_row(&entry.resource)
+                        .map(|row| format!("{}/{}", row.allocated, row.info.total_gpus))
+                        .unwrap_or_else(|| "—".into());
+                    self.measure_text(&sample, xs, FontWeight::NORMAL, window)
+                }
+                COLUMN_GPU_MODEL => {
+                    let sample = self
+                        .gpu_node_row(&entry.resource)
+                        .and_then(|row| row.info.model.clone())
+                        .unwrap_or_else(|| "—".into());
+                    self.measure_text(&sample, xs, FontWeight::NORMAL, window)
+                }
+                COLUMN_GPU_UTIL => match self.kind {
+                    Some(ResourceKind::Node) => {
+                        if self.gpu_node_util(&entry.resource.name).is_some() {
+                            px(SPARKLINE_WIDTH)
+                        } else {
+                            self.measure_text("—", xs, FontWeight::NORMAL, window)
+                        }
+                    }
+                    _ => self.measure_text("100%", xs, FontWeight::NORMAL, window),
+                },
+                COLUMN_GPU_VRAM => self.measure_text("100%", xs, FontWeight::NORMAL, window),
+                COLUMN_GPU_TEMP => {
+                    self.measure_text("100°C · 350W", xs, FontWeight::NORMAL, window)
+                }
+                COLUMN_GPU_REQ => {
+                    let sample = self
+                        .gpu_pod_row(&entry.resource)
+                        .map(Self::gpu_pod_request_label)
+                        .unwrap_or_else(|| "—".into());
+                    self.measure_text(&sample, xs, FontWeight::NORMAL, window)
+                }
                 COLUMN_AGE => {
                     self.measure_text(&entry.resource.age, xs, FontWeight::NORMAL, window)
                 }
@@ -1391,6 +1729,110 @@ impl TableDelegate for ResourceTableDelegate {
                 &colors,
             ),
             COLUMN_ALERTS => Self::render_flags_cell(row_ix, &view.flags, &colors),
+            COLUMN_GPU_ALLOC => {
+                let label = self
+                    .gpu_node_row(resource)
+                    .map(|row| format!("{}/{}", row.allocated, row.info.total_gpus))
+                    .unwrap_or_else(|| "—".into());
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(label)
+                    .into_any_element()
+            }
+            COLUMN_GPU_MODEL => {
+                let model = self
+                    .gpu_node_row(resource)
+                    .map(|row| {
+                        let model = row.info.model.clone().unwrap_or_else(|| "Unknown".into());
+                        match row.info.time_slicing_badge() {
+                            Some(badge) => format!("{model} · {badge}"),
+                            None => model,
+                        }
+                    })
+                    .unwrap_or_else(|| "—".into());
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .truncate()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(model)
+                    .into_any_element()
+            }
+            COLUMN_GPU_UTIL => {
+                if matches!(self.kind.as_ref(), Some(ResourceKind::Node)) {
+                    Self::render_gpu_spark_cell(
+                        format!("row-{row_ix}-gpu-util"),
+                        self.gpu_node_util(&resource.name),
+                        &colors,
+                    )
+                } else {
+                    let value = self.gpu_pod_row(resource).and_then(|row| row.util_pct);
+                    match value {
+                        Some(util) => div()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child(format!("{util:.0}%"))
+                            .into_any_element(),
+                        None => div()
+                            .text_xs()
+                            .text_color(Hsla::from(colors.text_muted).alpha(0.6))
+                            .child("—")
+                            .into_any_element(),
+                    }
+                }
+            }
+            COLUMN_GPU_VRAM => {
+                let value = if matches!(self.kind.as_ref(), Some(ResourceKind::Node)) {
+                    self.gpu_node_vram(&resource.name)
+                } else {
+                    self.gpu_pod_row(resource).and_then(|row| row.vram_pct)
+                };
+                match value {
+                    Some(vram) => div()
+                        .text_xs()
+                        .text_color(colors.text_secondary)
+                        .child(format!("{vram:.0}%"))
+                        .into_any_element(),
+                    None => div()
+                        .text_xs()
+                        .text_color(Hsla::from(colors.text_muted).alpha(0.6))
+                        .child("—")
+                        .into_any_element(),
+                }
+            }
+            COLUMN_GPU_TEMP => {
+                let label = self
+                    .gpu_node_temp_power(&resource.name)
+                    .map(|(temp, power)| {
+                        if power > 0.0 {
+                            format!("{temp:.0}°C · {power:.0}W")
+                        } else {
+                            format!("{temp:.0}°C")
+                        }
+                    })
+                    .unwrap_or_else(|| "—".into());
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(label)
+                    .into_any_element()
+            }
+            COLUMN_GPU_REQ => {
+                let label = self
+                    .gpu_pod_row(resource)
+                    .map(Self::gpu_pod_request_label)
+                    .unwrap_or_else(|| "—".into());
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .truncate()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(label)
+                    .into_any_element()
+            }
             COLUMN_AGE => div()
                 .text_xs()
                 .text_color(colors.text_muted)
@@ -1606,8 +2048,9 @@ mod tests {
         active_column_keys, ordered_column_keys, parse_age_seconds, pod_row_key, push_row_sample,
         resource_menu_entries, row_series_values, ResourceKey, ResourceMenuAction,
         ResourceMenuEntry, ResourceTableActions, ResourceTableDelegate, RowSample, COLUMN_AGE,
-        COLUMN_ALERTS, COLUMN_CPU, COLUMN_MEMORY, COLUMN_NAME, COLUMN_NAMESPACE, COLUMN_RESTARTS,
-        COLUMN_STATUS, MAX_ROW_HISTORY,
+        COLUMN_ALERTS, COLUMN_CPU, COLUMN_GPU_ALLOC, COLUMN_GPU_MODEL, COLUMN_GPU_REQ,
+        COLUMN_GPU_UTIL, COLUMN_GPU_VRAM, COLUMN_MEMORY, COLUMN_NAME, COLUMN_NAMESPACE,
+        COLUMN_RESTARTS, COLUMN_STATUS, MAX_ROW_HISTORY,
     };
     use crate::kubernetes::admin::PodMetric;
     use crate::kubernetes::{ResourceItem, ResourceKind};
@@ -1966,5 +2409,117 @@ mod tests {
             .collect();
         assert!(labels.iter().any(|label| label == "Cordon Node"));
         assert!(labels.iter().any(|label| label == "Drain Node"));
+    }
+
+    #[test]
+    fn gpu_columns_appear_only_when_gpu_data_exists() {
+        use crate::modules::gpu::discovery::{NodeGpuInfo, PodGpuRequest};
+        use crate::modules::snapshot::{GpuTableSnapshot, NodeGpuTableRow, PodGpuTableRow};
+        let colors = Theme::Dark.colors();
+        let noop = Rc::new(|_: ResourceItem, _: &mut gpui::Window, _: &mut App| {});
+        let noop_admin = Rc::new(
+            |_: crate::ui::detail_view::AdminAction,
+             _: ResourceItem,
+             _: &mut gpui::Window,
+             _: &mut App| {},
+        );
+        let actions = ResourceTableActions {
+            on_inspect: noop.clone(),
+            on_view_logs: noop.clone(),
+            on_restart: noop.clone(),
+            on_delete: noop.clone(),
+            on_admin: noop_admin,
+        };
+        let mut delegate = ResourceTableDelegate::new(
+            colors.clone(),
+            actions,
+            Rc::new(|_, _| {}),
+            &ResourceTableSettings::default(),
+        );
+        let node = resource(ResourceKind::Node, None, "gpu-node");
+        delegate.sync_data(
+            Some(ResourceKind::Node),
+            false,
+            vec![node.clone()],
+            1,
+            false,
+            false,
+            Default::default(),
+            colors.clone(),
+        );
+        assert!(!delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_ALLOC.to_string()));
+
+        let mut snapshot = GpuTableSnapshot::default();
+        snapshot.nodes.insert(
+            "gpu-node".to_string(),
+            NodeGpuTableRow {
+                info: NodeGpuInfo {
+                    node_name: "gpu-node".into(),
+                    model: Some("NVIDIA H100".into()),
+                    total_gpus: 8,
+                    ..Default::default()
+                },
+                allocated: 3,
+            },
+        );
+        delegate.set_gpu_snapshot(snapshot);
+        delegate.sync_data(
+            Some(ResourceKind::Node),
+            false,
+            vec![node],
+            1,
+            false,
+            false,
+            Default::default(),
+            colors.clone(),
+        );
+        assert!(delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_ALLOC.to_string()));
+        assert!(delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_MODEL.to_string()));
+        assert!(delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_UTIL.to_string()));
+
+        let pod = resource(ResourceKind::Pod, Some("ml"), "trainer-0");
+        let mut snapshot = GpuTableSnapshot::default();
+        snapshot.pods.insert(
+            "ml/trainer-0".to_string(),
+            PodGpuTableRow {
+                request: PodGpuRequest {
+                    total_extended: 2,
+                    resources: std::collections::BTreeMap::from([(
+                        "nvidia.com/gpu".to_string(),
+                        2,
+                    )]),
+                    ..Default::default()
+                },
+                util_pct: Some(55.0),
+                vram_pct: Some(40.0),
+                ..Default::default()
+            },
+        );
+        delegate.set_gpu_snapshot(snapshot);
+        delegate.sync_data(
+            Some(ResourceKind::Pod),
+            false,
+            vec![pod],
+            1,
+            false,
+            false,
+            Default::default(),
+            colors,
+        );
+        assert!(delegate.active_keys().contains(&COLUMN_GPU_REQ.to_string()));
+        assert!(delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_UTIL.to_string()));
+        assert!(delegate
+            .active_keys()
+            .contains(&COLUMN_GPU_VRAM.to_string()));
     }
 }

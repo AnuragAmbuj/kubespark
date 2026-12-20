@@ -1,3 +1,4 @@
+use crate::core::capabilities::ClusterCapabilities;
 use crate::kubernetes::{ClusterProvider, ContextInfo, ResourceKind};
 use crate::settings::AppearanceSettings;
 use crate::theme::{ThemeColors, ThemeExt};
@@ -17,6 +18,7 @@ impl Sidebar {
         glass_style: GlassStyle,
         settings: &AppearanceSettings,
         active_view: &ActiveView,
+        capabilities: ClusterCapabilities,
         is_collapsed: bool,
         current_context: String,
         available_contexts: Vec<ContextInfo>,
@@ -82,6 +84,100 @@ impl Sidebar {
             move |_, win, app| on_open_catalog(win, app),
             &colors,
         ));
+
+        let extension_rows: Vec<(
+            ActiveView,
+            &'static str,
+            &'static str,
+            &'static str,
+            &'static str,
+        )> = vec![
+            (
+                ActiveView::Accelerators,
+                "Accelerators",
+                "GPU/MIG allocation, DCGM telemetry, idle waste and DRA claims",
+                icons::HPA,
+                "nav-ext-accelerators",
+            ),
+            (
+                ActiveView::Inference,
+                "Inference",
+                "vLLM, SGLang, Triton and inference CRDs with live telemetry",
+                icons::TELEMETRY,
+                "nav-ext-inference",
+            ),
+        ];
+        let mut extension_rows = extension_rows;
+        if capabilities.intersects(
+            ClusterCapabilities::KUEUE
+                | ClusterCapabilities::VOLCANO
+                | ClusterCapabilities::KUBEFLOW_TRAINING
+                | ClusterCapabilities::JOBSET
+                | ClusterCapabilities::KUBERAY,
+        ) {
+            extension_rows.push((
+                ActiveView::Training,
+                "Training",
+                "Kueue/Volcano queues and grouped distributed training jobs",
+                icons::JOB,
+                "nav-ext-training",
+            ));
+        }
+        if capabilities.intersects(ClusterCapabilities::CNPG | ClusterCapabilities::STRIMZI) {
+            extension_rows.push((
+                ActiveView::Data,
+                "Data & Streaming",
+                "CloudNativePG, Strimzi Kafka and Valkey/Redis workloads",
+                icons::STORAGE,
+                "nav-ext-data",
+            ));
+        }
+        if capabilities.contains(ClusterCapabilities::KUBEVIRT) {
+            extension_rows.push((
+                ActiveView::VirtualMachines,
+                "Virtual Machines",
+                "KubeVirt VM lifecycle, serial console and VNC bridge",
+                icons::NODE,
+                "nav-ext-vms",
+            ));
+        }
+        if !is_collapsed {
+            items = items.child(
+                div()
+                    .px_2p5()
+                    .pt_2()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.text_muted)
+                    .child("AI & Platform"),
+            );
+        }
+        let mut ext_group = div().flex().flex_col().gap_0p5();
+        for (view, label, description, icon, id) in extension_rows {
+            let is_active = matches!(
+                (&view, &active_view),
+                (ActiveView::Accelerators, ActiveView::Accelerators)
+                    | (ActiveView::Inference, ActiveView::Inference)
+                    | (ActiveView::Training, ActiveView::Training)
+                    | (ActiveView::Data, ActiveView::Data)
+                    | (ActiveView::VirtualMachines, ActiveView::VirtualMachines)
+            );
+            let on_click = on_select.clone();
+            let view_clone = view.clone();
+            ext_group = ext_group.child(Self::render_row(
+                id,
+                label,
+                description,
+                icon,
+                is_active,
+                is_collapsed,
+                show_icons,
+                Some(colors.status_info),
+                move |_, win, app| on_click(view_clone.clone(), win, app),
+                &colors,
+            ));
+        }
+        items = items.child(ext_group);
 
         // Resource groups (Apple HIG 2-level hierarchy)
         for (group_name, kinds) in Self::resource_groups() {
