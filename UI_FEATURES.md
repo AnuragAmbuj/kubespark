@@ -129,14 +129,17 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Groups**: Cluster, Workloads, Network, Config & Storage, Access Control, Cluster
 - **Icons**: Bold, family-tinted SVG glyph per resource kind (26 kinds)
 - **Collapse rail**: 52px wide, icons only, hover tooltip shows name + description
-- **Context picker**: Dropdown at top with connection indicator
+- **Context picker**: Dropdown at top with connection indicator and a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local K8s, other); menu rows show provider badges with provider/cluster/API-server tooltips and a **Connect cluster…** entry
+- **Connect Cluster dialog**: AWS EKS / Google GKE / Azure AKS tabs import clusters to kubeconfig via the installed `aws`, `gcloud` or `az` CLI, or connect any existing kubeconfig path (with `~` expansion); saved path and context persist
 - **Footer**: Connection status (colored dot + tooltip), Refresh, Settings — all symbol-only with tooltips
 
 ### Resource List
 - Filter input (name, namespace, status) — clears on kind switch
 - Alternating row backgrounds
 - Status badges with colored dots (Running=green, Pending=amber, Failed=red)
-- Columns: Name, Namespace, Status, Restarts (pods), Age
+- Columns: Name, Namespace, Status, Restarts (pods), CPU and Memory sparklines (pods and nodes), Alerts (pods), Age
+- **Inline metrics**: GPU-painted sparklines from metrics-server, refreshed on the auto-refresh interval with per-row history; hover tooltips show usage, request, limit and percentage
+- **Alerts**: **OOM risk** (red pill and red memory sparkline when memory usage is ≥90% of the limit) and **No req** (amber pill when CPU and/or memory requests are missing), each with an explanatory tooltip
 
 ### Detail Panel (Inspector)
 - Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**
@@ -168,7 +171,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 ### Settings Panel (`⌘,` / `Ctrl+,`)
 - Tabs: Appearance, Kubernetes, Observability, Editor, Window
 - Live theme switching (17 themes, including seven light palettes and eye-comfort options), glassmorphism toggles/sliders
-- Auto-refresh interval, watch mode, system namespaces
+- Auto-refresh interval, watch mode, system namespaces, and a read-only Kubeconfig & Context summary with a hint to Connect Cluster
 - Prometheus/Loki auto-discovery + explicit URL overrides
 - Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
 - Window: remember state, fullscreen, traffic lights, transparent titlebar

@@ -24,9 +24,11 @@
 - **Native & fast** — rendered by GPUI (the UI framework behind Zed), running on a Tokio async runtime with a kube-rs API layer.
 - **Complete resource coverage** — 26 built-in Kubernetes resource kinds plus an API Catalog that discovers every type (including CRDs) the cluster serves.
 - **Do, not just view** — create and edit manifests, scale workloads, restart/rollback, exec into containers, port-forward, follow logs, cordon/drain nodes and delete resources.
-- **Live cluster & app insight** — health gauges and workload charts, Prometheus RED metrics, Loki/OpenTelemetry events, and direct `/metrics` scrapes from annotated pods.
+- **Live cluster & app insight** — health gauges and workload charts, **inline GPU-painted CPU/memory sparklines** in Pod and Node rows with OOM-risk and missing-request alerts, Prometheus RED metrics, Loki/OpenTelemetry events, and direct `/metrics` scrapes from annotated pods.
+- **Any cluster, any cloud** — connects through your kubeconfig (KUBECONFIG or a configured path) with provider badges for EKS, GKE, AKS, DOKS, OCI and local contexts, and one-click cloud import via installed `aws`, `gcloud` or `az` CLIs.
 - **Keyboard-first** — a command palette (Double Shift, or ⌘K / Ctrl+K) to jump to any screen, namespace or context, plus instant list filtering.
 - **Polished by default** — seventeen built-in themes including seven light palettes and eye-comfort options, a collapsible resizable sidebar with a bold, family-tinted icon for every resource kind, symbol-only toolbar and footer controls with descriptive tooltips, native macOS traffic lights centered in a 44px title bar, and app icons for every platform.
+- **Planned** — inline terminal sessions (local PTY and interactive Pod exec); see [`.docs/terminal_plan.md`](.docs/terminal_plan.md).
 
 ## Screenshots
 
@@ -57,7 +59,9 @@
   - *Config & Storage* — ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses
   - *Access Control* — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings
   - *Cluster* — Namespaces, Nodes, Events, CustomResourceDefinitions
-- Kubeconfig **context picker** and **namespace picker** (or _All Namespaces_) in the sidebar.
+- Kubeconfig **context picker** and **namespace picker** (or _All Namespaces_) in the sidebar. Each context shows a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local K8s, other) with a provider/cluster/API-server tooltip.
+- **Connect Cluster…** (context menu or Command Palette) lists and imports **AWS EKS**, **Google GKE** and **Azure AKS** clusters by invoking your installed cloud CLI's kubeconfig import, or connects any existing kubeconfig via an explicit path (supports `~`; empty uses `KUBECONFIG` / `~/.kube/config`). Saved kubeconfig path and context are restored on launch; Settings shows the active values.
+- **Inline metrics sparklines** in Pod and Node rows come from metrics-server and refresh with the auto-refresh interval. Hovering shows usage, requests, limits and percentages; pods near their memory limit (**OOM risk**, ≥90%) turn red, and pods missing CPU or memory requests show a **No req** pill with details.
 - Filter box searches by name, namespace or status and clears when switching resource kinds.
 - Scrollable navigation, collapsible icon rail, and a draggable sidebar whose width is persisted.
 - A persistent bottom bar uses compact symbols for connection state, **Refresh** and **Settings**, each with a descriptive hover tooltip.
@@ -83,8 +87,9 @@
 
 ### Prerequisites
 - **Rust** 1.70+ (2021 edition) and Cargo.
-- **kubectl** configured with access to a cluster, or a valid kubeconfig at `~/.kube/config`.
+- **kubectl** configured with access to a cluster, or a valid kubeconfig at `~/.kube/config` (or set a custom path in Connect Cluster / `settings.json`).
 - Network access to the Kubernetes API server and RBAC permissions for the resources/actions you use.
+- Optional for cloud import: **AWS CLI** (`aws`), **Google Cloud SDK** (`gcloud`) or **Azure CLI** (`az`), authenticated for the clusters you want to add. Existing local/cloud kubeconfigs work without these CLIs.
 - Optional: **metrics-server** for CPU/memory metrics, **Prometheus** for service RED metrics, and **Loki** for OpenTelemetry/log event consumption.
 
 ### Build & run with the launchers
@@ -126,7 +131,7 @@ cargo build --release
 
 ## Configuration
 
-KubeSpark reads your default kubeconfig (`~/.kube/config`, or `KUBECONFIG` when set) and lets you switch contexts from the sidebar.
+KubeSpark reads your kubeconfig (`~/.kube/config` or `KUBECONFIG` when set, or a custom path saved in `settings.json` / entered through **Connect Cluster…**) and lets you switch contexts from the sidebar. Cloud clusters imported with **Connect Cluster…** add native exec credential entries to that kubeconfig; the selected context and kubeconfig path are remembered across launches.
 
 Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry backends are discovered from cluster Services by default; set `observability.prometheus_url` or `observability.loki_url` to use an explicit reachable URL instead:
 

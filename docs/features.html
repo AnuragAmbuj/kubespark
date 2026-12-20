@@ -56,6 +56,8 @@
           <div class="toc-title">On this page</div>
           <a href="#dashboard">Cluster Overview</a>
           <a href="#observability">Application Health</a>
+          <a href="#providers">Any Cluster, Any Cloud</a>
+          <a href="#metrics">Inline Metrics Sparklines</a>
           <a href="#browser">Resource Browser</a>
           <a href="#inspector">Inspector &amp; Logs</a>
           <a href="#actions">Admin Operations</a>
@@ -87,6 +89,25 @@
           <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
           <p class="cap">Observability settings — backend discovery, direct pod scraping and telemetry refresh interval</p>
 
+          <h2 id="providers">Any Cluster, Any Cloud</h2>
+          <p>KubeSpark connects through your existing kubeconfig, so local clusters, remote clusters and managed Kubernetes all work the same way — including native <strong>AWS EKS</strong>, <strong>Google GKE</strong> and <strong>Azure AKS</strong> exec credential plugins. The context picker labels each context with a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local <em>K8s</em> or other) and a tooltip naming the provider, cluster and API server.</p>
+          <p>Open <strong>Connect cluster…</strong> from the context menu or the Command Palette to list clusters with your installed cloud CLI and import one into kubeconfig in a click: <code>aws eks update-kubeconfig</code>, <code>gcloud container clusters get-credentials</code> or <code>az aks get-credentials</code>. The dialog supports region/location, profile, project and resource group fields and reports missing CLIs or auth failures inline. The same dialog accepts any explicit <strong>kubeconfig path</strong> (with <code>~</code> expansion; empty falls back to <code>KUBECONFIG</code> / <code>~/.kube/config</code>), and the chosen path and context persist in <code>settings.json</code> and are restored on launch. Settings shows the active kubeconfig, context and a shortcut hint to the connection dialog.</p>
+          <img class="doc-shot" src="assets/screenshots/connect-cluster.jpg" alt="Connect Cluster dialog with provider tabs and kubeconfig path">
+          <p class="cap">Connect Cluster — import EKS, GKE or AKS clusters, or connect any existing kubeconfig</p>
+
+          <h2 id="metrics">Inline Metrics Sparklines</h2>
+          <p>Pod and Node tables render tiny <strong>GPU-painted CPU and memory sparklines</strong> directly in every row, fed from <strong>metrics-server</strong> and updated on the configured refresh interval. Sparklines are painted as stroked paths on a GPUI canvas, so long tables stay cheap, and hovering a sparkline shows current usage alongside its request, limit and utilization percentage (memory sparklines are scaled to the configured limit; CPU to the CPU limit).</p>
+          <p>Alerts surface directly in Pod rows:</p>
+          <ul>
+            <li><strong>OOM risk</strong> (red pill and red memory sparkline) — memory usage is at or above 90% of the container limit, warning of an imminent OOMKill. The tooltip reports used versus limit and percentage.</li>
+            <li><strong>No req</strong> (amber pill) — containers in the pod declare no CPU and/or memory requests; the tooltip explains which request is missing so scheduling and eviction risk can be fixed.</li>
+          </ul>
+          <p>Nodes show CPU and memory sparklines scaled against allocatable capacity with usage, capacity and percentage on hover. History is kept per row for the latest samples and clears when switching context or namespace.</p>
+          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pods list with inline CPU and memory sparklines and alert pills">
+          <p class="cap">Pods — inline CPU/memory sparklines, No req warnings and namespace, status, restarts and age</p>
+          <img class="doc-shot" src="assets/screenshots/nodes.jpg" alt="Nodes list with inline CPU and memory sparklines">
+          <p class="cap">Nodes — inline CPU and memory sparklines against allocatable capacity</p>
+
           <h2 id="browser">Resource Browser</h2>
           <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups, each with a bold, family-tinted icon and a hover tooltip:</p>
           <ul>
@@ -96,7 +117,7 @@
             <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
             <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
           </ul>
-          <p>Pick a kubeconfig <strong>context</strong> and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The filter box searches by name, namespace or status and resets when you switch kinds. Tables show Name, Namespace, Status, Restarts (for pods) and a live Age column; status badges use colored dots for Running, Pending, Failed, Succeeded and other states. The navigation scrolls, collapses into a 52px icon rail, and its width can be dragged and is persisted. The bottom bar keeps connection status, Refresh and Settings always within reach as symbol-only controls with descriptive tooltips.</p>
+          <p>Pick a kubeconfig <strong>context</strong> and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The filter box searches by name, namespace or status and resets when you switch kinds. Tables show Name, Namespace, Status, Restarts (for pods) and a live Age column, while Pod and Node rows add inline CPU/Memory sparklines plus OOM-risk and missing-request alert pills; status badges use colored dots for Running, Pending, Failed, Succeeded and other states. The navigation scrolls, collapses into a 52px icon rail, and its width can be dragged and is persisted. The bottom bar keeps connection status, Refresh and Settings always within reach as symbol-only controls with descriptive tooltips.</p>
           <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
           <p class="cap">Instant client-side filtering by name, namespace or status</p>
           <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pod list">
@@ -207,7 +228,7 @@
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods</strong> — namespace, status, restarts and age</span></figcaption>
+              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods</strong> — inline CPU/memory sparklines, request alerts, status and restarts</span></figcaption>
             </figure>
             <figure class="plate">
               <a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a>
@@ -284,6 +305,14 @@
             <figure class="plate">
               <a href="assets/screenshots/comfortable-theme.jpg"><img src="assets/screenshots/comfortable-theme.jpg" alt="Parchment eye-comfort theme dashboard"></a>
               <figcaption class="cap"><span class="plate-no">Plate 22</span><span><strong>Parchment</strong> — warm paper light palette built for eye comfort</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/connect-cluster.jpg"><img src="assets/screenshots/connect-cluster.jpg" alt="Connect Cluster dialog"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 23</span><span><strong>Connect Cluster</strong> — import EKS, GKE or AKS clusters, or use any kubeconfig</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/nodes.jpg"><img src="assets/screenshots/nodes.jpg" alt="Nodes with inline sparklines"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 24</span><span><strong>Nodes</strong> — inline CPU and memory sparklines against allocatable capacity</span></figcaption>
             </figure>
           </div>
         </div>
