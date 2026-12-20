@@ -4,187 +4,188 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installation — KubeSpark</title>
-  <meta name="description" content="Build and run KubeSpark on macOS, Linux and Windows, or with plain Cargo.">
+  <meta name="description" content="Download KubeSpark for macOS or Linux, install from a release, or build from source on macOS, Linux and Windows.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="en" href="installation.html"><link rel="alternate" hreflang="hi" href="hi/installation.html"><link rel="alternate" hreflang="kn" href="kn/installation.html">
 </head>
 <body>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="KubeSpark icon">
-        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="KubeSpark home">
+        <img src="assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
       </a>
-      <nav class="nav">
-        <a href="index.html">Index</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
         <a href="features.html">Features</a>
-        <a href="installation.html" class="active">Install</a>
-        <a href="configuration.html">Config</a>
+        <a href="installation.html" class="active" aria-current="page">Install</a>
+        <a href="configuration.html">Configuration</a>
         <a href="architecture.html">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-    </div>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">Installation</span>
+  <h1>Get KubeSpark running in minutes.</h1>
+  <p class="lead">Download a ready-made release for macOS or Linux, or build KubeSpark from source on macOS, Linux or Windows. Bring an existing kubeconfig and you are ready to explore your cluster.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">On this page</div>
+<a href="#requirements">What you need</a>
+<a href="#downloads">Download a release</a>
+<a href="#macos">Install on macOS</a>
+<a href="#linux">Install on Linux</a>
+<a href="#windows">Windows</a>
+<a href="#source">Build from source</a>
+<a href="#first-run">First run</a>
+<a href="#troubleshooting">Troubleshooting</a>
+</aside>
+<div class="doc-content">
+
+<section id="requirements">
+  <h2>What you need</h2>
+  <ul class="check-list">
+    <li>A Kubernetes cluster and a valid kubeconfig at <code>~/.kube/config</code>, through the <code>KUBECONFIG</code> environment variable, or at a custom path you choose in the app.</li>
+    <li>Network access to the Kubernetes API server and RBAC permissions for the resources you want to view or change.</li>
+    <li>A macOS 11+ or modern 64-bit Linux desktop with Vulkan support. Windows users can build from source with a Rust MSVC toolchain.</li>
+    <li>Optional: metrics-server for CPU, memory and usage charts; Prometheus and/or Loki for application health; DCGM Exporter for NVIDIA GPU telemetry; GPU Operator or a device plugin for accelerator allocation.</li>
+  </ul>
+  <div class="callout"><strong>Zero cluster setup.</strong> KubeSpark does not install anything in your cluster. There is no Helm chart, DaemonSet, controller, operator or CRD to deploy. If you can reach the cluster with kubectl, KubeSpark can use the same kubeconfig.</div>
+</section>
+<section id="downloads">
+  <h2>Download a release</h2>
+  <p>Release downloads are published on GitHub Releases. Choose the archive that matches your operating system and processor.</p>
+  <div class="platform-grid">
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Apple silicon</span>
+      <h3>macOS arm64</h3>
+      <p>For M1, M2, M3 and newer Apple chips. Download the zip, move KubeSpark.app to Applications and open it.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Download for macOS arm64</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Intel</span>
+      <h3>macOS x86_64</h3>
+      <p>For Intel-based Macs. The app bundle is ad-hoc signed; if macOS blocks the first launch, open System Settings &rarr; Privacy &amp; Security and choose Open Anyway.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Download for macOS x86_64</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; x86_64</span>
+      <h3>Linux x86_64</h3>
+      <p>For Ubuntu, Debian, Fedora, RHEL and Arch on Intel or AMD processors. Extract the archive and run the binary or install the desktop entry.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Download for Linux x86_64</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; arm64</span>
+      <h3>Linux arm64</h3>
+      <p>For 64-bit ARM desktops and workstations. Requires a Vulkan-capable graphics stack and a modern Wayland or X11 desktop.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Download for Linux arm64</a>
+    </article>
   </div>
-  <main class="page">
-    <div class="container">
-      <div class="page-header">
-        <span class="tag orange">Getting started</span>
-        <h1>Installation</h1>
-        <p>Build a complete native application bundle for macOS, Linux or Windows, or run directly with Cargo.</p>
-      </div>
-      <div class="doc-layout">
-        <aside class="toc">
-          <div class="toc-title">On this page</div>
-          <a href="#prerequisites">Prerequisites</a>
-          <a href="#macos">macOS</a>
-          <a href="#linux">Linux</a>
-          <a href="#windows">Windows</a>
-          <a href="#cargo">Plain Cargo</a>
-          <a href="#live-cluster">Live cluster</a>
-          <a href="#tests">Tests</a>
-          <a href="#icons">Icons</a>
-          <a href="#troubleshooting">Troubleshooting</a>
-        </aside>
-        <div class="doc-content">
-          <h2 id="prerequisites">Prerequisites</h2>
-          <ul>
-            <li><strong>Rust</strong> 1.70+ (2021 edition) with Cargo.</li>
-            <li><strong>kubectl</strong> configured with access to a Kubernetes cluster, or a valid kubeconfig file at <code>~/.kube/config</code>.</li>
-            <li>Network access to the Kubernetes API server and RBAC permissions to list the resources you want to view.</li>
-            <li><strong>metrics-server</strong> (optional) for CPU/memory health gauges, Cluster Usage Trend and Top Pods / Node Usage charts.</li>
-            <li><strong>Prometheus and/or Loki</strong> (optional) for Application Health RED metrics, Loki / OpenTelemetry events and direct pod <code>/metrics</code> scraping.</li>
-          </ul>
-          <div class="callout"><strong>Platforms:</strong> macOS, Linux and Windows are supported. The Windows build/packaging scripts are best-effort and require a Rust MSVC toolchain.</div>
-
-          <h2 id="macos">macOS</h2>
-          <p>The script builds the binary with Cargo, assembles <code>dist/macos/&lt;mode&gt;/KubeSpark.app</code> with an <code>Info.plist</code>, the Apple HIG <code>AppIcon.icns</code>, <code>PkgInfo</code> and an ad-hoc code signature, then launches the app.</p>
-          <div class="terminal-window">
-            <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-            <pre><code>./run-app-mac.sh debug      # debug build + launch
-./run-app-mac.sh release    # optimized build + launch
-./run-app-mac.sh release --no-run   # package only
-./run-app-mac.sh release --open     # launch via LaunchServices</code></pre>
-          </div>
-          <p>Bundle location: <code>dist/macos/&lt;mode&gt;/KubeSpark.app</code>. You can drag it to <code>/Applications</code> after building.</p>
-
-          <h2 id="linux">Linux</h2>
-          <p>Install the system development libraries first:</p>
-          <pre><code># Ubuntu / Debian
-sudo apt-get update &amp;&amp; sudo apt-get install -y \
-  libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev \
-  libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-  libfontconfig1-dev libssl-dev pkg-config
+  <p class="small-note">All release files and checksums are listed on the <a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">GitHub Releases page</a>.</p>
+</section>
+<section id="macos">
+  <h2>Install on macOS</h2>
+  <ol class="steps">
+    <li>Download <code>KubeSpark-&lt;version&gt;-macos-arm64.zip</code> or <code>KubeSpark-&lt;version&gt;-macos-x86_64.zip</code> from GitHub Releases.</li>
+    <li>Unzip the archive and drag <code>KubeSpark.app</code> into your Applications folder.</li>
+    <li>Open KubeSpark. On first launch macOS may ask you to confirm an app downloaded from the internet because the build is ad-hoc signed. Use System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway if needed.</li>
+    <li>KubeSpark opens on the Cluster Overview using your current kubeconfig context.</li>
+  </ol>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>unzip KubeSpark-0.1.0-macos-arm64.zip
+open KubeSpark.app</code></pre></div>
+</section>
+<section id="linux">
+  <h2>Install on Linux</h2>
+  <p>Download the archive for your processor, extract it and run the application. The archive can contain only the binary or a full application directory with a desktop entry and icons, depending on the release asset.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>tar -xzf KubeSpark-0.1.0-linux-x86_64.tar.gz
+cd KubeSpark-0.1.0-linux-x86_64
+./bin/kubespark</code></pre></div>
+  <p>If your desktop has trouble resolving the icon or window class, copy the <code>share</code> directory from the archive into <code>~/.local</code> and launch from your application menu.</p>
+  <h3>Runtime libraries</h3>
+  <p>KubeSpark uses your distribution's graphics and windowing libraries. Most desktop systems already have them. On minimal installations, install the equivalents for your distribution:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># Ubuntu / Debian
+sudo apt-get install -y libxcb1 libxkbcommon-x11-0 libvulkan1 libwayland-client0 libfontconfig1 libssl3
 
 # Fedora / RHEL
-sudo dnf install -y libxcb-devel libxkbcommon-devel libxkbcommon-x11-devel \
-  vulkan-devel wayland-devel fontconfig-devel openssl-devel pkg-config
+sudo dnf install -y libxcb libxkbcommon-x11 vulkan-loader wayland-libs-client fontconfig openssl-libs
 
 # Arch Linux
-sudo pacman -S libxcb libxkbcommon libxkbcommon-x11 vulkan-icd-loader \
-  wayland fontconfig openssl pkg-config</code></pre>
-          <p>Then build and stage the application:</p>
-          <div class="terminal-window">
-            <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-            <pre><code>./run-app-linux.sh debug
-./run-app-linux.sh release
-./run-app-linux.sh release --no-run</code></pre>
-          </div>
-          <p>The staged app lives in <code>dist/linux/&lt;mode&gt;/KubeSpark</code> and contains the binary, the <code>com.kubespark.KubeSpark.desktop</code> entry and hicolor/scalable icons. On launch the script points <code>XDG_DATA_DIRS</code> at the staged shared directory so the desktop environment can resolve the icon and WM class.</p>
+sudo pacman -S libxcb libxkbcommon-x11 vulkan-icd-loader wayland fontconfig openssl</code></pre></div>
+  <p>If the window fails to render, make sure a Vulkan driver is installed (for example <code>mesa-vulkan-drivers</code> on Ubuntu/Debian for Intel and AMD GPUs, or the proprietary NVIDIA driver).</p>
+</section>
+<section id="windows">
+  <h2>Windows</h2>
+  <p>A Windows build path is included in the source repository with a native icon and version metadata. Windows packages are not published as prebuilt releases at this time; build from source with the Rust MSVC toolchain.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>.\run-app-windows.ps1 release -NoRun</code></pre></div>
+  <p>The staged application is written to <code>dist\windows\release\KubeSpark\KubeSpark.exe</code>.</p>
+</section>
+<section id="source">
+  <h2>Build from source</h2>
+  <p>You need Rust and Cargo. The repository includes launchers that build a complete native bundle with the icon, desktop metadata and platform packaging.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>git clone https://github.com/AnuragAmbuj/kubespark.git
+cd kubespark
 
-          <h2 id="windows">Windows</h2>
-          <p>Run from PowerShell (a <code>.cmd</code> wrapper is included for Command Prompt):</p>
-          <div class="terminal-window">
-            <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-            <pre><code>.\run-app-windows.ps1 debug
-.\run-app-windows.ps1 release
-.\run-app-windows.ps1 release -NoRun
-.\run-app-windows.cmd debug</code></pre>
-          </div>
-          <p>Output: <code>dist\windows\&lt;mode&gt;\KubeSpark\KubeSpark.exe</code>. The icon and version metadata are embedded into the executable at build time via <code>build.rs</code> and <code>winres</code>.</p>
+# macOS: builds KubeSpark.app in dist/macos/release
+./run-app-mac.sh release --no-run
 
-          <h2 id="cargo">Plain Cargo</h2>
-          <pre><code>cargo build
-cargo run
-cargo build --release
-cargo run --release</code></pre>
-          <p>The launchers only add bundle metadata and icons; the binary runs standalone too.</p>
+# Linux: builds KubeSpark in dist/linux/release
+./run-app-linux.sh release --no-run
 
-          <h2 id="live-cluster">Live cluster configuration</h2>
-          <p>KubeSpark reads your default kubeconfig (<code>~/.kube/config</code>, or <code>KUBECONFIG</code> when set). Use the sidebar context picker to switch kubeconfig contexts. Ensure:</p>
-          <ol>
-            <li>A valid kubeconfig file exists.</li>
-            <li>The API server is reachable.</li>
-            <li>Your credentials have RBAC permissions for the resources you browse and actions you run.</li>
-          </ol>
-          <p>Set <code>RUST_LOG=debug</code> for verbose diagnostics.</p>
-
-          <h2 id="tests">Tests</h2>
-          <pre><code># Unit tests
-cargo test
-
-# All targets
-cargo test --all-targets
-
-# Live-cluster integration tests (needs a reachable cluster)
-KUBESPARK_LIVE_TESTS=1 cargo test --test integration_live_cluster -- --test-threads=1
-
-# Lints
-cargo fmt --check
-cargo clippy --all-targets</code></pre>
-
-          <h2 id="icons">Regenerating icons</h2>
-          <p>Icon sources live in <code>assets/app-icon/</code>: <code>kubespark-logo.svg</code> (supplied lockup), <code>kubespark-macos.svg</code> (Apple HIG grid: 824×824 rounded square on a 1024 canvas), and <code>kubespark.svg</code> (full-bleed square). Generated artifacts are <code>AppIcon.icns</code>, <code>kubespark.ico</code> and <code>png/kubespark-*.png</code>.</p>
-          <pre><code># Requires rsvg-convert, iconutil (macOS) and python3
-./scripts/generate-app-icons.sh</code></pre>
-
-          <h2 id="troubleshooting">Troubleshooting</h2>
-          <h3>Linker errors on Linux</h3>
-          <p>Install the system libraries listed above — missing <code>libxcb</code>, <code>libxkbcommon</code> or <code>libvulkan</code> are the usual cause.</p>
-          <h3>Kubernetes connection issues</h3>
-          <pre><code>kubectl cluster-info
-kubectl get pods --all-namespaces
-RUST_LOG=debug cargo run</code></pre>
-          <h3>Display / rendering issues</h3>
-          <p>KubeSpark renders with Vulkan on Linux. Install <code>mesa-vulkan-drivers</code> for Intel/AMD or the proprietary NVIDIA driver.</p>
-          <h3>Settings not persisting</h3>
-          <p>Check that the settings directory is writable and that <code>settings.json</code> is valid JSON — see <a href="configuration.html#settings-file">Configuration</a> for paths. Delete the file to regenerate defaults.</p>
-        </div>
-      </div>
+# Any platform with plain Cargo
+cargo build --release --locked
+cargo run --release</code></pre></div>
+  <p>Linux build hosts need development packages for XCB, xkbcommon, Wayland, Vulkan, Fontconfig, OpenSSL and pkg-config. See your distribution's packages or the project install notes in the repository.</p>
+</section>
+<section id="first-run">
+  <h2>First run</h2>
+  <ol class="steps">
+    <li><strong>Connect.</strong> KubeSpark uses your current kubeconfig. Use the context picker in the sidebar to switch clusters, or open Connect Cluster to import an EKS, GKE or AKS cluster with your installed cloud CLI.</li>
+    <li><strong>Choose a namespace.</strong> Use the namespace picker above the sidebar, or leave it on All Namespaces.</li>
+    <li><strong>Explore.</strong> Open Pods, Nodes or any other resource. Select a row to open the inspector, or press Double Shift / Cmd+K to jump anywhere.</li>
+    <li><strong>Try the unique features.</strong> Press Cmd+$ or Ctrl+$ for the FinOps Cost Lens. Scrub the DVR timeline at the bottom, or press <code>[</code> to step back ten seconds.</li>
+  </ol>
+</section>
+<section id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <h3>KubeSpark cannot connect</h3>
+  <p>Confirm the cluster is reachable with <code>kubectl cluster-info</code> and <code>kubectl get pods --all-namespaces</code>. Check that the active kubeconfig context in the sidebar is the one you expect. You can also set an explicit kubeconfig path in Connect Cluster.</p>
+  <h3>Metrics or telemetry are missing</h3>
+  <p>CPU and memory charts need metrics-server. Application Health needs Prometheus and/or Loki Services in the cluster, or explicit URLs in settings. GPU telemetry needs a DCGM Exporter pod. Optional views hide automatically when their capability is absent.</p>
+  <h3>The Linux window is blank or fails to open</h3>
+  <p>Install Vulkan drivers and the runtime libraries listed above. For verbose diagnostics, launch with <code>RUST_LOG=debug</code>.</p>
+  <h3>Permissions errors</h3>
+  <p>KubeSpark respects your kubeconfig permissions. If a resource kind or optional module is forbidden, the view simply hides it. Grant the missing RBAC permissions in the cluster and refresh.</p>
+  <h3>DVR says it is paused</h3>
+  <p>If storage runs out or the local database cannot be written, the recorder pauses and shows a disk error pill. Free space and resume recording, or clear history from the DVR bar.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="KubeSpark icon"><span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span></a>
+      <p>A fast, native Kubernetes desktop client with local time-travel, live cost visibility and GPU/AI workflows. Zero agents in your cluster.</p>
     </div>
-  </main>
-  <footer class="site-footer">
-    <div class="inner">
-      <div class="footer-word">KUBESPARK</div>
-      <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
-          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
-          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
-          <a href="features.html">FEATURES</a>
-          <a href="installation.html">INSTALL</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+    <div class="footer-col"><h3>Product</h3><a href="features.html">Features</a><a href="features.html#dvr">Incident DVR</a><a href="features.html#finops">FinOps Cost Lens</a><a href="features.html#ai-gpu">AI and GPU</a><a href="features.html#cloud-native">Cloud-native platforms</a></div>
+    <div class="footer-col"><h3>Get started</h3><a href="installation.html">Installation</a><a href="configuration.html">Configuration</a><a href="architecture.html">Architecture and design</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="footer-col"><h3>Project</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. Built as an open-source desktop application.</span>
+    <nav class="lang-switch" aria-label="Language">
+    <a href="installation.html" hreflang="en" lang="en" aria-current="true">English</a>
+    <a href="hi/installation.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="kn/installation.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

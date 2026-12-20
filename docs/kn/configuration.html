@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="kn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ಕಾನ್ಫಿಗರೇಶನ್ — KubeSpark</title>
+  <meta name="description" content="KubeSpark ಸಂದರ್ಭಗಳು, ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು, ಥೀಮ್‌ಗಳು, ಅಬ್ಸರ್ವೆಬಿಲಿಟಿ, Incident DVR ಧಾರಣೆ ಮತ್ತು ಡಿಸ್ಕ್ ಮಿತಿ, FinOps ಬೆಲೆ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಿ.">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../configuration.html"><link rel="alternate" hreflang="hi" href="../hi/configuration.html"><link rel="alternate" hreflang="kn" href="configuration.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">ಅವಲೋಕನ</a>
+        <a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a>
+        <a href="../installation.html">ಇನ್‌ಸ್ಟಾಲ್</a>
+        <a href="../configuration.html" class="active" aria-current="page">ಕಾನ್ಫಿಗರೇಶನ್</a>
+        <a href="../architecture.html">ಆರ್ಕಿಟೆಕ್ಚರ್</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">ಸಂರಚನೆ</span>
+  <h1>ನಿಮ್ಮ ಕಾರ್ಯಪ್ರವಾಹಕ್ಕೆ ಅನುಗುಣವಾಗಿ KubeSpark ಅನ್ನು ರೂಪಿಸಿ.</h1>
+  <p class="lead">kubeconfig ನೊಂದಿಗೆ ಸಂಪರ್ಕಿಸಿ, ಯಾವುದು ರಿಫ್ರೆಶ್ ಆಗುತ್ತದೆ ಎಂದು ಆಯ್ಕೆಮಾಡಿ, DVR ಧಾರಣ ಅವಧಿ ಮತ್ತು ವೆಚ್ಚದ ದರಗಳನ್ನು ಟ್ಯೂನ್ ಮಾಡಿ, ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ ಮತ್ತು ಪ್ರತಿ ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್ ಕಲಿಯಿರಿ. ಹೆಚ್ಚಿನ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಸೆಟ್ಟಿಂಗ್ಸ್ ಪ್ಯಾನೆಲ್‌ನಲ್ಲಿವೆ ಮತ್ತು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಉಳಿಸಲಾಗುತ್ತವೆ.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">ಈ ಪುಟದಲ್ಲಿ</div>
+<a href="#kubeconfig">Kubeconfig ಮತ್ತು ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗಳು</a>
+<a href="#shortcuts">ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು</a>
+<a href="#settings-panel">ಸೆಟ್ಟಿಂಗ್ಸ್ ಪ್ಯಾನೆಲ್</a>
+<a href="#settings-file">ಸೆಟ್ಟಿಂಗ್ಸ್ ಫೈಲ್</a>
+<a href="#local-data">ಸ್ಥಳೀಯ ಡೇಟಾ ಮತ್ತು ಗೋಪ್ಯತೆ</a>
+</aside>
+<div class="doc-content">
+
+<section id="kubeconfig">
+  <h2>Kubeconfig ಮತ್ತು ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗಳು</h2>
+  <p>KubeSpark ನಿಮ್ಮ Kubernetes kubeconfig ಅನ್ನು kubectl ಓದುವ ರೀತಿಯಲ್ಲೇ ಓದುತ್ತದೆ: ಡಿಫಾಲ್ಟ್ ಆಗಿ <code>~/.kube/config</code>, ಅಥವಾ <code>KUBECONFIG</code> ಪರಿಸರ ಚರದಲ್ಲಿರುವ ಪಥ. ನೀವು Connect Cluster ನಲ್ಲಿ ಕಸ್ಟಮ್ ಪಥವನ್ನು ನಮೂದಿಸಬಹುದು ಅಥವಾ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಒಂದನ್ನು ಉಳಿಸಬಹುದು.</p>
+  <p>ಸೈಡ್‌ಬಾರ್ ಕಾಂಟೆಕ್ಸ್ಟ್ ಪಿಕರ್ kubeconfig ನಲ್ಲಿರುವ ಪ್ರತಿ ಕಾಂಟೆಕ್ಸ್ಟ್ ಅನ್ನು ಪಟ್ಟಿ ಮಾಡುತ್ತದೆ. ಪ್ರತಿ ಕಾಂಟೆಕ್ಸ್ಟ್ ಒಂದು ಸಣ್ಣ ಪ್ರೊವೈಡರ್ ಬ್ಯಾಡ್ಜ್ (EKS, GKE, AKS, DOKS, OCI, ಸ್ಥಳೀಯ Kubernetes ಅಥವಾ ಇತರ) ಹೊಂದಿರುತ್ತದೆ ಮತ್ತು ಪ್ರೊವೈಡರ್, ಕ್ಲಸ್ಟರ್ ಮತ್ತು API ಸರ್ವರ್ ಹೆಸರಿಸುವ ಟೂಲ್ಟಿಪ್ ಹೊಂದಿರುತ್ತದೆ. ಕಾಂಟೆಕ್ಸ್ಟ್ ಬದಲಾಯಿಸಿದಾಗ ಪ್ರಸ್ತುತ ವೀಕ್ಷಣೆ ತೆರವಾಗುತ್ತದೆ, ಮರುಸಂಪರ್ಕಿಸುತ್ತದೆ ಮತ್ತು ಆ ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗೆ ಪ್ರತ್ಯೇಕ ಸ್ಥಳೀಯ DVR ಇತಿಹಾಸವನ್ನು ಪ್ರಾರಂಭಿಸುತ್ತದೆ.</p>
+  <p>Connect Cluster ಸ್ಥಾಪಿಸಲಾದ AWS, Google Cloud ಅಥವಾ Azure CLI ನಿಂದ ಕ್ಲಸ್ಟರ್‌ಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಬಹುದು ಮತ್ತು ಅವುಗಳ ರುಜುವಾತುಗಳನ್ನು kubeconfig ಗೆ ಆಮದು ಮಾಡಬಹುದು, ಅಥವಾ ಯಾವುದೇ ಇರುವ kubeconfig ಪಥವನ್ನು ನೇರವಾಗಿ ಸಂಪರ್ಕಿಸಬಹುದು.</p>
+</section>
+<section id="shortcuts">
+  <h2>ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ಕ್ರಿಯೆ</th><th>macOS</th><th>Linux ಮತ್ತು Windows</th></tr></thead>
+    <tbody>
+      <tr><td>ಕಮಾಂಡ್ ಪ್ಯಾಲೆಟ್ ಮತ್ತು ಹುಡುಕಾಟ</td><td><code>Double Shift</code> ಅಥವಾ <code>Cmd+K</code></td><td><code>Double Shift</code> ಅಥವಾ <code>Ctrl+K</code></td></tr>
+      <tr><td>ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಿರಿ</td><td><code>Cmd+,</code></td><td><code>Ctrl+,</code></td></tr>
+      <tr><td>KubeSpark ನಿರ್ಗಮಿಸಿ</td><td><code>Cmd+Q</code></td><td><code>Ctrl+Q</code></td></tr>
+      <tr><td>ಮ್ಯಾನಿಫೆಸ್ಟ್ ಅನ್ವಯಿಸಿ</td><td><code>Cmd+Enter</code></td><td><code>Ctrl+Enter</code></td></tr>
+      <tr><td>YAML ಪೂರ್ಣಗೊಳಿಸುವಿಕೆಗಳನ್ನು ತೋರಿಸಿ</td><td><code>Ctrl+Space</code></td><td><code>Ctrl+Space</code></td></tr>
+      <tr><td>FinOps Cost Lens ಟಾಗಲ್ ಮಾಡಿ</td><td><code>Cmd+$</code> ಅಥವಾ <code>Cmd+Shift+4</code></td><td><code>Ctrl+$</code> ಅಥವಾ <code>Ctrl+Shift+4</code></td></tr>
+      <tr><td>DVR 10 ಸೆಕೆಂಡುಗಳ ಹಿಂದೆ ಅಥವಾ ಮುಂದೆ ಹೆಜ್ಜೆ ಇಡಿ</td><td><code>[</code> / <code>]</code></td><td><code>[</code> / <code>]</code></td></tr>
+      <tr><td>DVR 1 ನಿಮಿಷ ಹಿಂದೆ ಅಥವಾ ಮುಂದೆ ಹೆಜ್ಜೆ ಇಡಿ</td><td><code>Shift+[</code> / <code>Shift+]</code></td><td><code>Shift+[</code> / <code>Shift+]</code></td></tr>
+      <tr><td>DVR ಲೈವ್‌ಗೆ ಹಿಂತಿರುಗಿ</td><td><code>Esc</code> ಅಥವಾ <code>Cmd+L</code></td><td><code>Esc</code> ಅಥವಾ <code>Ctrl+L</code></td></tr>
+      <tr><td>ಪ್ಯಾಲೆಟ್ ಅಥವಾ ಟೇಬಲ್‌ನಲ್ಲಿ ಚಲಿಸಿ</td><td colspan="2"><code>Up</code> / <code>Down</code>, <code>Home</code> / <code>End</code>, <code>PageUp</code> / <code>PageDown</code></td></tr>
+      <tr><td>ಆಯ್ಕೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸಲ್ಲಿಸಿ</td><td colspan="2"><code>Enter</code></td></tr>
+      <tr><td>ಪ್ಯಾಲೆಟ್, ಡಯಾಲಾಗ್ ಅಥವಾ ಎಡಿಟರ್ ಮುಚ್ಚಿ</td><td colspan="2"><code>Esc</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="settings-panel">
+  <h2>ಸೆಟ್ಟಿಂಗ್ಸ್ ಪ್ಯಾನೆಲ್</h2>
+  <p>ಸೆಟ್ಟಿಂಗ್ಸ್ ಅನ್ನು <code>Cmd+,</code> ಅಥವಾ <code>Ctrl+,</code> ಅಥವಾ ಶೀರ್ಷಿಕೆ ಪಟ್ಟಿಯಲ್ಲಿರುವ ಗೇರ್ ಬಟನ್‌ನಿಂದ ತೆರೆಯಿರಿ. ಬದಲಾವಣೆಗಳು ತಕ್ಷಣ ಉಳಿಸಲಾಗುತ್ತವೆ. ಡಿಫಾಲ್ಟ್‌ಗಳಿಗೆ ಮರುಹೊಂದಿಸಿ ಎಲ್ಲಾ ಆದ್ಯತೆಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸುತ್ತದೆ.</p>
+  <h3>ಥೀಮ್</h3>
+  <p>ಲೈವ್ ಪ್ರಿವ್ಯೂ ಸ್ವ್ಯಾಚ್‌ಗಳೊಂದಿಗೆ ಹದಿನೇಳು ಒಳಗೊಂಡ ಪ್ಯಾಲೆಟ್‌ಗಳಿಂದ ಆಯ್ಕೆಮಾಡಿ. ಟೂಲ್‌ಬಾರ್ ಥೀಮ್ ಬಟನ್ ಥೀಮ್‌ಗಳನ್ನು ಸಹ ಸುತ್ತುತ್ತದೆ. ಸಂಪೂರ್ಣ ಪಟ್ಟಿಯನ್ನು <a href="../features.html#themes">ಥೀಮ್‌ಗಳ ವಿಭಾಗದಲ್ಲಿ</a> ವಿವರಿಸಲಾಗಿದೆ.</p>
+  <h3>ಸೈಡ್‌ಬಾರ್ ಮತ್ತು ವಿಂಡೋ</h3>
+  <p>ಅರೆಪಾರದರ್ಶಕ ಸೈಡ್‌ಬಾರ್ ಪರಿಣಾಮ ಮತ್ತು ಸೈಡ್‌ಬಾರ್ ಐಕಾನ್‌ಗಳನ್ನು ಟಾಗಲ್ ಮಾಡಿ. ಸೈಡ್‌ಬಾರ್ ಅಗಲ ಮತ್ತು ಸಂಕುಚಿತ ಸ್ಥಿತಿಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನೆನಪಿನಲ್ಲಿಡಲಾಗುತ್ತದೆ. ವಿಂಡೋ ಸ್ಥಿತಿ ಸ್ಥಿರತೆ ಸಕ್ರಿಯವಾಗಿದ್ದಾಗ ವಿಂಡೋ ಗಾತ್ರ ಮತ್ತು ಸ್ಥಾನವನ್ನು ಮರುಸ್ಥಾಪಿಸಲಾಗುತ್ತದೆ.</p>
+  <h3>Kubernetes</h3>
+  <ul class="check-list">
+    <li><strong>ಸಿಸ್ಟಮ್ ನೇಮ್‌ಸ್ಪೇಸ್‌ಗಳನ್ನು ತೋರಿಸಿ</strong> &mdash; ನೇಮ್‌ಸ್ಪೇಸ್ ಪಿಕರ್‌ಗಳಲ್ಲಿ kube-system, kube-public ಮತ್ತು kube-node-lease ಅನ್ನು ಸೇರಿಸಿ ಅಥವಾ ಮರೆಮಾಡಿ.</li>
+    <li><strong>ಓದಲು-ಮಾತ್ರ ಮೋಡ್</strong> &mdash; ಸಂಪಾದನೆ, ಸ್ಕೇಲ್, ಮರುಪ್ರಾರಂಭ, exec, port-forward, cordon, drain ಮತ್ತು delete ಸೇರಿದಂತೆ ಪ್ರತಿ ಬದಲಾವಣೆ ಮಾಡುವ ಕ್ರಿಯೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವ ಜಾಗತಿಕ ಲಾಕ್.</li>
+    <li><strong>ಹಿನ್ನೆಲೆ GPU ಐಡಲ್ ವಾಚರ್</strong> &mdash; ಇತರ ವೀಕ್ಷಣೆಗಳು ತೆರೆದಿರುವಾಗ GPU ಬಳಕೆಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿರಿ; ಡಿಫಾಲ್ಟ್ ಆಗಿ ಆಫ್.</li>
+    <li><strong>ಸ್ವಯಂ-ರಿಫ್ರೆಶ್ ಮಧ್ಯಂತರ</strong> &mdash; ಅವಲೋಕನ ಮತ್ತು ಮೆಟ್ರಿಕ್‌ಗಳಿಗೆ ಆಫ್, 5s, 15s, 30s ಅಥವಾ 60s.</li>
+  </ul>
+  <h3>ಅಬ್ಸರ್ವೆಬಿಲಿಟಿ</h3>
+  <ul class="check-list">
+    <li><strong>ಟೆಲಿಮೆಟ್ರಿ ಬ್ಯಾಕೆಂಡ್‌ಗಳನ್ನು ಪತ್ತೆಹಚ್ಚಿ</strong> &mdash; ಕ್ಲಸ್ಟರ್‌ನಲ್ಲಿ Prometheus ಮತ್ತು Loki ಸೇವೆಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಹುಡುಕಿ.</li>
+    <li><strong>ನೇರ ಪಾಡ್ ಮೆಟ್ರಿಕ್‌ಗಳು</strong> &mdash; ಪ್ರಮಾಣಿತ Prometheus scrape ಟಿಪ್ಪಣಿ ಹೊಂದಿರುವ ಪಾಡ್‌ಗಳಿಂದ <code>/metrics</code> ಸ್ಕ್ರ್ಯಾಪ್ ಮಾಡಿ.</li>
+    <li><strong>ಟೆಲಿಮೆಟ್ರಿ ರಿಫ್ರೆಶ್</strong> &mdash; ಆಫ್, 5s, 10s, 30s ಅಥವಾ 60s.</li>
+    <li>ಸ್ಟೇಟಸ್ ಸಾಲುಗಳು Prometheus ಮತ್ತು Loki ಪತ್ತೆಯಾದವೇ ಎಂದು ತೋರಿಸುತ್ತವೆ, ಸೆಟ್ಟಿಂಗ್ಸ್ ಫೈಲ್‌ನಲ್ಲಿ ಸ್ಪಷ್ಟ URL ಓವರ್‌ರೈಡ್‌ಗಳಿಗಾಗಿ ಸೂಚನೆಗಳೊಂದಿಗೆ.</li>
+  </ul>
+  <h3>ಇನ್ಸಿಡೆಂಟ್ DVR</h3>
+  <ul class="check-list">
+    <li><strong>ಸ್ಥಳೀಯ ಇನ್ಸಿಡೆಂಟ್ DVR</strong> &mdash; ಪ್ರತಿ ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗೆ ರೆಕಾರ್ಡಿಂಗ್ ಆನ್ ಅಥವಾ ಆಫ್ ಮಾಡಿ. ಇರುವ ಇತಿಹಾಸವು ಮರುಪ್ಲೇಗಾಗಿ ಲಭ್ಯವಿರುತ್ತದೆ.</li>
+    <li><strong>ಧಾರಣ ಅವಧಿ</strong> &mdash; 30 ನಿಮಿಷ, 2 ಗಂಟೆ, 6 ಗಂಟೆ ಅಥವಾ 24 ಗಂಟೆ. ಡಿಫಾಲ್ಟ್ 2 ಗಂಟೆ.</li>
+    <li><strong>ಪ್ರತಿ ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗೆ ಡಿಸ್ಕ್ ಮಿತಿ</strong> &mdash; 64 MB, 250 MB ಅಥವಾ 1 GB. ಮಿತಿಯನ್ನು ತಲುಪಿದಾಗ ಹಳೆಯ ದಾಖಲೆಗಳನ್ನು ಮೊದಲು ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.</li>
+  </ul>
+  <h3>FinOps ಮತ್ತು ಬೆಲೆ ನಿಗದಿ</h3>
+  <ul class="check-list">
+    <li><strong>ಸಾಪ್ತಾಹಿಕ ಪಟ್ಟಿಬೆಲೆ ಕ್ಯಾಟಲಾಗ್ ರಿಫ್ರೆಶ್</strong> &mdash; ಪ್ರತಿ ಏಳು ದಿನಗಳಿಗೊಮ್ಮೆ ಸ್ಥಿರ ಸಾರ್ವಜನಿಕ ಕ್ಯಾಟಲಾಗ್ ಅನ್ನು ಐಚ್ಛಿಕವಾಗಿ ಪರಿಶೀಲಿಸಿ. ಯಾವುದೇ ಕ್ಲಸ್ಟರ್ ಡೇಟಾ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ.</li>
+    <li><strong>ಜಾಗತಿಕ EDP ಅಥವಾ ಎಂಟರ್‌ಪ್ರೈಸ್ ರಿಯಾಯಿತಿ</strong> &mdash; ವೆಚ್ಚ ವಿಭಜನೆಗೆ ಮೊದಲು 0, 10, 20, 25 ಅಥವಾ 30 ಪ್ರತಿಶತ ಅನ್ವಯಿಸಲಾಗುತ್ತದೆ.</li>
+    <li><strong>ಫಾಲ್‌ಬ್ಯಾಕ್ CPU, RAM, GPU ಮತ್ತು PVC ಸಂಗ್ರಹಣೆ ದರಗಳು</strong> &mdash; ಬೇರ್-ಮೆಟಲ್, Kind, Minikube ಮತ್ತು ಗುರುತಿಸಲಾಗದ ಇನ್‌ಸ್ಟಾನ್ಸ್ ಪ್ರಕಾರಗಳಿಗೆ ಕಸ್ಟಮ್ ಯೂನಿಟ್ ದರಗಳು.</li>
+    <li><strong>AWS us-east-1 ಅನ್ನು ಸಿಮ್ಯುಲೇಟ್ ಮಾಡಿ</strong> &mdash; ಸ್ಥಳೀಯ ಪರೀಕ್ಷೆಗಾಗಿ ವಾಸ್ತವಿಕ ಪ್ರೀಸೆಟ್ ಲೋಡ್ ಮಾಡಿ, ಅಥವಾ ನಿಜವಾದ Unpriced ಸ್ಥಿತಿಗೆ ಹಿಂತಿರುಗಲು Clear custom ಮಾಡಿ.</li>
+    <li><strong>ಕ್ಯಾಟಲಾಗ್ ಸ್ಥಿತಿ</strong> &mdash; ಎಂಬೆಡೆಡ್ ಕ್ಯಾಟಲಾಗ್ ಮತ್ತು ಕೊನೆಯ ಯಶಸ್ವಿ ರಿಫ್ರೆಶ್ ಸಮಯವನ್ನು ತೋರಿಸುತ್ತದೆ.</li>
+  </ul>
+  <h3>ಎಡಿಟರ್ ಮತ್ತು ವಿಂಡೋ</h3>
+  <p>ಸೆಟ್ಟಿಂಗ್ಸ್ ಫೈಲ್‌ನಲ್ಲಿ ಸಿಂಟ್ಯಾಕ್ಸ್ ಹೈಲೈಟಿಂಗ್, ಸಾಲು ಸಂಖ್ಯೆಗಳು, YAML ಮಾನ್ಯತೆ, ಪದ ಮಡಚುವಿಕೆ, ವೈಟ್‌ಸ್ಪೇಸ್ ಪ್ರದರ್ಶನ, ಟ್ಯಾಬ್ ಗಾತ್ರ, ಸ್ಪೇಸ್‌ಗಳು ವರ್ಸಸ್ ಟ್ಯಾಬ್‌ಗಳು, ವಿಂಡೋ ಸ್ಥಿರತೆ, ಪೂರ್ಣ ಪರದೆಯ ಪ್ರಾರಂಭ, ಟ್ರಾಫಿಕ್-ಲೈಟ್ ಗೋಚರತೆ ಮತ್ತು ಪಾರದರ್ಶಕ ಶೀರ್ಷಿಕೆ ಪಟ್ಟಿಯನ್ನು ಸಂರಚಿಸಿ.</p>
+</section>
+<section id="settings-file">
+  <h2>ಸೆಟ್ಟಿಂಗ್ಸ್ ಫೈಲ್</h2>
+  <p>ಆದ್ಯತೆಗಳನ್ನು JSON ಆಗಿ ಸಂಗ್ರಹಿಸಲಾಗುತ್ತದೆ:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ವೇದಿಕೆ</th><th>ಸ್ಥಳ</th></tr></thead>
+    <tbody>
+      <tr><td>macOS</td><td><code>~/Library/Application Support/kubespark/settings.json</code></td></tr>
+      <tr><td>Linux</td><td><code>~/.config/kubespark/settings.json</code></td></tr>
+      <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>ಫೈಲ್ ಇಲ್ಲದಿದ್ದರೆ, KubeSpark ಸೂಕ್ತ ಡಿಫಾಲ್ಟ್‌ಗಳೊಂದಿಗೆ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ. ಅದು ಹಳೆಯ ಸ್ಕೀಮಾವನ್ನು ಹೊಂದಿದ್ದರೆ, ಹೊಸ ವಿಭಾಗಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಡಿಫಾಲ್ಟ್‌ಗಳಿಗೆ ಮರಳುತ್ತವೆ. ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಲು ಫೈಲ್ ಅನ್ನು ಅಳಿಸಿ ಅಥವಾ ಡಿಫಾಲ್ಟ್‌ಗಳಿಗೆ ಮರುಹೊಂದಿಸಿ ಆಯ್ಕೆಮಾಡಿ.</p>
+  <h3>ಉದಾಹರಣೆ</h3>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>{
+  "appearance": {
+    "theme": "Dark",
+    "glassomorphism_enabled": true,
+    "sidebar_width": 230.0,
+    "sidebar_collapsed": false
+  },
+  "kubernetes": {
+    "auto_refresh_interval": 30,
+    "show_system_namespaces": true,
+    "kubeconfig_path": "",
+    "context": "",
+    "read_only": false,
+    "gpu_idle_threshold_pct": 5.0,
+    "gpu_idle_duration_minutes": 15,
+    "background_gpu_watcher": false
+  },
+  "observability": {
+    "auto_discover": true,
+    "direct_pod_scrape": true,
+    "prometheus_url": "",
+    "loki_url": "",
+    "refresh_seconds": 10
+  },
+  "dvr": {
+    "enabled": true,
+    "retention_minutes": 120,
+    "disk_cap_mb": 250
+  },
+  "finops": {
+    "discount_pct": 0.0,
+    "fallback_vcpu_hr": 0.0,
+    "fallback_gib_hr": 0.0,
+    "fallback_gpu_hr": 0.0,
+    "fallback_gpu_model_rates": {},
+    "storage_rate_per_gib_mo": 0.08,
+    "catalog_refresh_enabled": true,
+    "catalog_last_checked_ms": 0
+  }
+}</code></pre></div>
+</section>
+<section id="local-data">
+  <h2>ಸ್ಥಳೀಯ ಡೇಟಾ ಮತ್ತು ಗೋಪ್ಯತೆ</h2>
+  <p>KubeSpark ತನ್ನ ಕಾರ್ಯ ಡೇಟಾವನ್ನು ನಿಮ್ಮ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳುತ್ತದೆ. ಪ್ರತಿ ಕ್ಲಸ್ಟರ್ ಕಾಂಟೆಕ್ಸ್ಟ್‌ಗೆ KubeSpark ಅಪ್ಲಿಕೇಶನ್ ಡೇಟಾ ಫೋಲ್ಡರ್ (<code>kubespark/dvr/</code>) ಅಡಿಯಲ್ಲಿ ತನ್ನದೇ ಸ್ಥಳೀಯ DVR ಡೇಟಾಬೇಸ್ ಇರುತ್ತದೆ. ರಫ್ತು ಮಾಡಿದ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ಗಳನ್ನು ಅದೇ ಫೋಲ್ಡರ್ ಒಳಗೆ <code>dvr/exports/</code> ಗೆ ಬರೆಯಲಾಗುತ್ತದೆ.</p>
+  <ul class="check-list">
+    <li>DVR ಡೇಟಾಬೇಸ್ Secret ಆಬ್ಜೆಕ್ಟ್‌ಗಳು ಅಥವಾ ಕಂಟೈನರ್ ಪರಿಸರ ಮೌಲ್ಯಗಳನ್ನು ಎಂದಿಗೂ ಸಂಗ್ರಹಿಸುವುದಿಲ್ಲ.</li>
+    <li>ರಫ್ತು ಮಾಡಿದ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ಗಳು ರಿಡ್ಯಾಕ್ಟ್ ಮಾಡಿದ ಸಂಪನ್ಮೂಲ ಸ್ಥಿತಿ ಮತ್ತು ಘಟನೆಗಳನ್ನು ಮಾತ್ರ ಹೊಂದಿರುತ್ತವೆ.</li>
+    <li>ಪ್ರಸ್ತುತ ಕಾಂಟೆಕ್ಸ್ಟ್‌ನ ಇತಿಹಾಸವನ್ನು ತೆಗೆದುಹಾಕಲು ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ಟೈಮ್‌ಲೈನ್ ಬಾರ್‌ನಿಂದ DVR ಅನ್ನು ತೆರವುಗೊಳಿಸಿ.</li>
+    <li>ಬೆಲೆ ಕ್ಯಾಟಲಾಗ್ ರಿಫ್ರೆಶ್ ಐಚ್ಛಿಕವಾಗಿದೆ ಮತ್ತು ಸ್ಥಿರ ಸಾರ್ವಜನಿಕ ಫೈಲ್ ಅನ್ನು ಮಾತ್ರ ಪಡೆಯುತ್ತದೆ.</li>
+  </ul>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark ಐಕಾನ್"><span class="word">Kube<span>Spark</span><small>Kubernetes ಕ್ಲೈಂಟ್</small></span></a>
+      <p>ಸ್ಥಳೀಯ ಟೈಮ್-ಟ್ರಾವೆಲ್, ಲೈವ್ ವೆಚ್ಚ ಗೋಚರತೆ ಮತ್ತು GPU/AI ವರ್ಕ್‌ಫ್ಲೋಗಳೊಂದಿಗೆ ವೇಗದ, ನೇಟಿವ್ Kubernetes ಡೆಸ್ಕ್‌ಟಾಪ್ ಕ್ಲೈಂಟ್. ನಿಮ್ಮ ಕ್ಲಸ್ಟರ್‌ನಲ್ಲಿ ಶೂನ್ಯ ಏಜೆಂಟ್‌ಗಳು.</p>
+    </div>
+    <div class="footer-col"><h3>ಉತ್ಪನ್ನ</h3><a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI ಮತ್ತು GPU</a><a href="../features.html#cloud-native">ಕ್ಲೌಡ್-ನೇಟಿವ್ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾರಂಭಿಸಿ</h3><a href="../installation.html">ಇನ್‌ಸ್ಟಾಲೇಶನ್</a><a href="../configuration.html">ಕಾನ್ಫಿಗರೇಶನ್</a><a href="../architecture.html">ಆರ್ಕಿಟೆಕ್ಚರ್ ಮತ್ತು ವಿನ್ಯಾಸ</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">ರಿಲೀಸ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾಜೆಕ್ಟ್</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT ಪರವಾನಗಿ</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. ಓಪನ್-ಸೋರ್ಸ್ ಡೆಸ್ಕ್‌ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್ ಆಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ.</span>
+    <nav class="lang-switch" aria-label="ಭಾಷೆ">
+    <a href="../configuration.html" hreflang="en" lang="en">English</a>
+    <a href="../hi/configuration.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="configuration.html" hreflang="kn" lang="kn" aria-current="true">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

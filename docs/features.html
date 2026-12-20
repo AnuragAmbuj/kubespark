@@ -4,405 +4,390 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Features — KubeSpark</title>
-  <meta name="description" content="KubeSpark feature tour: cluster overview, health gauges, observability, resource browser, inspector, admin operations, manifest editor, API catalog, command palette and themes.">
+  <meta name="description" content="Every KubeSpark feature explained in detail: cluster overview, resource browser, Incident DVR, FinOps Cost Lens, GPU, inference, training, databases, GitOps, KubeVirt, Cilium Hubble and more.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="en" href="features.html"><link rel="alternate" hreflang="hi" href="hi/features.html"><link rel="alternate" hreflang="kn" href="kn/features.html">
 </head>
 <body>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="KubeSpark icon">
-        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="KubeSpark home">
+        <img src="assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
       </a>
-      <nav class="nav">
-        <a href="index.html">Index</a>
-        <a href="features.html" class="active">Features</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="features.html" class="active" aria-current="page">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Config</a>
+        <a href="configuration.html">Configuration</a>
         <a href="architecture.html">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>LIVE HEALTH GAUGES</span><span class="spark">✦</span>
-      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>LIVE HEALTH GAUGES</span><span class="spark">✦</span>
-      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-    </div>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">Complete feature reference</span>
+  <h1>Every feature, explained for everyone on the team.</h1>
+  <p class="lead">This guide walks through every part of KubeSpark in plain language: what it does, when to use it, what makes it different, and what appears only when your cluster supports it. No Kubernetes background beyond the basics is assumed.</p>
+  <div class="feature-jump">
+    <a href="#dvr">Incident DVR</a>
+    <a href="#finops">FinOps Cost Lens</a>
+    <a href="#ai-gpu">GPU, inference and training</a>
+    <a href="#cloud-native">Databases, GitOps, VMs and flows</a>
   </div>
-  <main class="page">
-    <div class="container">
-      <div class="page-header">
-        <span class="tag orange">Product tour</span>
-        <h1>Features</h1>
-        <p>KubeSpark wraps the Kubernetes API in a fast, native interface designed for day-to-day cluster operations — from live health at a glance to manifest editing with completions.</p>
-      </div>
-      <div class="doc-layout">
-        <aside class="toc">
-          <div class="toc-title">On this page</div>
-          <a href="#dashboard">Cluster Overview</a>
-          <a href="#observability">Application Health</a>
-          <a href="#providers">Any Cluster, Any Cloud</a>
-          <a href="#metrics">Inline Metrics Sparklines</a>
-          <a href="#browser">Resource Browser</a>
-          <a href="#platform">AI, GPU &amp; Platform Modules</a>
-          <a href="#dvr">Incident DVR &amp; Time-Travel</a>
-          <a href="#finops">FinOps $ Cost Lens</a>
-          <a href="#inspector">Inspector &amp; Logs</a>
-          <a href="#actions">Admin Operations</a>
-          <a href="#manifests">Manifest Editing</a>
-          <a href="#catalog">API Catalog</a>
-          <a href="#palette">Command Palette</a>
-          <a href="#themes">Themes, Settings &amp; Layout</a>
-          <a href="#gallery">All screenshots</a>
-        </aside>
-        <div class="doc-content">
-          <h2 id="dashboard">Cluster Overview</h2>
-          <p>The landing screen gives you a live picture of the selected context. Four summary cards show <strong>Nodes ready</strong>, <strong>Pods running</strong>, <strong>Namespaces</strong> and <strong>Recent Events</strong>, while the status footer confirms the API connection with a colored indicator.</p>
-          <p><strong>Cluster Health</strong> adds six donut gauges: pod readiness, node readiness, container readiness, stable pods, and live cluster CPU and memory usage against allocatable capacity. Below it, <strong>Cluster Usage Trend</strong> plots CPU and memory percentages across recent refreshes, and <strong>Top Pods</strong> and <strong>Node Usage</strong> charts surface per-workload and per-node CPU and memory from <strong>metrics-server</strong>, with formatted tooltips. When metrics-server is unavailable the cards show a clear empty state instead of stale numbers.</p>
-          <p>Recent cluster events are newest-first and arrive through the Kubernetes Event watch API. The overview refreshes on the interval chosen in Settings (<em>Off / 5s / 15s / 30s / 60s</em>).</p>
-          <img class="doc-shot" src="assets/screenshots/dashboard.jpg" alt="Cluster Overview with health gauges and usage trend">
-          <p class="cap">Cluster Overview — health gauges for pods, nodes, containers, CPU, memory and stable pods, plus the Cluster Usage Trend</p>
-          <img class="doc-shot" src="assets/screenshots/dashboard-metrics.jpg" alt="Cluster Overview scrolled to Application Health, Top Pods and Node Usage">
-          <p class="cap">Application Health, Top Pods and Node Usage charts rendered from live cluster telemetry</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">On this page</div>
+<a href="#overview">Cluster overview and health</a>
+<a href="#resources">Resource browser and tables</a>
+<a href="#inspector">Inspector, YAML, logs and telemetry</a>
+<a href="#actions">Resource actions and everyday operations</a>
+<a href="#manifests">Manifest editor and API Catalog</a>
+<a href="#palette">Command palette, search and keyboard flow</a>
+<a href="#contexts">Contexts, namespaces and cloud clusters</a>
+<a href="#observability">Connected observability</a>
+<a href="#dvr">Local Incident DVR and time-travel scrubbing</a>
+<a href="#finops">Instant live FinOps and the Cost Lens</a>
+<a href="#ai-gpu">GPU, inference and training operations</a>
+<a href="#cloud-native">Databases, streaming, GitOps, virtual machines and network flows</a>
+<a href="#safety">Read-only mode, dry-run and confirmations</a>
+<a href="#themes">Themes, settings and personalization</a>
+</aside>
+<div class="doc-content">
 
-          <h2 id="observability">Application Health &amp; Telemetry</h2>
-          <p>KubeSpark discovers cluster telemetry backends automatically — Prometheus and Loki Services are found through the Kubernetes API — and shows <strong>Application Health</strong> directly on the dashboard. From <strong>Settings → Observability</strong> you can disable discovery or set explicit <code>prometheus_url</code> and <code>loki_url</code> overrides in <code>settings.json</code>.</p>
-          <ul>
-            <li><strong>Prometheus RED metrics</strong> — request rate, error rate and p95 latency grouped by service, with clear empty states when no backend or series is available.</li>
-            <li><strong>Loki / OTel events</strong> — recent OpenTelemetry-style events normalized from Loki records, including service, severity, pod and trace metadata.</li>
-            <li><strong>Direct pod metrics</strong> — scrapes <code>/metrics</code> from pods annotated with <code>prometheus.io/scrape</code> through the Kubernetes API proxy, reporting targets and successful scrapes.</li>
-            <li><strong>Telemetry refresh</strong> — choose <em>Off / 5s / 10s / 30s / 60s</em>; the inspector's <strong>Telemetry</strong> tab scopes service RED metrics, direct samples and OTel events to the selected resource.</li>
-          </ul>
-          <p>If no backends are detected the dashboard reports how many sources are connected and the Telemetry tab explains how to enable discovery or annotate pods — nothing fails silently.</p>
-          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
-          <p class="cap">Observability settings — backend discovery, direct pod scraping and telemetry refresh interval</p>
 
-          <h2 id="providers">Any Cluster, Any Cloud</h2>
-          <p>KubeSpark connects through your existing kubeconfig, so local clusters, remote clusters and managed Kubernetes all work the same way — including native <strong>AWS EKS</strong>, <strong>Google GKE</strong> and <strong>Azure AKS</strong> exec credential plugins. The context picker labels each context with a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local <em>K8s</em> or other) and a tooltip naming the provider, cluster and API server.</p>
-          <p>Open <strong>Connect cluster…</strong> from the context menu or the Command Palette to list clusters with your installed cloud CLI and import one into kubeconfig in a click: <code>aws eks update-kubeconfig</code>, <code>gcloud container clusters get-credentials</code> or <code>az aks get-credentials</code>. The dialog supports region/location, profile, project and resource group fields and reports missing CLIs or auth failures inline. The same dialog accepts any explicit <strong>kubeconfig path</strong> (with <code>~</code> expansion; empty falls back to <code>KUBECONFIG</code> / <code>~/.kube/config</code>), and the chosen path and context persist in <code>settings.json</code> and are restored on launch. Settings shows the active kubeconfig, context and a shortcut hint to the connection dialog.</p>
-          <img class="doc-shot" src="assets/screenshots/connect-cluster.jpg" alt="Connect Cluster dialog with provider tabs and kubeconfig path">
-          <p class="cap">Connect Cluster — import EKS, GKE or AKS clusters, or connect any existing kubeconfig</p>
+<section id="overview">
+  <h2>Cluster overview and health</h2>
+  <p>The Cluster Overview is the home screen for the active context. It answers three questions quickly: is the cluster healthy, what is changing right now, and where is usage going?</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Summary cards</h3><p>Ready nodes, running pods, namespace count and recent events for the selected context. Click through to the matching resource kind without retyping a filter.</p></article>
+    <article class="card"><h3>Health gauges</h3><p>Six donut gauges show pod readiness, node readiness, container readiness, stable pods, cluster CPU usage and cluster memory usage against allocatable capacity, so problems stand out immediately.</p></article>
+    <article class="card"><h3>Usage trend</h3><p>An area chart plots CPU and memory percentages across recent refreshes. It starts drawing after two samples and avoids misleading instant jumps.</p></article>
+    <article class="card"><h3>Top pods and node usage</h3><p>Live metrics-server data ranks the busiest pods and nodes with friendly hover details and formatted values, alongside CPU and memory charts for every row.</p></article>
+    <article class="card"><h3>Recent events</h3><p>Newest-first cluster events stream in live, with reason, object, namespace and age. Events are also recorded by the Incident DVR for later replay.</p></article>
+    <article class="card"><h3>Application health</h3><p>When Prometheus, Loki or annotated pod metrics are available, the overview connects them to the same screen with request rate, error rate, p95 latency, recent OpenTelemetry-style events and direct metric scrape summaries.</p></article>
+  </div>
+  <p>Auto-refresh can be set to Off, 5, 15, 30 or 60 seconds. When metrics-server is absent, the overview explains what is missing instead of showing stale or invented numbers.</p>
+</section>
 
-          <h2 id="metrics">Inline Metrics Sparklines</h2>
-          <p>Pod and Node tables render tiny <strong>GPU-painted CPU and memory sparklines</strong> directly in every row, fed from <strong>metrics-server</strong> and updated on the configured refresh interval. Sparklines are painted as stroked paths on a GPUI canvas, so long tables stay cheap, and hovering a sparkline shows current usage alongside its request, limit and utilization percentage (memory sparklines are scaled to the configured limit; CPU to the CPU limit).</p>
-          <p>Alerts surface directly in Pod rows:</p>
-          <ul>
-            <li><strong>OOM risk</strong> (red pill and red memory sparkline) — memory usage is at or above 90% of the container limit, warning of an imminent OOMKill. The tooltip reports used versus limit and percentage.</li>
-            <li><strong>No req</strong> (amber pill) — containers in the pod declare no CPU and/or memory requests; the tooltip explains which request is missing so scheduling and eviction risk can be fixed.</li>
-          </ul>
-          <p>Nodes show CPU and memory sparklines scaled against allocatable capacity with usage, capacity and percentage on hover. History is kept per row for the latest samples and clears when switching context or namespace.</p>
-          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pods list with inline CPU and memory sparklines and alert pills">
-          <p class="cap">Pods — inline CPU/memory sparklines, No req warnings and namespace, status, restarts and age</p>
-          <img class="doc-shot" src="assets/screenshots/nodes.jpg" alt="Nodes list with inline CPU and memory sparklines">
-          <p class="cap">Nodes — inline CPU and memory sparklines against allocatable capacity</p>
+<section id="resources">
+  <h2>Resource browser and tables</h2>
+  <p>KubeSpark includes 26 built-in Kubernetes resource kinds grouped into familiar sections, plus a dynamic API Catalog for everything else the cluster serves, including custom resources.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Group</th><th>Built-in resource kinds</th></tr></thead>
+    <tbody>
+      <tr><td>Workloads</td><td>Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets</td></tr>
+      <tr><td>Network</td><td>Services, Ingresses, NetworkPolicies</td></tr>
+      <tr><td>Config and storage</td><td>ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses</td></tr>
+      <tr><td>Access control</td><td>ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</td></tr>
+      <tr><td>Cluster</td><td>Namespaces, Nodes, Events, CustomResourceDefinitions</td></tr>
+    </tbody>
+  </table></div>
+  <h3>What makes the tables different</h3>
+  <ul class="check-list">
+    <li><strong>Instant filtering</strong> by name, namespace or status, with a one-click clear when switching resource kinds.</li>
+    <li><strong>Inline CPU and memory sparklines</strong> for Pods and Nodes, drawn from metrics-server history, with tooltips for current usage, request, limit and percentage.</li>
+    <li><strong>OOM risk alert</strong> when memory reaches 90 percent of a container limit, and a <strong>No req</strong> alert when CPU or memory requests are missing.</li>
+    <li><strong>Smart columns</strong> that adapt to the cluster: GPU columns appear only when GPU nodes or pods exist; cost columns appear only when the Cost Lens is enabled.</li>
+    <li><strong>Keyboard navigation</strong> with arrow keys, Home, End, PageUp and PageDown; the inspector follows the selected row, and Esc clears selection.</li>
+    <li><strong>Persistent layout</strong> for sort column, sort direction, column widths and column order. Name stays pinned left and Age stays pinned right.</li>
+    <li><strong>Status pills and family-tinted icons</strong> so workloads, network, storage, access and cluster objects are easy to recognise at a glance.</li>
+  </ul>
+  <p>Right-click any row for context actions such as Inspect, View Pod Logs, Restart Rollout, Exec, Port Forward, Scale, Rollback, Cordon, Drain, Edit YAML and Delete. The action menu respects read-only and Time-Travel modes.</p>
+</section>
 
-          <h2 id="browser">Resource Browser</h2>
-          <p>The sidebar organises <strong>26 built-in resource kinds</strong> into five groups, each with a bold, family-tinted icon and a hover tooltip:</p>
-          <ul>
-            <li><strong>Workloads</strong> — Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets</li>
-            <li><strong>Network</strong> — Services, Ingresses, NetworkPolicies</li>
-            <li><strong>Config &amp; Storage</strong> — ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses</li>
-            <li><strong>Access Control</strong> — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</li>
-            <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
-          </ul>
-          <p>Pick a kubeconfig <strong>context</strong> and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The filter box searches by name, namespace or status and resets when you switch kinds. Tables show Name, Namespace, Status, Restarts (for pods) and a live Age column, while Pod and Node rows add inline CPU/Memory sparklines plus OOM-risk and missing-request alert pills; status badges use colored dots for Running, Pending, Failed, Succeeded and other states. The navigation scrolls, collapses into a 52px icon rail, and its width can be dragged and is persisted. The bottom bar keeps connection status, Refresh and Settings always within reach as symbol-only controls with descriptive tooltips.</p>
-          <p>Resource tables are built on <strong>gpui-component's DataTable</strong> with custom KubeSpark cells and grid semantics. Click a column's sort control to cycle <strong>descending → ascending → default</strong>; focus the table and use <strong>↑ / ↓ / Home / End / PageUp / PageDown</strong> to move row selection while the inspector follows, and <strong>Esc</strong> to clear it. Drag column edges to resize, double-click an edge to fit content, drag headers to reorder, and keep <strong>Name</strong> pinned left and <strong>Age</strong> pinned right while middle columns scroll horizontally. Column widths, sort choice and order persist in <code>settings.json</code> under <code>resources_table</code>.</p>
-          <p>Right-click any row for actions drawn from the same inspector and overlays: <strong>Inspect</strong>, <strong>View Pod Logs</strong>, <strong>Restart Rollout</strong>, <strong>Exec Command</strong>, <strong>Port Forward</strong>, <strong>Scale Replicas</strong>, <strong>Rollback Revision</strong>, <strong>Cordon / Uncordon</strong>, <strong>Drain Node</strong>, <strong>Edit YAML</strong> and <strong>Delete Resource</strong>.</p>
-          <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
-          <p class="cap">Instant client-side filtering by name, namespace or status</p>
-          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pod DataTable with sortable columns and inline CPU/memory sparklines">
-          <p class="cap">Pods — sortable, resizable columns with fixed Name/Age, inline sparklines and alert pills</p>
-          <img class="doc-shot" src="assets/screenshots/pods-context.jpg" alt="Pod row context menu with resource actions">
-          <p class="cap">Right-click a row for Inspect, logs, exec, port-forward, Edit YAML and Delete actions</p>
+<section id="inspector">
+  <h2>Inspector, YAML, logs and telemetry</h2>
+  <p>Selecting a resource opens a right-hand inspector that stays synchronized with live cluster updates. It has focused tabs for different tasks.</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Summary</h3><p>Status, age, namespace, restarts, labels and key fields in a compact metadata view. A row of symbol-only actions with clear hover tooltips adapts to the selected resource kind.</p></article>
+    <article class="card"><h3>YAML</h3><p>The complete live object as readable YAML. For GitOps-managed resources, the YAML view also shows an ownership badge and a drift warning when the live object differs from its declared source.</p></article>
+    <article class="card"><h3>Logs</h3><p>Container logs for any pod, with a container selector, a Follow toggle for live tailing, a full-size log view for long output and safe limits on how much is kept in memory.</p></article>
+    <article class="card"><h3>Telemetry</h3><p>Service RED metrics, direct pod scrapes and OpenTelemetry-style events scoped to the selected resource, with source indicators for Prometheus, Loki/OTel and Direct Metrics.</p></article>
+  </div>
+  <p>Pods also expose a <strong>Flows</strong> tab when Cilium Hubble is available. Inspecting a pod then shows its live network flows with time, direction, source, destination, protocol and port, L7 details, verdict and drop reason.</p>
+</section>
 
-          <h2 id="platform">AI, GPU &amp; Platform Modules</h2>
-          <p>Optional modules are capability-gated from API group discovery and never shell out to <code>kubectl</code>, <code>helm</code>, <code>virtctl</code> or <code>hubble</code>. Everything goes through kubeconfig API calls, the Pod/Service <code>/metrics</code> proxy and ephemeral 127.0.0.1 port-forwards with drop cleanup and idle TTLs. Missing CRDs or 403 responses hide the related view/columns or show a subtle RBAC note without retry storms.</p>
-          <ul>
-            <li><strong>Accelerators</strong> — static NVIDIA/AMD/Intel/Habana GPU and MIG allocation, time-slicing labels, DRA v1/v1beta2/v1beta1 claims/slices/device classes and pending diagnosis, live DCGM exporter telemetry with circuit breakers, and an Idle GPU waste detector. Nodes &amp; Topology, Idle Waste and DRA Claims tabs; GPU columns appear in Pod/Node tables only when GPUs are present.</li>
-            <li><strong>Inference</strong> — vLLM, SGLang, Triton, TGI and Ollama detection from images/args/env plus LeaderWorkerSet, InferencePool/InferenceModel/InferenceObjective, KServe and Ray CRDs. Live KV-cache, queue depth and token-throughput telemetry; startup tracking for init weight downloads, PVCs and image pulls; one-click <strong>Smoke Test</strong> drawer with ephemeral port-forward, model discovery, streaming SSE TTFT/TPOT and Embeddings mode.</li>
-            <li><strong>Training</strong> — Kueue ClusterQueue quota bars and pending workload reasons; Volcano Queue/PodGroup; logical grouping for PyTorchJob, TrainJob, Ray, JobSet and Indexed Jobs; split Rank-0 log view with up to 16 prioritized worker streams and an error-filter toggle.</li>
-            <li><strong>Data &amp; Streaming, GitOps, VMs, Hubble</strong> — CloudNativePG and Strimzi grouping with role badges and dry-run/confirmation-gated safe actions; ArgoCD/Flux owner badges, YAML Drift Guard banner and reconcile/hard-refresh actions; KubeVirt lifecycle subresources, serial console stream and local VNC bridge; Cilium Hubble gRPC flow table over a port-forward with client-side DROPPED filter.</li>
-          </ul>
-          <p><strong>Read-only mode</strong> in Settings blocks mutating actions. New API mutations run server-side <code>?dryRun=All</code> first and present a human-readable summary in the confirmation modal before the live request.</p>
+<section id="actions">
+  <h2>Resource actions and everyday operations</h2>
+  <p>KubeSpark helps you act, not just look. Every action starts from the resource you are inspecting or right-clicked.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Action</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Scale</td><td>Changes replica count for Deployments, StatefulSets, ReplicaSets and other scalable workloads with validation and confirmation.</td></tr>
+      <tr><td>Restart rollout</td><td>Triggers a rolling restart for Deployments, StatefulSets and DaemonSets.</td></tr>
+      <tr><td>Rollback revision</td><td>Revisions a Deployment to a previous rollout revision.</td></tr>
+      <tr><td>Edit YAML</td><td>Opens the manifest editor for the live object and applies changes through the API.</td></tr>
+      <tr><td>Exec command</td><td>Runs a command inside a running pod container and shows stdout and stderr in a result panel.</td></tr>
+      <tr><td>Port forward</td><td>Binds a temporary local port to a pod or service through the Kubernetes API server while the dialog is in use.</td></tr>
+      <tr><td>View pod logs</td><td>Opens the log workspace with container selection and optional live follow.</td></tr>
+      <tr><td>Cordon and uncordon</td><td>Marks a node unschedulable or returns it to scheduling.</td></tr>
+      <tr><td>Drain node</td><td>Evicts pods safely and reports evicted pods, skipped workloads and any failures.</td></tr>
+      <tr><td>Delete resource</td><td>Deletes a resource after an explicit confirmation, including multi-document manifest deletion.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="callout">Every mutating action respects Read-only mode and Time-Travel Mode. New API mutations are also validated with a server-side dry-run where the endpoint supports it, and the confirmation shows a plain-language summary before anything changes.</p>
+</section>
 
-          <h2 id="dvr">Local Incident DVR &amp; Time-Travel</h2>
-          <p>KubeSpark keeps a rolling local flight recorder for every cluster context — no DaemonSets, no cluster-side storage, no external backend. A dedicated writer thread persists resource lifecycle versions (Pods, Nodes, Deployments, ReplicaSets, StatefulSets, DaemonSets, HPAs), all Kubernetes Events and 5-second CPU/RAM/GPU/cost telemetry into an embedded SQLite WAL database at <code>{app_data_dir}/kubespark/dvr/{sha256(context)[0..16]}.sqlite</code> with <code>PRAGMA journal_mode=WAL</code>, <code>synchronous=NORMAL</code>, <code>temp_store=MEMORY</code> and a 16MB cache.</p>
-          <ul>
-            <li><strong>Redaction by construction</strong> — v1/Secret objects are never recorded; container <code>env[].value</code> literals are stripped while keeping keys and <code>valueFrom</code>. <code>managedFields</code>, <code>resourceVersion</code> and <code>conditions[].lastHeartbeatTime</code> are stripped before xxHash64 dedupe, so only meaningful state changes create new compact zstd-compressed versions.</li>
-            <li><strong>Temporal validity intervals</strong> — rows carry <code>[valid_from_ms, valid_to_ms)</code> instead of fragile delta chains. Scrubbing to <em>T</em> reconstructs the cluster exactly as it was, including pods that were OOMKilled and deleted minutes before you opened your laptop.</li>
-            <li><strong>Retention, disk budget and sleep gaps</strong> — default 2-hour window (30m / 2h / 6h / 24h) and 250 MB per-context cap; a 60-second pruner evicts expired/oldest records and checkpoints the WAL. Wall-clock jumps over 15 seconds (laptop sleep or disconnect) create hatched <code>recording_gaps</code> and close open versions rather than claiming stale state.</li>
-            <li><strong>DVR Timeline Bar</strong> — a 36px collapsible bar at the bottom shows LIVE green / amber REPLAY time-offset pills, Pause/Resume, Clear, hatched gray gaps, amber Warning ticks and tall red Critical ticks (OOMKilled, Evicted, CrashLoopBackOff, FailedScheduling, NodeNotReady). Hover a tick for its summary or click it to snap five seconds before the incident.</li>
-            <li><strong>Scrubbing</strong> — click or drag anywhere on the track (30Hz throttled with stale-query cancellation), press <code>[</code> / <code>]</code> for 10s steps (Shift for 1m), or use <kbd>◀ Prev</kbd> / <kbd>Next ▶</kbd>. Entering replay adds a 2px amber viewport border, a <code>· REPLAY HH:MM:SS</code> title suffix and a playhead on the timeline and row sparklines.</li>
-            <li><strong>Read-only safety lock</strong> — Time-Travel Mode disables Delete, Restart, Scale, Edit YAML, Exec, Port-Forward, Create and every other mutating action with the exact tooltip <em>Read-only in Time-Travel Mode. Click 'Return to Live' to act.</em> Return to Live with <kbd>Return to Live</kbd>, <code>Esc</code> or <code>⌘L</code>.</li>
-            <li><strong>Export Snapshot</strong> — writes the redacted state at the playhead as Markdown to <code>dvr/exports/snapshot-&lt;UTC&gt;.md</code>. Disk write errors auto-pause the recorder and show a single amber <em>DVR Paused (Disk Error)</em> pill without interrupting live browsing.</li>
-          </ul>
-          <img class="doc-shot" src="assets/screenshots/dvr-replay.jpg" alt="Time-Travel replay showing the amber REPLAY border, pod table reconstructed at the playhead and DVR timeline">
-          <p class="cap">Time-Travel Mode — Pods and Events reconstructed at the playhead, two-decimal amber viewport border, REPLAY pill with offset, and read-only actions hidden</p>
+<section id="manifests">
+  <h2>Manifest editor and API Catalog</h2>
+  <p>Create resources with <strong>+ Create</strong> or edit an existing object from its inspector or row menu. The editor is built for Kubernetes YAML rather than generic text.</p>
+  <ul class="check-list">
+    <li><strong>Syntax highlighting and line numbers</strong> with code folding and auto-closing pairs.</li>
+    <li><strong>Smart indentation</strong> for mappings, block scalars and sequence items, so pasted manifests stay readable.</li>
+    <li><strong>Kubernetes-aware completions</strong> for root and nested keys, compatible kinds, recommended API versions, enum values such as Service types, Secret types, restart policies and probe schemes, and list values such as access modes, RBAC verbs and Linux capabilities.</li>
+    <li><strong>Multi-document manifests</strong> are split, validated and applied one by one, with API server errors shown inline where they belong.</li>
+    <li><strong>Apply with Cmd/Ctrl+Enter</strong>; Ctrl+Space reopens completions at any cursor position; Esc closes completions first, then the editor.</li>
+  </ul>
+  <p>The <strong>API Catalog</strong> discovers every API type the cluster serves, including CustomResourceDefinitions. Browse types, filter them, drill into objects across namespaces, and open any object in the same YAML editor. Custom resources become first-class citizens even when they are not in the built-in sidebar.</p>
+</section>
 
-          <h2 id="finops">Instant Live FinOps — $ Cost Lens</h2>
-          <p>Press <code>⌘$</code> (or click the <code>$</code> toolbar button) to overlay real-time hourly and monthly cost across KubeSpark with zero cluster-side agents. Pricing is resolved locally from a compressed embedded catalog (<code>assets/pricing_catalog.json.zst</code>, under the 300 KB budget) covering AWS EC2, GCP Compute Engine, Azure VMs and CoreWeave, Lambda, Nebius and RunPod GPU rates, with an optional weekly static-manifest refresh that never sends cluster data outbound.</p>
-          <ul>
-            <li><strong>Header burn pill</strong> — <em>Cluster Burn: $/hr (~$/mo) | Est. Waste: $/mo (%)</em>; click it to open the FinOps Summary Drawer with cluster spend stats, Top 5 Most Expensive Namespaces bars, Top 5 Highest-Waste Workloads with one-click <strong>Jump</strong>, Orphaned Bound PVCs, Pricing Config and Refresh.</li>
-            <li><strong>Inline cost columns</strong> — Nodes gain <em>Rate</em>, <em>Pricing Tier</em> (On-Demand / Spot / Custom / Unpriced) and <em>Efficiency %</em> (green ≥60%, amber 30–59%, red &lt;30%); Pods, Namespaces and workload tables gain <em>Burn ($/hr | $/mo)</em> and <em>Waste ($/mo)</em>. Accelerators and Inference show a GPU Burn / Idle GPU Waste strip.</li>
-            <li><strong>Deterministic attribution</strong> — provider and instance detection from <code>providerID</code> and labels, spot detection across Karpenter/EKS/GKE/Azure labels, GCP attached GPU SKU addition, 35% spot fallback, per-cluster EDP discount, CPU-only 65/35 and GPU 80/14/6 component split, MIG <code>1g…7g</code> slice weights, time-slicing <code>nvidia.com/gpu.replicas</code>, requests-based Reserved cost, live-usage Active cost, Waste with an Idle GPU floor, no-requests live fallback, 730 hrs/month projection, PVC storage cost, orphaned bound PVC detection and unscheduled node slack so cluster spend reconciles 100%.</li>
-            <li><strong>Breakdown popover</strong> — click any <code>$</code> cell to inspect Reserved / Active / Waste, CPU + RAM + GPU + PVC split and Idle GPU waste. Right-sizing hints query the DVR's local 2-hour <code>metric_samples</code> for Peak/P95 usage, for example <em>Requested 0.25 vCPU, Peak 0.01 vCPU (2h DVR), P95 0.01 vCPU. Right-sizing to 0.25 vCPU…</em></li>
-            <li><strong>Honest local pricing</strong> — Kind, Minikube and on-prem bare-metal nodes are never given invented AWS prices. They show <strong>Unpriced (Local/On-Prem)</strong> with a one-click <strong>Simulate AWS us-east-1 rates</strong> preset or custom fallback $/vCPU-hr, $/GiB-hr, $/GPU-hr and PVC storage rates in Settings → FinOps &amp; Pricing.</li>
-            <li><strong>Missing metrics</strong> — without metrics-server or DCGM Exporter, Reserved cost still computes exactly from requests; Active/Waste show <code>—</code> with a hint to install metrics-server / DCGM.</li>
-          </ul>
-          <img class="doc-shot" src="assets/screenshots/finops.jpg" alt="FinOps Cost Lens header burn pill and summary drawer with namespace bars and waste workloads">
-          <p class="cap">FinOps Summary Drawer — cluster burn, waste, unscheduled slack, top namespaces, highest-waste workloads and pricing config</p>
-          <img class="doc-shot" src="assets/screenshots/finops-breakdown.jpg" alt="Cost breakdown popover over the Pods table showing reserved, active, waste split and DVR right-sizing hint">
-          <p class="cap">Cost breakdown popover — reserved/active/waste, CPU/RAM/GPU/PVC split, unpriced state and DVR-backed P95 right-sizing hint</p>
+<section id="palette">
+  <h2>Command palette, search and keyboard flow</h2>
+  <p>Double-tap Shift or press Cmd+K on macOS or Ctrl+K on Linux and Windows to open the Command Palette. It is a single search box for the whole application.</p>
+  <ul class="check-list">
+    <li>Jump to any built-in resource kind, the dashboard, the API Catalog, Settings or Connect Cluster.</li>
+    <li>Switch namespaces or contexts without hunting through menus.</li>
+    <li>Fuzzy matching finds entries by name, keyword or label; Up and Down move, Enter opens, Esc closes.</li>
+    <li>The table filter is always visible above resource lists and searches name, namespace and status instantly.</li>
+    <li>Every dialog and overlay supports Esc; manifest apply uses Cmd/Ctrl+Enter; DVR and Cost Lens have global shortcuts.</li>
+  </ul>
+</section>
 
-          <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
-          <p>Selecting any row opens a right-hand inspector with four tabs:</p>
-          <ul>
-            <li><strong>Summary</strong> — metadata, labels, status, age, restarts and key fields, plus a compact row of symbol-only action buttons.</li>
-            <li><strong>YAML</strong> — the live object rendered as YAML for quick reading.</li>
-            <li><strong>Logs</strong> — container logs for pods, with container selection, a <strong>Follow</strong> toggle and a full-size log view for reading long output.</li>
-            <li><strong>Telemetry</strong> — service RED metrics, direct pod samples and OTel events scoped to the selected resource, with three source indicators.</li>
-          </ul>
-          <p>Actions adapt to the selected kind: <em>View Pod Logs</em>, <em>Exec Command</em>, <em>Port Forward</em>, <em>Scale Replicas</em>, <em>Edit YAML</em> and <em>Delete Resource</em> (with an explicit confirmation step). Deployments additionally expose <em>Restart Rollout</em> and <em>Rollback Revision</em>. Each action is shown as a compact symbol button whose hover tooltip names the action and explains what it does.</p>
-          <img class="doc-shot" src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector">
-          <p class="cap">Pod inspector with Summary, YAML, Logs and Telemetry tabs and a compact tooltip-labeled action row</p>
-          <img class="doc-shot" src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow">
-          <p class="cap">Log viewer — container selector, live Follow toggle and Close control</p>
-          <img class="doc-shot" src="assets/screenshots/pod-telemetry.jpg" alt="Telemetry tab in pod inspector">
-          <p class="cap">Telemetry tab with Prometheus, Loki / OTel and Direct Metrics source indicators</p>
-          <img class="doc-shot" src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail inspector">
-          <p class="cap">Deployments expose Restart Rollout, Scale Replicas, Rollback Revision, Edit YAML and Delete as symbol actions</p>
+<section id="contexts">
+  <h2>Contexts, namespaces and cloud clusters</h2>
+  <p>KubeSpark uses your existing kubeconfig and never asks you to upload credentials anywhere. The context picker in the sidebar lists every context and shows a compact provider badge.</p>
+  <ul class="check-list">
+    <li><strong>Provider awareness</strong> &mdash; badges and tooltips distinguish Amazon EKS, Google GKE, Azure AKS, DigitalOcean DOKS, Oracle OCI, local Kubernetes and other providers.</li>
+    <li><strong>Connect Cluster</strong> &mdash; lists clusters through installed AWS, Google Cloud or Azure CLIs, or opens any kubeconfig path (with ~ expansion) and connects directly.</li>
+    <li><strong>Kubeconfig path and default context</strong> can be remembered across launches.</li>
+    <li><strong>Namespace picker</strong> above the sidebar switches between one namespace or All Namespaces. System namespaces can be hidden.</li>
+    <li><strong>Separate state per context</strong> including a separate local DVR history for each cluster context.</li>
+  </ul>
+</section>
 
-          <h2 id="actions">Admin Operations</h2>
-          <p>KubeSpark performs mutations through the Kubernetes API and reports API errors inline in the dialog:</p>
-          <table>
-            <thead><tr><th>Operation</th><th>What it does</th></tr></thead>
-            <tbody>
-              <tr><td>Scale</td><td>Scales Deployments, StatefulSets, ReplicaSets and other scalable workloads; validates the replica count and confirms the result.</td></tr>
-              <tr><td>Exec</td><td>Runs a command in a pod container and displays stdout/stderr in a result panel.</td></tr>
-              <tr><td>Port Forward</td><td>Opens an ephemeral local listener tunnelled to a pod or service port through the API server.</td></tr>
-              <tr><td>Logs</td><td>Fetches container logs and can follow them live from the inspector Logs tab and full log view.</td></tr>
-              <tr><td>Restart / Rollout undo</td><td>Restarts workloads and rolls back Deployments to a previous revision.</td></tr>
-              <tr><td>Node operations</td><td>Cordons, uncordons and drains nodes with a structured drain report.</td></tr>
-              <tr><td>Delete</td><td>Deletes any resource after a confirmation dialog; multi-document manifests can be deleted together.</td></tr>
-            </tbody>
-          </table>
-          <img class="doc-shot" src="assets/screenshots/exec.jpg" alt="Exec command dialog">
-          <p class="cap">Exec Command inside a running container</p>
-          <img class="doc-shot" src="assets/screenshots/port-forward.jpg" alt="Port forward dialog">
-          <p class="cap">Port Forward dialog with inline validation</p>
+<section id="observability">
+  <h2>Connected observability</h2>
+  <p>KubeSpark works without Prometheus or Loki, but when they exist it discovers and uses them automatically through the Kubernetes API. No exporter or sidecar is installed by KubeSpark.</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Prometheus RED metrics</h3><p>Discovers the Prometheus Service and shows request rate, error rate and p95 latency by service for Application Health and for the selected resource in the Telemetry tab.</p></article>
+    <article class="card"><h3>Loki and OpenTelemetry events</h3><p>Discovers Loki and normalizes recent log records into an OpenTelemetry-style event feed with service, severity, pod and trace metadata.</p></article>
+    <article class="card"><h3>Direct pod metrics</h3><p>Scrapes pods annotated with the standard Prometheus scrape annotation through the Kubernetes API metrics proxy, summarizing targets and successful samples.</p></article>
+    <article class="card"><h3>Metrics-server</h3><p>Powers CPU and memory gauges, usage trends, per-row sparklines and Top Pods and Node Usage charts.</p></article>
+  </div>
+  <p>Explicit Prometheus or Loki URLs can be configured in settings when discovery is not possible. If no backend is detected, the dashboard says how many sources are connected and explains what to enable.</p>
+</section>
 
-          <h2 id="manifests">Manifest Editing</h2>
-          <p><strong>+ Create</strong> opens a <strong>syntax-highlighted YAML editor</strong> pre-filled with a Deployment example, featuring:</p>
-          <ul>
-            <li><strong>Syntax highlighting</strong> via syntect with line numbers, code folding and auto-close pairs</li>
-            <li><strong>Kubernetes-aware completions</strong> — keys (root and nested), kinds compatible with the current API version, API version recommendations, enum values (Service types, Secret types, restart policies, probe schemes, boolean fields), and scalar list items (accessModes, RBAC verbs/resources, Linux capabilities) across workloads, Services, Ingress, NetworkPolicy, RBAC, HPA, PDB, PVC/PV and StorageClass schemas</li>
-            <li><strong>Smart indentation</strong> — Enter increases indent after keys ending in <code>:</code>, block scalars (<code>|</code>, <code>&gt;</code>), and sequence items (<code>-</code>)</li>
-            <li><strong>Multi-document support</strong> — paste multiple YAML documents; KubeSpark splits, validates, and applies each with inline API errors</li>
-            <li><strong>Ctrl+Space</strong> reopens the completion menu at any cursor position</li>
-            <li>Apply with <code>⌘↵</code> / <code>Ctrl+↵</code>; <code>Esc</code> closes completions first, then the modal</li>
-          </ul>
-          <p>Use <strong>Edit YAML</strong> on any resource to modify it in place through the same editor, round-tripping the live object. The API Catalog lets you edit arbitrary objects, including custom resources.</p>
-          <img class="doc-shot" src="assets/screenshots/manifest-editor.jpg" alt="Create resources manifest editor with syntax highlighting">
-          <p class="cap">Create Resources — syntax highlighting, line numbers and smart indentation</p>
-          <img class="doc-shot" src="assets/screenshots/manifest-editor-completions.jpg" alt="Kubernetes-aware YAML completions popup">
-          <p class="cap">Kubernetes-aware completions with field types and documentation tooltips (Ctrl+Space reopens them)</p>
+<section id="dvr">
+  <p class="unique-tag">Unique to KubeSpark</p>
+  <h2>Local Incident DVR and time-travel scrubbing</h2>
+  <p>Kubernetes is very good at telling you the current state and very bad at telling you what happened five minutes ago. The Incident DVR is a continuous local flight recorder for each cluster context, kept on your computer with no cluster-side components.</p>
+  <h3>What is recorded</h3>
+  <ul class="check-list">
+    <li>Lifecycle versions of Pods, Nodes, Deployments, ReplicaSets, StatefulSets, DaemonSets and HorizontalPodAutoscalers, stored only when meaningful fields change.</li>
+    <li>All Kubernetes Event objects, tagged as Normal, Warning or Critical.</li>
+    <li>Five-second telemetry samples for each Pod and Node: CPU millicores, memory bytes, GPU utilisation, VRAM, and estimated hourly cost.</li>
+    <li>Recording gaps when the laptop sleeps or the cluster connection drops for more than fifteen seconds.</li>
+  </ul>
+  <h3>Privacy and noise control</h3>
+  <ul class="check-list">
+    <li>Secret objects are never recorded.</li>
+    <li>Container environment values are stripped; only keys and value references remain.</li>
+    <li>Noisy metadata such as managed fields, resource version and condition heartbeat timestamps are ignored when deciding whether state changed.</li>
+    <li>Retention is configurable at 30 minutes, 2 hours, 6 hours or 24 hours, with a 2-hour default.</li>
+    <li>A per-context disk cap (64 MB, 250 MB or 1 GB, default 250 MB) triggers pruning of the oldest records.</li>
+    <li>If disk writes fail, recording pauses automatically and shows a clear disk-error pill instead of interrupting browsing.</li>
+  </ul>
+  <h3>The timeline bar</h3>
+  <p>The collapsible bar at the bottom of the window is the control center for replay.</p>
+  <ul class="check-list">
+    <li><strong>LIVE pill</strong> in green while following the cluster, switching to an amber <strong>REPLAY</strong> pill with the captured time and how far back you are.</li>
+    <li><strong>Pause and Resume</strong> recording for the current context and <strong>Clear</strong> history in one click.</li>
+    <li><strong>Timeline track</strong> from the oldest recorded moment to now, with hatched gray sleep gaps, amber Warning ticks and tall red Critical ticks for OOMKilled, Evicted, CrashLoopBackOff, FailedScheduling and NodeNotReady.</li>
+    <li>Hover a tick for a summary; click it to snap the playhead to five seconds before the incident.</li>
+    <li><strong>Prev and Next</strong> jump between incident markers; <strong>Return to Live</strong> resumes live state; <strong>Export Snapshot</strong> writes redacted Markdown for the current playhead.</li>
+    <li>Drag or click anywhere on the track, or press <code>[</code> and <code>]</code> for ten-second steps and Shift with the brackets for one-minute steps.</li>
+  </ul>
+  <h3>What happens in Time-Travel Mode</h3>
+  <ul class="check-list">
+    <li>The main viewport gets a subtle two-pixel amber border and the title includes the replay time, so historical state is never confused with live state.</li>
+    <li>Pod, Node, Deployment, ReplicaSet, StatefulSet, DaemonSet, HPA and Event tables reconstruct the cluster at the playhead, including resources that have since been deleted.</li>
+    <li>The inspector follows the historical resource. Accelerators and Inference replay recorded Pods and Nodes as a historical snapshot.</li>
+    <li>Sparklines show a vertical amber playhead at the selected moment on the timeline; history replay is throttled to thirty frames per second and stale queries are cancelled.</li>
+    <li>Every mutating action, plus Exec, Port-Forward, Edit YAML and Create, is blocked with the message: Read-only in Time-Travel Mode. Click 'Return to Live' to act.</li>
+    <li>Press Esc or Cmd+L, or click Return to Live, to resume live informer rendering immediately.</li>
+  </ul>
+  <figure class="doc-shot"><img src="assets/screenshots/dvr-replay.jpg" alt="KubeSpark Time-Travel Mode replaying pod state"><figcaption>Time-Travel Mode with amber viewport border, reconstructed pods, replay pill and read-only actions hidden.</figcaption></figure>
+</section>
 
-          <h2 id="catalog">API Catalog</h2>
-          <p>The API Catalog discovers every resource type the cluster serves — including CustomResourceDefinitions — using Kubernetes API discovery. Browse types, drill into objects across all namespaces, filter by name, namespace or kind, and open any object in the YAML editor. This makes custom resources first-class even though the sidebar lists the built-in kinds.</p>
-          <img class="doc-shot" src="assets/screenshots/api-catalog.jpg" alt="API Catalog types">
-          <p class="cap">API Catalog — discovered API types</p>
-          <img class="doc-shot" src="assets/screenshots/catalog-objects.jpg" alt="API Catalog objects">
-          <p class="cap">Objects of a type across namespaces, ready to edit</p>
+<section id="finops">
+  <p class="unique-tag">Unique to KubeSpark</p>
+  <h2>Instant live FinOps and the Cost Lens</h2>
+  <p>Most Kubernetes users see CPU, memory and expensive GPU requests in YAML without ever seeing the dollar impact. The FinOps Cost Lens turns the entire application into a live cost view with one keystroke, without OpenCost, Kubecost or cloud billing exports.</p>
+  <h3>Turning it on</h3>
+  <p>Press <code>Cmd+$</code> on macOS or <code>Ctrl+$</code> on Linux and Windows, or click the dollar button in the toolbar. A header pill immediately shows cluster burn per hour and per month, estimated waste and waste percentage. Click the pill to open the FinOps Summary Drawer.</p>
+  <h3>What the Cost Lens adds</h3>
+  <ul class="check-list">
+    <li><strong>Nodes table</strong> &mdash; hourly rate, pricing tier (On-Demand, Spot, Custom or Unpriced) and efficiency percentage. Efficiency is green at 60 percent or above, amber between 30 and 59 percent, and red below 30 percent.</li>
+    <li><strong>Pods, Namespaces and Workload tables</strong> &mdash; burn in dollars per hour and per month, plus monthly waste.</li>
+    <li><strong>Accelerators and Inference</strong> &mdash; a GPU Burn and Idle GPU Waste strip across the top of the view.</li>
+    <li><strong>Header summary</strong> &mdash; cluster burn, estimated waste, node spend, pod reservations, active usage, unscheduled slack, idle GPU waste and priced versus unpriced node counts.</li>
+  </ul>
+  <h3>How costs are calculated</h3>
+  <p>The pricing model is deterministic and local. It starts from an embedded offline pricing catalog covering AWS EC2, Google Compute Engine, Azure virtual machines and GPU clouds such as CoreWeave, Lambda, Nebius and RunPod.</p>
+  <ol class="steps">
+    <li><strong>Identify the node</strong> from its provider, instance type and region labels, defaulting the region when it is missing.</li>
+    <li><strong>Detect capacity type</strong> using standard spot labels for Karpenter, EKS, GKE preemptible/spot and Azure scale-set priority. If a spot price is not listed, it falls back to 35 percent of on-demand.</li>
+    <li><strong>Resolve the hourly rate.</strong> GCP nodes add attached accelerator SKU rates for non-A2/A3/G2 base machines. A per-cluster enterprise discount is applied next.</li>
+    <li><strong>Split node cost into unit prices.</strong> CPU-only nodes use 65 percent CPU and 35 percent memory. GPU nodes use 80 percent GPU, 14 percent CPU and 6 percent memory. MIG slices are weighted by compute slice count (1g is one seventh of a GPU, up to 7g); time-sliced GPUs divide the cost across replicas.</li>
+    <li><strong>Attribute pod cost.</strong> Reserved cost uses requests; if CPU or memory requests are missing, live usage is substituted so a pod never looks free. Active cost uses live CPU, memory and GPU utilisation. Waste is the positive difference between reserved and active cost, with an Idle GPU floor.</li>
+    <li><strong>Add storage and reconcile.</strong> Mounted PVCs add storage cost at a configurable rate. Bound PVCs not mounted by any pod are reported as orphaned storage. Unallocated node capacity is shown as cluster unscheduled slack so total node spend reconciles to 100 percent.</li>
+    <li><strong>Project monthly cost</strong> using 730 hours per month.</li>
+  </ol>
+  <h3>Honest local pricing</h3>
+  <p>Kind, Minikube, bare-metal and unrecognised instance types are never assigned invented AWS prices. They show <strong>Unpriced (Local/On-Prem)</strong> with a link to Pricing Config. You can enter custom fallback rates per vCPU-hour, GiB-hour, GPU-hour and GPU model, or use the <strong>Simulate AWS us-east-1</strong> preset for local testing.</p>
+  <h3>Cost breakdown popover</h3>
+  <p>Click any cost cell to open a compact breakdown with reserved cost, active cost, waste, idle GPU waste and a split across CPU, memory, GPU and PVC storage. Right-sizing hints query the local DVR for the last two hours of samples and show peak and p95 usage, for example: <em>Requested 0.25 vCPU, Peak 0.01 vCPU (2h DVR), P95 0.01 vCPU. Right-sizing to 0.25 vCPU saves about $10 per month.</em></p>
+  <h3>FinOps Summary Drawer</h3>
+  <ul class="check-list">
+    <li>Top five most expensive namespaces with horizontal bars.</li>
+    <li>Top five highest-waste workloads sorted by monthly waste, each with a one-click Jump to the workload.</li>
+    <li>Orphaned bound PVCs showing capacity and monthly storage cost.</li>
+    <li>Pricing Config and Refresh buttons.</li>
+    <li>Catalog update date, active discount percentage and the 730-hour monthly convention.</li>
+  </ul>
+  <h3>When metrics are missing</h3>
+  <p>Without metrics-server or DCGM Exporter, reserved cost based on requests is still accurate. Active cost and waste show a dash with an explanation to install metrics-server or DCGM; KubeSpark never fabricates usage data. The DVR still records estimated hourly cost with every five-second sample whenever the cluster is reachable.</p>
+  <h3>Optional catalog refresh</h3>
+  <p>Once every seven days, KubeSpark can check a static public list-price catalog for updates. This can be disabled in Settings. No cluster data is ever sent during the check, and the embedded offline catalog is used whenever the network is unavailable.</p>
+  <figure class="doc-shot"><img src="assets/screenshots/finops.jpg" alt="KubeSpark FinOps Cost Lens summary drawer"><figcaption>FinOps Summary Drawer with cluster burn, waste, unscheduled slack, top namespaces and highest-waste workloads.</figcaption></figure>
+  <figure class="doc-shot"><img src="assets/screenshots/finops-breakdown.jpg" alt="KubeSpark cost breakdown popover"><figcaption>Cost breakdown popover with reserved, active, waste and a two-hour DVR right-sizing hint.</figcaption></figure>
+</section>
 
-          <h2 id="palette">Command Palette</h2>
-          <p>Press <strong>Double Shift</strong> or <code>⌘K</code> (macOS) / <code>Ctrl+K</code> to open the search palette (the toolbar magnifier opens it too). It fuzzy-filters screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run, and <code>Esc</code> to close.</p>
-          <img class="doc-shot" src="assets/screenshots/command-palette.jpg" alt="Command palette">
-          <p class="cap">Search palette filtering for services</p>
+<section id="ai-gpu">
+  <p class="unique-tag">Built for modern AI infrastructure</p>
+  <h2>GPU, inference and training operations</h2>
+  <p>These views are capability-gated: Accelerators and Inference are available by default and show helpful empty states on CPU-only clusters. Training, data, GitOps, VM and Hubble capabilities appear when the cluster exposes the matching custom resources or services. Every optional module degrades quietly when RBAC denies access.</p>
+  <h3 id="accelerators">Accelerators and DRA</h3>
+  <p>The Accelerators workspace has three tabs: Nodes and Topology, Idle Waste and DRA Claims.</p>
+  <ul class="check-list">
+    <li><strong>Discovery</strong> from node labels and extended resources supports NVIDIA, AMD, Intel and Habana accelerators, MIG profiles and <code>nvidia.com/gpu.replicas</code> time-slicing labels.</li>
+    <li><strong>DRA support</strong> resolves v1, v1beta2 and v1beta1 DeviceClass, ResourceSlice and ResourceClaim objects, joins claims to slices and pods, and diagnoses pending claims using reserved-for information and events.</li>
+    <li><strong>DCGM telemetry</strong> discovers a DCGM Exporter pod, scrapes its metrics through the Kubernetes API proxy with short timeouts, a concurrency cap and backoff, and joins GPU utilisation, VRAM, temperature and power onto nodes and pods.</li>
+    <li><strong>Idle GPU detector</strong> flags pods whose GPUs stay below 5 percent utilisation for 15 minutes by default. Both thresholds are configurable and background checking is optional.</li>
+    <li><strong>GPU columns</strong> are inserted into Pod and Node tables only when GPU data exists, keeping CPU-only clusters clean.</li>
+  </ul>
+  <h3 id="inference">Inference operations</h3>
+  <p>The Inference view discovers common model servers from container images, arguments and environment variables, plus CRD-based workloads such as LeaderWorkerSet, InferencePool, InferenceModel, InferenceObjective, KServe and Ray.</p>
+  <ul class="check-list">
+    <li><strong>Engines</strong> detected automatically: vLLM, SGLang, Triton, TGI and Ollama. Model name, API port, metrics port and tensor/pipeline parallelism are extracted where present.</li>
+    <li><strong>Live telemetry</strong> normalizes KV-cache percentage, running and waiting requests, token throughput and request throughput across metric variants, keeping a bounded history for sparklines.</li>
+    <li><strong>Startup tracking</strong> reads init-container progress logs (download percentages and progress bars), mounted PVCs and image pull events so slow model starts are understandable.</li>
+    <li><strong>Smoke Test</strong> opens a temporary local port-forward, lists models through <code>/v1/models</code>, and runs either a streaming Chat Completions request with time-to-first-token and time-per-output-token metrics or an Embeddings request. The port-forward is torn down when you close the drawer.</li>
+  </ul>
+  <h3 id="training">Training operations</h3>
+  <p>The Training view brings queues and distributed jobs together in one place.</p>
+  <ul class="check-list">
+    <li><strong>Kueue</strong> quota bars for ClusterQueues, LocalQueues and Workloads, including verbatim QuotaReserved reasons and admission checks for pending jobs.</li>
+    <li><strong>Volcano</strong> queue and PodGroup status.</li>
+    <li><strong>Logical job grouping</strong> for PyTorchJob, TrainJob, RayJob and RayCluster, JobSet and Indexed Jobs, with rank-0 or head pod identification, GPU totals and replica elaboration.</li>
+    <li><strong>Rank Logs</strong> split view pins rank-0 logs and multiplexes up to sixteen prioritized failing worker logs, with an error-filter toggle and a 10,000-line cap per pane.</li>
+  </ul>
+</section>
 
-          <h2 id="themes">Themes, Settings &amp; Layout</h2>
-          <p>The default <strong>Obsidian Dark</strong> theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Seventeen themes are built in — seven light and ten dark — and switch live from Settings or the toolbar theme button:</p>
-          <p><span class="pill">Obsidian Dark</span><span class="pill blue">Alabaster Light</span><span class="pill">Parchment</span><span class="pill blue">Sage Mist</span><span class="pill">Catppuccin Latte</span><span class="pill">Solarized Light</span><span class="pill blue">GitHub Light</span><span class="pill orange">High Contrast Light</span><span class="pill orange">Tokyo Night</span><span class="pill">Catppuccin Mocha</span><span class="pill">Dracula</span><span class="pill blue">Nord</span><span class="pill orange">Twilight Slate</span><span class="pill">Cinder</span><span class="pill">High Contrast</span><span class="pill">High Contrast Blue</span><span class="pill orange">Ember Contrast</span></p>
-          <p>Alongside the standard palettes, four purpose-built comfort themes reduce glare and eye strain for long sessions: <strong>Parchment</strong> (warm paper light), <strong>Sage Mist</strong> (desaturated green-grey light), <strong>Twilight Slate</strong> (soft blue-grey dark) and <strong>Cinder</strong> (warm dim charcoal with amber accents). Three extra contrast themes — <strong>High Contrast Light</strong>, <strong>High Contrast Blue</strong> and <strong>Ember Contrast</strong> — are there when maximum legibility matters.</p>
-          <img class="doc-shot" src="assets/screenshots/light-theme.jpg" alt="GitHub Light theme dashboard">
-          <p class="cap">Light mode — GitHub Light, one of seven light palettes alongside Alabaster Light, Parchment, Sage Mist, Catppuccin Latte, Solarized Light and High Contrast Light</p>
-          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button. It is a single scrollable panel with four sections and a footer <strong>Reset to Defaults</strong>:</p>
-          <ul>
-            <li><strong>Theme</strong> — all seventeen palettes (seven light, ten dark) with live preview swatches.</li>
-            <li><strong>Sidebar &amp; Window</strong> — Translucent Sidebar (macOS vibrancy-style glass) and Sidebar Icons toggles.</li>
-            <li><strong>Kubernetes</strong> — Show System Namespaces, Read-only mode, Background GPU idle watcher and Auto-Refresh Interval (<em>Off / 5s / 15s / 30s / 60s</em>).</li>
-            <li><strong>Observability</strong> — Discover Telemetry Backends, Direct Pod Metrics, Telemetry Refresh (<em>Off / 5s / 10s / 30s / 60s</em>) and backend override status.</li>
-            <li><strong>Incident DVR</strong> — enable/disable local recording, retention window (<em>30m / 2h / 6h / 24h</em>) and per-context disk cap (<em>64 MB / 250 MB / 1 GB</em>).</li>
-            <li><strong>FinOps &amp; Pricing</strong> — weekly catalog refresh, global EDP discount presets (0–30%), fallback CPU/RAM/GPU/PVC unit-rate steppers, Simulate AWS us-east-1 and Clear custom presets, plus catalog update status.</li>
-          </ul>
-          <p>Changes save automatically. Editor and window preferences (font families and sizes, syntax highlighting, line numbers, word wrap, tab size, validation, window state, traffic light visibility, transparent titlebar and more) live in <code>settings.json</code>; see <a href="configuration.html#schema">Configuration</a> for the full schema.</p>
-          <ul>
-            <li>44px custom title bar: native macOS traffic lights centered; custom window chrome on Linux and Windows.</li>
-            <li>Symbol-only toolbar controls — Command Palette, Create, Namespace cycle, Refresh, Theme cycle, Settings — with hover tooltips.</li>
-            <li>Collapsible 52px sidebar rail and a draggable, persisted sidebar width (160–420px).</li>
-            <li>Typography: SF Pro Display / Inter UI stack at 13px; JetBrains Mono code and YAML stack at 12px.</li>
-            <li>Window state: 1400×900 default, minimum 800×600; inspector panel fixed at 400px.</li>
-          </ul>
-          <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
-          <p class="cap">Settings — themes, sidebar options, Kubernetes preferences and observability controls</p>
-          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
-          <p class="cap">Observability section with discovery, direct pod metrics and telemetry refresh controls</p>
-          <img class="doc-shot" src="assets/screenshots/settings-dvr-finops.jpg" alt="Settings Incident DVR and FinOps pricing sections">
-          <p class="cap">Incident DVR and FinOps &amp; Pricing settings — retention, disk cap, catalog refresh, EDP discount and fallback unit rates</p>
-          <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
-          <p class="cap">The sidebar collapses into a compact icon rail; every resource kind keeps its bold, family-tinted icon</p>
+<section id="cloud-native">
+  <h2>Databases, streaming, GitOps, virtual machines and network flows</h2>
+  <p>Platform teams run much more than pods. KubeSpark includes focused views for popular cloud-native projects. Like the AI modules, they appear only when the cluster capability exists.</p>
+  <h3 id="databases">Data and streaming</h3>
+  <ul class="check-list">
+    <li><strong>CloudNativePG</strong> &mdash; cluster and backup health, primary and replica role badges, and confirm-gated On-demand Backup and Reload Config actions with dry-run validation.</li>
+    <li><strong>Strimzi Kafka</strong> &mdash; Kafka, NodePool and Topic readiness, controller and broker roles, and ISR health for topics.</li>
+    <li><strong>Valkey and Redis</strong> &mdash; detects database pods and shows primary and replica roles alongside cluster health.</li>
+  </ul>
+  <h3 id="gitops">GitOps with ArgoCD and Flux</h3>
+  <ul class="check-list">
+    <li>Ownership badges in the inspector identify resources managed by ArgoCD tracking IDs or instance labels and by Flux Kustomization or HelmRelease labels.</li>
+    <li>The YAML tab and manifest editor show a persistent Drift Guard banner when the live object differs from its declared GitOps source.</li>
+    <li>Confirmed Flux reconcile and ArgoCD hard refresh actions are available directly from the drift banner, respecting read-only and dry-run safety.</li>
+  </ul>
+  <h3 id="kubevirt">KubeVirt virtual machines</h3>
+  <ul class="check-list">
+    <li>Combined virtual machine and instance inventory with printable status, vCPU, memory, node, IP address and guest operating system.</li>
+    <li>Confirm-gated lifecycle actions: start, stop, restart, pause, unpause and live migrate.</li>
+    <li>Serial console stream over a temporary WebSocket connection and a local VNC bridge with an Open in System VNC Viewer action.</li>
+  </ul>
+  <h3 id="hubble">Cilium Hubble network flows</h3>
+  <ul class="check-list">
+    <li>Discovers a Hubble Relay Service and streams live flows through a temporary local port-forward when Cilium is present.</li>
+    <li>Pod inspector <strong>Flows</strong> tab shows time, direction, source, destination, protocol and port, L7 details, verdict and drop reason.</li>
+    <li>Keeps up to 5,000 recent flows and includes a client-side Dropped-only filter. Leaving the tab stops the stream and tears down the port-forward.</li>
+  </ul>
+</section>
 
-          <h2 id="gallery">All screenshots</h2>
-          <div class="plates">
-            <figure class="plate wide">
-              <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="Cluster Overview dashboard with health gauges and usage trend"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong> — health gauges and Cluster Usage Trend</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/dashboard-metrics.jpg"><img src="assets/screenshots/dashboard-metrics.jpg" alt="Application Health, Top Pods and Node Usage"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Application Health</strong> — telemetry sources and usage charts</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pods.jpg"><img src="assets/screenshots/pods.jpg" alt="Pods"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Pods</strong> — inline CPU/memory sparklines, request alerts, status and restarts</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pods-filter.jpg"><img src="assets/screenshots/pods-filter.jpg" alt="Pods filtered"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>Filtering</strong> — instant search by name, namespace or status</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Pod inspector</strong> — Summary, YAML, Logs and Telemetry tabs</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pod-logs.jpg"><img src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>Logs</strong> — container selector and live Follow</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pod-telemetry.jpg"><img src="assets/screenshots/pod-telemetry.jpg" alt="Telemetry tab"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Telemetry tab</strong> — resource-scoped observations and source indicators</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/deployments.jpg"><img src="assets/screenshots/deployments.jpg" alt="Deployments"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Deployments</strong> — replica status and age</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/deployment-detail.jpg"><img src="assets/screenshots/deployment-detail.jpg" alt="Deployment detail"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Deployment inspector</strong> — compact symbol actions with hover tooltips</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/services.jpg"><img src="assets/screenshots/services.jpg" alt="Services"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 10</span><span><strong>Services</strong> — ClusterIP, NodePort and service types</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/exec.jpg"><img src="assets/screenshots/exec.jpg" alt="Exec"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 11</span><span><strong>Exec Command</strong> — run a command in a container</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/port-forward.jpg"><img src="assets/screenshots/port-forward.jpg" alt="Port forward"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 12</span><span><strong>Port Forward</strong> — local listener tunnelled through the API server</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 13</span><span><strong>API Catalog</strong> — discovered API types</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/catalog-objects.jpg"><img src="assets/screenshots/catalog-objects.jpg" alt="Catalog objects"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 14</span><span><strong>Catalog objects</strong> — browse across namespaces and edit YAML</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 15</span><span><strong>Command Palette</strong> — fuzzy search for screens and actions</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/manifest-editor.jpg"><img src="assets/screenshots/manifest-editor.jpg" alt="Manifest editor"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 16</span><span><strong>Manifest editor</strong> — syntax-highlighted YAML with line numbers</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/manifest-editor-completions.jpg"><img src="assets/screenshots/manifest-editor-completions.jpg" alt="Manifest editor completions"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 17</span><span><strong>YAML completions</strong> — Kubernetes-aware suggestions with types</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 18</span><span><strong>Settings</strong> — themes, sidebar and cluster preferences</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/settings-observability.jpg"><img src="assets/screenshots/settings-observability.jpg" alt="Settings Observability"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 19</span><span><strong>Observability settings</strong> — discovery, pod scraping and refresh</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/collapsed.jpg"><img src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 20</span><span><strong>Collapsed sidebar</strong> — compact icon rail</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/light-theme.jpg"><img src="assets/screenshots/light-theme.jpg" alt="GitHub Light theme dashboard"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 21</span><span><strong>GitHub Light</strong> — one of seven light palettes</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/comfortable-theme.jpg"><img src="assets/screenshots/comfortable-theme.jpg" alt="Parchment eye-comfort theme dashboard"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 22</span><span><strong>Parchment</strong> — warm paper light palette built for eye comfort</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/connect-cluster.jpg"><img src="assets/screenshots/connect-cluster.jpg" alt="Connect Cluster dialog"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 23</span><span><strong>Connect Cluster</strong> — import EKS, GKE or AKS clusters, or use any kubeconfig</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/nodes.jpg"><img src="assets/screenshots/nodes.jpg" alt="Nodes with inline sparklines"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 24</span><span><strong>Nodes</strong> — inline CPU and memory sparklines against allocatable capacity</span></figcaption>
-            </figure>
-            <figure class="plate">
-              <a href="assets/screenshots/pods-context.jpg"><img src="assets/screenshots/pods-context.jpg" alt="Resource row context menu"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 25</span><span><strong>Row context menu</strong> — inspect, logs, exec, port-forward, Edit YAML and delete from any row</span></figcaption>
-            </figure>
-            <figure class="plate wide">
-              <a href="assets/screenshots/dvr-replay.jpg"><img src="assets/screenshots/dvr-replay.jpg" alt="Incident DVR Time-Travel replay"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 26</span><span><strong>Incident DVR</strong> — time-travel replay with reconstructed pod state, incident timeline and read-only lock</span></figcaption>
-            </figure>
-            <figure class="plate wide">
-              <a href="assets/screenshots/finops.jpg"><img src="assets/screenshots/finops.jpg" alt="FinOps Cost Lens Summary Drawer"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 27</span><span><strong>FinOps Summary Drawer</strong> — cluster burn, waste, slack, top namespaces and highest-waste workloads</span></figcaption>
-            </figure>
-            <figure class="plate wide">
-              <a href="assets/screenshots/finops-breakdown.jpg"><img src="assets/screenshots/finops-breakdown.jpg" alt="FinOps cost breakdown popover"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 28</span><span><strong>Cost breakdown</strong> — reserved/active/waste, CPU/RAM/GPU/PVC split and DVR P95 right-sizing hint</span></figcaption>
-            </figure>
-            <figure class="plate wide">
-              <a href="assets/screenshots/settings-dvr-finops.jpg"><img src="assets/screenshots/settings-dvr-finops.jpg" alt="Incident DVR and FinOps settings"></a>
-              <figcaption class="cap"><span class="plate-no">Plate 29</span><span><strong>DVR &amp; FinOps settings</strong> — retention, disk cap, EDP discount, custom fallback rates and presets</span></figcaption>
-            </figure>
-          </div>
-        </div>
-      </div>
+<section id="safety">
+  <h2>Read-only mode, dry-run and confirmations</h2>
+  <p>KubeSpark is deliberately cautious with cluster changes.</p>
+  <ul class="check-list">
+    <li><strong>Read-only mode</strong> in Settings locks every mutation across the whole application, from delete and scale to exec, port-forward and manifest apply.</li>
+    <li><strong>Time-Travel lock</strong> blocks every action that could change live state while you are replaying history.</li>
+    <li><strong>Dry-run first</strong>: new API mutations run against the server with dry-run where supported and show the result in a human-readable confirmation before the live request.</li>
+    <li><strong>Explicit confirmations</strong> for destructive actions, with a summary of what will change and inline error reporting if the API rejects the request.</li>
+    <li><strong>Least surprise</strong>: secondary confirmations such as manifest deletion are separate and cannot be triggered accidentally.</li>
+  </ul>
+</section>
+
+<section id="themes">
+  <h2>Themes, settings and personalization</h2>
+  <p>KubeSpark ships with seventeen carefully tuned themes: seven light and ten dark, plus purpose-built comfort and high-contrast palettes. Switch live from Settings or cycle with the toolbar theme button.</p>
+  <div class="theme-grid">
+    <div><strong>Dark</strong><span>Default slate and green accent</span></div>
+    <div><strong>Tokyo Night</strong><span>Deep navy with blue accent</span></div>
+    <div><strong>Catppuccin Mocha</strong><span>Soft mauve dark</span></div>
+    <div><strong>Dracula</strong><span>Purple-tinted dark</span></div>
+    <div><strong>Nord</strong><span>Arctic blue-grey</span></div>
+    <div><strong>Twilight Slate</strong><span>Soft blue-grey comfort dark</span></div>
+    <div><strong>Cinder</strong><span>Warm charcoal with amber</span></div>
+    <div><strong>High Contrast</strong><span>Maximum legibility, yellow accent</span></div>
+    <div><strong>High Contrast Blue</strong><span>Navy-black with sky accents</span></div>
+    <div><strong>Ember Contrast</strong><span>Warm high-contrast dark</span></div>
+    <div><strong>Light</strong><span>Alabaster light with green accent</span></div>
+    <div><strong>Parchment</strong><span>Warm paper comfort light</span></div>
+    <div><strong>Sage Mist</strong><span>Desaturated green-grey light</span></div>
+    <div><strong>Catppuccin Latte</strong><span>Soft warm light with mauve</span></div>
+    <div><strong>Solarized Light</strong><span>Warm cream and teal</span></div>
+    <div><strong>GitHub Light</strong><span>Crisp white and Primer blue</span></div>
+    <div><strong>High Contrast Light</strong><span>Pure white with electric blue</span></div>
+  </div>
+  <p>Settings also control sidebar translucency and icons, sidebar width, system namespaces, auto-refresh interval, telemetry discovery and scraping, telemetry refresh, DVR enable/retention/disk cap, FinOps discount/catalog refresh/fallback rates, editor preferences and window behaviour. Everything saves automatically, and Reset to Defaults restores every preference.</p>
+  <p>The design also includes a collapsible 52-pixel icon rail, a 44-pixel native title bar with centered macOS traffic lights, a persistent connection and action footer, descriptive tooltips on symbol-only controls and keyboard access across the application.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="KubeSpark icon"><span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span></a>
+      <p>A fast, native Kubernetes desktop client with local time-travel, live cost visibility and GPU/AI workflows. Zero agents in your cluster.</p>
     </div>
-  </main>
-  <footer class="site-footer">
-    <div class="inner">
-      <div class="footer-word">KUBESPARK</div>
-      <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
-          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
-          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
-          <a href="features.html">FEATURES</a>
-          <a href="installation.html">INSTALL</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+    <div class="footer-col"><h3>Product</h3><a href="features.html">Features</a><a href="features.html#dvr">Incident DVR</a><a href="features.html#finops">FinOps Cost Lens</a><a href="features.html#ai-gpu">AI and GPU</a><a href="features.html#cloud-native">Cloud-native platforms</a></div>
+    <div class="footer-col"><h3>Get started</h3><a href="installation.html">Installation</a><a href="configuration.html">Configuration</a><a href="architecture.html">Architecture and design</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="footer-col"><h3>Project</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. Built as an open-source desktop application.</span>
+    <nav class="lang-switch" aria-label="Language">
+    <a href="features.html" hreflang="en" lang="en" aria-current="true">English</a>
+    <a href="hi/features.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="kn/features.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

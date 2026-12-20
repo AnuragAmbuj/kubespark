@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>इंस्टॉलेशन — KubeSpark</title>
+  <meta name="description" content="macOS या Linux के लिए KubeSpark डाउनलोड करें, रिलीज़ से इंस्टॉल करें, या macOS, Linux और Windows पर सोर्स से बनाएँ।">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../installation.html"><link rel="alternate" hreflang="hi" href="installation.html"><link rel="alternate" hreflang="kn" href="../kn/installation.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">मुख्य सामग्री पर जाएँ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">अवलोकन</a>
+        <a href="../features.html">विशेषताएँ</a>
+        <a href="../installation.html" class="active" aria-current="page">इंस्टॉल</a>
+        <a href="../configuration.html">कॉन्फ़िगरेशन</a>
+        <a href="../architecture.html">आर्किटेक्चर</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">स्थापना</span>
+  <h1>KubeSpark को कुछ ही मिनटों में चालू करें।</h1>
+  <p class="lead">macOS या Linux के लिए तैयार रिलीज़ डाउनलोड करें, या macOS, Linux या Windows पर सोर्स से KubeSpark बिल्ड करें। मौजूदा kubeconfig लेकर आएं और आप अपने क्लस्टर को एक्सप्लोर करने के लिए तैयार हैं।</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">इस पृष्ठ पर</div>
+<a href="#requirements">आपको क्या चाहिए</a>
+<a href="#downloads">रिलीज़ डाउनलोड करें</a>
+<a href="#macos">macOS पर इंस्टॉल करें</a>
+<a href="#linux">Linux पर इंस्टॉल करें</a>
+<a href="#windows">Windows</a>
+<a href="#source">सोर्स से बिल्ड करें</a>
+<a href="#first-run">पहला रन</a>
+<a href="#troubleshooting">समस्या निवारण</a>
+</aside>
+<div class="doc-content">
+
+<section id="requirements">
+  <h2>आपको क्या चाहिए</h2>
+  <ul class="check-list">
+    <li>एक Kubernetes क्लस्टर और <code>~/.kube/config</code> पर, <code>KUBECONFIG</code> environment variable के ज़रिए, या ऐप में आपके द्वारा चुने गए कस्टम पाथ पर एक मान्य kubeconfig।</li>
+    <li>Kubernetes API सर्वर तक नेटवर्क एक्सेस और आप जिन रिसोर्स को देखना या बदलना चाहते हैं उनके लिए RBAC परमिशन।</li>
+    <li>macOS 11+ या Vulkan सपोर्ट वाला आधुनिक 64-बिट Linux डेस्कटॉप। Windows उपयोगकर्ता Rust MSVC टूलचेन के साथ सोर्स से बिल्ड कर सकते हैं।</li>
+    <li>वैकल्पिक: CPU, मेमोरी और उपयोग चार्ट के लिए metrics-server; एप्लिकेशन हेल्थ के लिए Prometheus और/या Loki; NVIDIA GPU टेलीमेट्री के लिए DCGM Exporter; एक्सेलेरेटर आवंटन के लिए GPU Operator या डिवाइस प्लगइन।</li>
+  </ul>
+  <div class="callout"><strong>क्लस्टर सेटअप की कोई ज़रूरत नहीं।</strong> KubeSpark आपके क्लस्टर में कुछ भी इंस्टॉल नहीं करता। डिप्लॉय करने के लिए कोई Helm chart, DaemonSet, controller, operator या CRD नहीं है। यदि आप kubectl से क्लस्टर तक पहुंच सकते हैं, तो KubeSpark वही kubeconfig उपयोग कर सकता है।</div>
+</section>
+<section id="downloads">
+  <h2>रिलीज़ डाउनलोड करें</h2>
+  <p>रिलीज़ डाउनलोड GitHub Releases पर प्रकाशित होते हैं। अपने ऑपरेटिंग सिस्टम और प्रोसेसर से मेल खाने वाला आर्काइव चुनें।</p>
+  <div class="platform-grid">
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Apple silicon</span>
+      <h3>macOS arm64</h3>
+      <p>M1, M2, M3 और नए Apple चिप्स के लिए। zip डाउनलोड करें, KubeSpark.app को Applications में ले जाएं और इसे खोलें।</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">macOS arm64 के लिए डाउनलोड करें</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Intel</span>
+      <h3>macOS x86_64</h3>
+      <p>Intel-आधारित Mac के लिए। ऐप बंडल ad-hoc signed है; यदि macOS पहली बार लॉन्च करने पर रोकता है, तो System Settings &rarr; Privacy &amp; Security खोलें और Open Anyway चुनें।</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">macOS x86_64 के लिए डाउनलोड करें</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; x86_64</span>
+      <h3>Linux x86_64</h3>
+      <p>Intel या AMD प्रोसेसर पर Ubuntu, Debian, Fedora, RHEL और Arch के लिए। आर्काइव निकालें और बाइनरी चलाएं या डेस्कटॉप एंट्री इंस्टॉल करें।</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Linux x86_64 के लिए डाउनलोड करें</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; arm64</span>
+      <h3>Linux arm64</h3>
+      <p>64-बिट ARM डेस्कटॉप और वर्कस्टेशन के लिए। Vulkan-सक्षम ग्राफिक्स स्टैक और आधुनिक Wayland या X11 डेस्कटॉप आवश्यक है।</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Linux arm64 के लिए डाउनलोड करें</a>
+    </article>
+  </div>
+  <p class="small-note">सभी रिलीज़ फ़ाइलें और चेकसम <a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">GitHub Releases पेज</a> पर सूचीबद्ध हैं।</p>
+</section>
+<section id="macos">
+  <h2>macOS पर इंस्टॉल करें</h2>
+  <ol class="steps">
+    <li>GitHub Releases से <code>KubeSpark-&lt;version&gt;-macos-arm64.zip</code> या <code>KubeSpark-&lt;version&gt;-macos-x86_64.zip</code> डाउनलोड करें।</li>
+    <li>आर्काइव को अनज़िप करें और <code>KubeSpark.app</code> को अपने Applications फ़ोल्डर में ड्रैग करें।</li>
+    <li>KubeSpark खोलें। पहली बार लॉन्च करने पर macOS आपसे इंटरनेट से डाउनलोड किए गए ऐप की पुष्टि करने के लिए कह सकता है, क्योंकि बिल्ड ad-hoc signed है। ज़रूरत पड़ने पर System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway का उपयोग करें।</li>
+    <li>KubeSpark आपके वर्तमान kubeconfig कॉन्टेक्स्ट का उपयोग करते हुए Cluster Overview पर खुलता है।</li>
+  </ol>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>unzip KubeSpark-0.1.0-macos-arm64.zip
+open KubeSpark.app</code></pre></div>
+</section>
+<section id="linux">
+  <h2>Linux पर इंस्टॉल करें</h2>
+  <p>अपने प्रोसेसर के लिए आर्काइव डाउनलोड करें, उसे निकालें और एप्लिकेशन चलाएं। रिलीज़ एसेट के आधार पर आर्काइव में केवल बाइनरी हो सकती है या डेस्कटॉप एंट्री और आइकन वाली पूरी एप्लिकेशन डायरेक्टरी हो सकती है।</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>tar -xzf KubeSpark-0.1.0-linux-x86_64.tar.gz
+cd KubeSpark-0.1.0-linux-x86_64
+./bin/kubespark</code></pre></div>
+  <p>यदि आपका डेस्कटॉप आइकन या विंडो क्लास को हल करने में समस्या करता है, तो आर्काइव से <code>share</code> डायरेक्टरी को <code>~/.local</code> में कॉपी करें और अपने एप्लिकेशन मेनू से लॉन्च करें।</p>
+  <h3>रनटाइम लाइब्रेरीज़</h3>
+  <p>KubeSpark आपके डिस्ट्रिब्यूशन की ग्राफिक्स और विंडोइंग लाइब्रेरीज़ का उपयोग करता है। अधिकांश डेस्कटॉप सिस्टम पर ये पहले से होती हैं। न्यूनतम इंस्टॉलेशन पर, अपने डिस्ट्रिब्यूशन के समतुल्य पैकेज इंस्टॉल करें:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># Ubuntu / Debian
+sudo apt-get install -y libxcb1 libxkbcommon-x11-0 libvulkan1 libwayland-client0 libfontconfig1 libssl3
+
+# Fedora / RHEL
+sudo dnf install -y libxcb libxkbcommon-x11 vulkan-loader wayland-libs-client fontconfig openssl-libs
+
+# Arch Linux
+sudo pacman -S libxcb libxkbcommon-x11 vulkan-icd-loader wayland fontconfig openssl</code></pre></div>
+  <p>यदि विंडो रेंडर नहीं होती है, तो सुनिश्चित करें कि Vulkan ड्राइवर इंस्टॉल है (उदाहरण के लिए Intel और AMD GPU के लिए Ubuntu/Debian पर <code>mesa-vulkan-drivers</code>, या proprietary NVIDIA ड्राइवर)।</p>
+</section>
+<section id="windows">
+  <h2>Windows</h2>
+  <p>सोर्स रिपॉज़िटरी में नेटिव आइकन और वर्ज़न मेटाडेटा के साथ Windows बिल्ड पाथ शामिल है। इस समय Windows पैकेज प्रीबिल्ट रिलीज़ के रूप में प्रकाशित नहीं होते; Rust MSVC टूलचेन के साथ सोर्स से बिल्ड करें।</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>.\run-app-windows.ps1 release -NoRun</code></pre></div>
+  <p>तैयार किया गया एप्लिकेशन <code>dist\windows\release\KubeSpark\KubeSpark.exe</code> पर लिखा जाता है।</p>
+</section>
+<section id="source">
+  <h2>सोर्स से बिल्ड करें</h2>
+  <p>आपको Rust और Cargo की आवश्यकता है। रिपॉज़िटरी में ऐसे लॉन्चर शामिल हैं जो आइकन, डेस्कटॉप मेटाडेटा और प्लेटफ़ॉर्म पैकेजिंग के साथ पूरा नेटिव बंडल बनाते हैं।</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>git clone https://github.com/AnuragAmbuj/kubespark.git
+cd kubespark
+
+# macOS: builds KubeSpark.app in dist/macos/release
+./run-app-mac.sh release --no-run
+
+# Linux: builds KubeSpark in dist/linux/release
+./run-app-linux.sh release --no-run
+
+# Any platform with plain Cargo
+cargo build --release --locked
+cargo run --release</code></pre></div>
+  <p>Linux बिल्ड होस्ट के लिए XCB, xkbcommon, Wayland, Vulkan, Fontconfig, OpenSSL और pkg-config के डेवलपमेंट पैकेज चाहिए। अपने डिस्ट्रिब्यूशन के पैकेज या रिपॉज़िटरी में प्रोजेक्ट इंस्टॉल नोट्स देखें।</p>
+</section>
+<section id="first-run">
+  <h2>पहला रन</h2>
+  <ol class="steps">
+    <li><strong>कनेक्ट करें।</strong> KubeSpark आपके वर्तमान kubeconfig का उपयोग करता है। क्लस्टर बदलने के लिए साइडबार में कॉन्टेक्स्ट पिकर का उपयोग करें, या अपने इंस्टॉल किए गए क्लाउड CLI के साथ EKS, GKE या AKS क्लस्टर इम्पोर्ट करने के लिए Connect Cluster खोलें।</li>
+    <li><strong>नेमस्पेस चुनें।</strong> साइडबार के ऊपर नेमस्पेस पिकर का उपयोग करें, या इसे All Namespaces पर ही छोड़ दें।</li>
+    <li><strong>एक्सप्लोर करें।</strong> Pods, Nodes या कोई अन्य रिसोर्स खोलें। इंस्पेक्टर खोलने के लिए कोई पंक्ति चुनें, या कहीं भी जाने के लिए Double Shift / Cmd+K दबाएं।</li>
+    <li><strong>अनोखी सुविधाएं आज़माएं।</strong> FinOps Cost Lens के लिए Cmd+$ या Ctrl+$ दबाएं। नीचे DVR टाइमलाइन को स्क्रब करें, या दस सेकंड पीछे जाने के लिए <code>[</code> दबाएं।</li>
+  </ol>
+</section>
+<section id="troubleshooting">
+  <h2>समस्या निवारण</h2>
+  <h3>KubeSpark कनेक्ट नहीं हो पा रहा</h3>
+  <p>सुनिश्चित करें कि क्लस्टर <code>kubectl cluster-info</code> और <code>kubectl get pods --all-namespaces</code> से पहुंच योग्य है। जांचें कि साइडबार में सक्रिय kubeconfig कॉन्टेक्स्ट वही है जिसकी आप अपेक्षा करते हैं। आप Connect Cluster में स्पष्ट kubeconfig पाथ भी सेट कर सकते हैं।</p>
+  <h3>मेट्रिक्स या टेलीमेट्री गायब हैं</h3>
+  <p>CPU और मेमोरी चार्ट के लिए metrics-server चाहिए। Application Health के लिए क्लस्टर में Prometheus और/या Loki Services चाहिए, या सेटिंग्स में स्पष्ट URL। GPU टेलीमेट्री के लिए DCGM Exporter pod चाहिए। क्षमता न होने पर वैकल्पिक व्यू अपने आप छिप जाते हैं।</p>
+  <h3>Linux विंडो खाली है या खुल नहीं रही</h3>
+  <p>Vulkan ड्राइवर और ऊपर सूचीबद्ध रनटाइम लाइब्रेरीज़ इंस्टॉल करें। विस्तृत डायग्नोस्टिक्स के लिए <code>RUST_LOG=debug</code> के साथ लॉन्च करें।</p>
+  <h3>परमिशन त्रुटियाँ</h3>
+  <p>KubeSpark आपके kubeconfig परमिशन का सम्मान करता है। यदि कोई रिसोर्स प्रकार या वैकल्पिक मॉड्यूल वर्जित है, तो व्यू उसे बस छिपा देता है। क्लस्टर में अनुपलब्ध RBAC परमिशन दें और रिफ्रेश करें।</p>
+  <h3>DVR कहता है कि यह पॉज़ है</h3>
+  <p>यदि स्टोरेज खत्म हो जाता है या लोकल डेटाबेस में लिखा नहीं जा सकता, तो रिकॉर्डर पॉज़ हो जाता है और डिस्क त्रुटि पिल दिखाता है। जगह खाली करें और रिकॉर्डिंग फिर शुरू करें, या DVR बार से इतिहास साफ़ करें।</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark आइकन"><span class="word">Kube<span>Spark</span><small>Kubernetes क्लाइंट</small></span></a>
+      <p>लोकल टाइम-ट्रैवल, लाइव लागत दृश्यता और GPU/AI वर्कफ़्लो के साथ एक तेज़, नेटिव Kubernetes डेस्कटॉप क्लाइंट। आपके क्लस्टर में शून्य एजेंट।</p>
+    </div>
+    <div class="footer-col"><h3>उत्पाद</h3><a href="../features.html">फ़ीचर्स</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI और GPU</a><a href="../features.html#cloud-native">क्लाउड-नेटिव प्लेटफ़ॉर्म</a></div>
+    <div class="footer-col"><h3>शुरुआत करें</h3><a href="../installation.html">इंस्टॉलेशन</a><a href="../configuration.html">कॉन्फ़िगरेशन</a><a href="../architecture.html">आर्किटेक्चर और डिज़ाइन</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">रिलीज़</a></div>
+    <div class="footer-col"><h3>प्रोजेक्ट</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">इश्यूज़</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT लाइसेंस</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. एक ओपन-सोर्स डेस्कटॉप एप्लिकेशन के रूप में बनाया गया।</span>
+    <nav class="lang-switch" aria-label="भाषा">
+    <a href="../installation.html" hreflang="en" lang="en">English</a>
+    <a href="installation.html" hreflang="hi" lang="hi" aria-current="true">हिन्दी</a>
+    <a href="../kn/installation.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

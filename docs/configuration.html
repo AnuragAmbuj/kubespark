@@ -4,184 +4,137 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Configuration — KubeSpark</title>
-  <meta name="description" content="KubeSpark kubeconfig resolution, keyboard shortcuts, settings panel, observability configuration and settings.json reference.">
+  <meta name="description" content="Configure KubeSpark contexts, keyboard shortcuts, themes, observability, Incident DVR retention and disk cap, FinOps pricing and settings.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="en" href="configuration.html"><link rel="alternate" hreflang="hi" href="hi/configuration.html"><link rel="alternate" hreflang="kn" href="kn/configuration.html">
 </head>
 <body>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="KubeSpark icon">
-        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="KubeSpark home">
+        <img src="assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
       </a>
-      <nav class="nav">
-        <a href="index.html">Index</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
         <a href="features.html">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html" class="active">Config</a>
+        <a href="configuration.html" class="active" aria-current="page">Configuration</a>
         <a href="architecture.html">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>PROMETHEUS · LOKI · OTEL</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-    </div>
-  </div>
-  <main class="page">
-    <div class="container">
-      <div class="page-header">
-        <span class="tag orange">Reference</span>
-        <h1>Configuration</h1>
-        <p>Kubeconfig, keyboard shortcuts, settings panel, observability and the complete <code>settings.json</code> schema.</p>
-      </div>
-      <div class="doc-layout">
-        <aside class="toc">
-          <div class="toc-title">On this page</div>
-          <a href="#kubeconfig">Kubeconfig</a>
-          <a href="#shortcuts">Keyboard shortcuts</a>
-          <a href="#settings-ui">Settings panel</a>
-          <a href="#observability">Observability</a>
-          <a href="#dvr-finops">Incident DVR &amp; FinOps</a>
-          <a href="#settings-file">Settings file</a>
-          <a href="#schema">Schema &amp; defaults</a>
-          <a href="#themes">Themes</a>
-          <a href="#palette">Command palette</a>
-        </aside>
-        <div class="doc-content">
-          <h2 id="kubeconfig">Kubeconfig &amp; contexts</h2>
-          <p>KubeSpark uses the standard kubeconfig resolution from the kube-rs client: <code>~/.kube/config</code> by default, or the path in the <code>KUBECONFIG</code> environment variable. The sidebar's context picker lists every context in the kubeconfig and switches the active cluster (and refreshes all data) without restarting.</p>
-          <p>A <strong>namespace picker</strong> sits above the navigation; choose a specific namespace or <em>All Namespaces</em>. <em>Show System Namespaces</em> in Settings controls whether <code>kube-system</code> and <code>kube-public</code> appear in namespace filters. You can also set a default namespace, kubeconfig path and context in <code>settings.json</code>; the bindings are <code>kubernetes.default_namespace</code>, <code>kubernetes.kubeconfig_path</code> and <code>kubernetes.context</code>.</p>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">Configuration</span>
+  <h1>Shape KubeSpark around your workflow.</h1>
+  <p class="lead">Connect with kubeconfig, choose what refreshes, tune DVR retention and cost rates, select a theme and learn every keyboard shortcut. Most settings live in the Settings panel and save automatically.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">On this page</div>
+<a href="#kubeconfig">Kubeconfig and contexts</a>
+<a href="#shortcuts">Keyboard shortcuts</a>
+<a href="#settings-panel">Settings panel</a>
+<a href="#settings-file">Settings file</a>
+<a href="#local-data">Local data and privacy</a>
+</aside>
+<div class="doc-content">
 
-          <h2 id="shortcuts">Keyboard shortcuts</h2>
-          <table>
-            <thead><tr><th>Action</th><th>macOS</th><th>Linux / Windows</th></tr></thead>
-            <tbody>
-              <tr><td>Open command palette / search</td><td><code>Double Shift</code> or <code>⌘K</code></td><td><code>Double Shift</code> or <code>Ctrl+K</code></td></tr>
-              <tr><td>Open Settings</td><td><code>⌘,</code></td><td><code>Ctrl+,</code></td></tr>
-              <tr><td>Quit</td><td><code>⌘Q</code></td><td><code>Ctrl+Q</code></td></tr>
-              <tr><td>Apply manifest (in Create Resources / Edit YAML)</td><td><code>⌘↵</code></td><td><code>Ctrl+↵</code></td></tr>
-              <tr><td>Show YAML completions</td><td colspan="2"><code>Ctrl+Space</code></td></tr>
-              <tr><td>Move selection in palette</td><td colspan="2"><code>↑</code> / <code>↓</code></td></tr>
-              <tr><td>Run palette entry / submit dialog</td><td colspan="2"><code>↵</code></td></tr>
-              <tr><td>Move resource row selection (table focused)</td><td colspan="2"><code>↑</code> / <code>↓</code> · <code>Home</code> / <code>End</code> · <code>PageUp</code> / <code>PageDown</code></td></tr>
-              <tr><td>Clear resource row selection (table focused)</td><td colspan="2"><code>Esc</code></td></tr>
-              <tr><td>Close palette / dialog / inline editor</td><td colspan="2"><code>Esc</code> (closes completions first, then the editor)</td></tr>
-              <tr><td>Toggle FinOps Cost Lens</td><td><code>⌘$</code> / <code>⌘⇧4</code></td><td><code>Ctrl+$</code> / <code>Ctrl+⇧4</code></td></tr>
-              <tr><td>DVR step backward / forward 10s</td><td colspan="2"><code>[</code> / <code>]</code></td></tr>
-              <tr><td>DVR step backward / forward 1m</td><td colspan="2"><code>Shift+[</code> / <code>Shift+]</code></td></tr>
-              <tr><td>DVR Return to Live</td><td><code>Esc</code> or <code>⌘L</code></td><td><code>Esc</code> or <code>Ctrl+L</code></td></tr>
-            </tbody>
-          </table>
-
-          <h2 id="settings-ui">Settings panel</h2>
-          <p>Open Settings with <code>⌘,</code> / <code>Ctrl+,</code> or the gear button in the title bar. It is a single scrollable panel with a <strong>Done</strong> button in the header and <strong>Reset to Defaults</strong> in the footer. Changes are saved automatically as you toggle or select them.</p>
-          <ul>
-            <li><strong>Theme</strong> — seventeen built-in themes (seven light, ten dark) — Obsidian Dark, Alabaster Light, Parchment, Sage Mist, Catppuccin Latte, Solarized Light, GitHub Light, High Contrast Light, Tokyo Night, Catppuccin Mocha, Dracula, Nord, Twilight Slate, Cinder, High Contrast, High Contrast Blue and Ember Contrast — with live color preview dots. The toolbar theme button also cycles themes.</li>
-            <li><strong>Sidebar &amp; Window</strong> — <em>Translucent Sidebar</em> (macOS vibrancy-style glass behind the navigation) and <em>Sidebar Icons</em> (show or hide the monochrome vector icons next to resource groups).</li>
-            <li><strong>Kubernetes</strong> — <em>Show System Namespaces</em> (include <code>kube-system</code> and <code>kube-public</code> in namespace filters), <em>Read-only mode</em> (global mutation lock), <em>Background GPU idle watcher</em> and <em>Auto-Refresh Interval</em> (Off / 5s / 15s / 30s / 60s).</li>
-            <li><strong>Observability</strong> — <em>Discover Telemetry Backends</em>, <em>Direct Pod Metrics</em>, <em>Telemetry Refresh</em> (Off / 5s / 10s / 30s / 60s), plus status rows reporting whether Prometheus and Loki / OTel were auto-discovered. Explicit URL overrides live in <code>settings.json</code>.</li>
-            <li><strong>Incident DVR</strong> — <em>Local Incident DVR</em> (recording on/off), <em>Retention window</em> (30m / 2h / 6h / 24h) and <em>Disk cap per context</em> (64 MB / 250 MB / 1 GB).</li>
-            <li><strong>FinOps &amp; Pricing</strong> — <em>Weekly list-price catalog refresh</em>, <em>Global EDP / enterprise discount</em> (0 / 10 / 20 / 25 / 30%), fallback CPU/RAM/GPU/PVC unit-rate steppers, <em>Simulate AWS us-east-1</em> and <em>Clear custom</em> presets, plus catalog updated / last-checked status.</li>
-          </ul>
-          <p>Additional editor and window preferences (font sizes/families, animations, glass intensity, line numbers, word wrap, tab size, validation, window state, traffic lights and more) are persisted in <code>settings.json</code> and honored by the app; see <a href="#schema">Schema &amp; defaults</a>.</p>
-          <img class="doc-shot" src="assets/screenshots/settings.jpg" alt="Settings panel">
-          <p class="cap">Settings panel showing the Theme picker, Sidebar &amp; Window, Kubernetes and Observability sections</p>
-          <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings panel scrolled to Observability">
-          <p class="cap">Observability section with backend discovery, direct pod metrics and refresh interval controls</p>
-          <img class="doc-shot" src="assets/screenshots/settings-dvr-finops.jpg" alt="Settings Incident DVR and FinOps pricing sections">
-          <p class="cap">Incident DVR and FinOps &amp; Pricing sections with retention, disk cap, discount and custom fallback rates</p>
-
-          <h2 id="observability">Observability</h2>
-          <p>KubeSpark's Application Health and inspector Telemetry features are configured under the <code>observability</code> object. By default KubeSpark discovers Prometheus and Loki Services in the cluster automatically and scrapes pods annotated with <code>prometheus.io/scrape</code>.</p>
-          <table>
-            <thead><tr><th>Setting</th><th>Default</th><th>Behavior</th></tr></thead>
-            <tbody>
-              <tr><td><code>auto_discover</code></td><td><code>true</code></td><td>Find Prometheus and Loki Services through Kubernetes API discovery and use their in-cluster endpoints.</td></tr>
-              <tr><td><code>direct_pod_scrape</code></td><td><code>true</code></td><td>Fetch <code>/metrics</code> from annotated pods through the Kubernetes API proxy and summarize target health.</td></tr>
-              <tr><td><code>refresh_seconds</code></td><td><code>10</code></td><td>How often RED metrics, Loki/OTel events and direct pod samples refresh. <code>0</code> disables telemetry refresh; the UI offers Off / 5s / 10s / 30s / 60s.</td></tr>
-              <tr><td><code>prometheus_url</code></td><td><code>""</code></td><td>Optional explicit Prometheus base URL that overrides discovery (for example a port-forwarded endpoint).</td></tr>
-              <tr><td><code>loki_url</code></td><td><code>""</code></td><td>Optional explicit Loki base URL that overrides discovery. Loki records are normalized into the OpenTelemetry-style event feed.</td></tr>
-            </tbody>
-          </table>
-          <p>If no Prometheus or Loki backend is found, the dashboard shows an Application Health empty state and the Telemetry tab explains how to enable discovery or annotate pods — no background polling error is surfaced as a failure. The dashboard uses Prometheus RED metrics (request rate, error rate, p95 latency), Loki/OTel events and direct <code>/metrics</code> samples; metrics-server supplies the CPU/memory gauges and Top Pods / Node Usage charts independently.</p>
-
-          <h2 id="dvr-finops">Incident DVR &amp; FinOps</h2>
-          <p>The <strong>Incident DVR</strong> stores a rolling local flight recorder per cluster context in <code>{app_data_dir}/kubespark/dvr/{sha256(context)[0..16]}.sqlite</code> (macOS: <code>~/Library/Application Support/kubespark/dvr/</code>). SQLite runs in WAL mode with <code>synchronous=NORMAL</code>, <code>temp_store=MEMORY</code> and a 16MB page cache. A single writer thread batches writes every 1000ms or 250 items; a separate read-only connection pool serves 30Hz scrubbing without blocking ingestion. Secrets and container environment values are stripped before hashing/persistence. A 60-second pruner enforces retention and the disk cap; writes are dropped and the recorder auto-pauses with a <em>DVR Paused (Disk Error)</em> pill on disk errors. Redacted Markdown snapshots export to <code>dvr/exports/</code>.</p>
-          <table>
-            <thead><tr><th>Setting</th><th>Default</th><th>Behavior</th></tr></thead>
-            <tbody>
-              <tr><td><code>dvr.enabled</code></td><td><code>true</code></td><td>Starts the local recorder/watchers for each connected context. Toggle off to keep existing history readable while pausing new recording.</td></tr>
-              <tr><td><code>dvr.retention_minutes</code></td><td><code>120</code></td><td>Rolling window: 30m, 2h, 6h or 24h. The pruner clamps active state at the window start and deletes older closed versions, events, metrics and gaps.</td></tr>
-              <tr><td><code>dvr.disk_cap_mb</code></td><td><code>250</code></td><td>Per-context SQLite + WAL budget. When exceeded, the pruner evicts the oldest records and checkpoints/VACUUMs.</td></tr>
-            </tbody>
-          </table>
-          <p>The <strong>FinOps $ Cost Lens</strong> resolves node rates from the embedded <code>assets/pricing_catalog.json.zst</code> catalog (AWS, GCP, Azure, CoreWeave, Lambda, Nebius, RunPod) and applies the deterministic attribution pipeline. Overrides live under <code>finops</code>: a global enterprise discount, fallback unit rates for bare-metal, Kind, Minikube or unrecognized instance types (never inventing cloud prices), optional per-GPU-model fallback rates, PVC storage rate, and opt-out weekly catalog refresh (static public manifest only — no cluster data leaves the machine).</p>
-          <table>
-            <thead><tr><th>Setting</th><th>Default</th><th>Behavior</th></tr></thead>
-            <tbody>
-              <tr><td><code>finops.discount_pct</code></td><td><code>0.0</code></td><td>Global EDP / enterprise discount applied to every resolved node rate before the CPU/RAM/GPU split.</td></tr>
-              <tr><td><code>finops.fallback_vcpu_hr</code>, <code>fallback_gib_hr</code>, <code>fallback_gpu_hr</code></td><td><code>0.0</code></td><td>Custom $ per vCPU-hr, GiB-hr and GPU-hr for unrecognized nodes. Zero keeps local/on-prem nodes <em>Unpriced</em>.</td></tr>
-              <tr><td><code>finops.fallback_gpu_model_rates</code></td><td><code>{}</code></td><td>Optional map of GPU model label → $/GPU-hr overriding the flat GPU fallback rate for that model.</td></tr>
-              <tr><td><code>finops.storage_rate_per_gib_mo</code></td><td><code>0.08</code></td><td>PVC storage estimate ($/GiB-month) used for pod storage attribution and orphaned bound PVC detection.</td></tr>
-              <tr><td><code>finops.catalog_refresh_enabled</code></td><td><code>true</code></td><td>Check the static public pricing catalog once every 7 days; the embedded catalog is used offline.</td></tr>
-              <tr><td><code>finops.catalog_last_checked_ms</code></td><td><code>0</code></td><td>Epoch ms of the last successful catalog refresh.</td></tr>
-            </tbody>
-          </table>
-
-          <h2 id="settings-file">Settings file</h2>
-          <p>Settings are stored as JSON in the platform config directory under <code>kubespark/settings.json</code>:</p>
-          <table>
-            <thead><tr><th>Platform</th><th>Path</th></tr></thead>
-            <tbody>
-              <tr><td>macOS</td><td><code>~/Library/Application Support/kubespark/settings.json</code></td></tr>
-              <tr><td>Linux</td><td><code>~/.config/kubespark/settings.json</code></td></tr>
-              <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
-            </tbody>
-          </table>
-          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults; missing newer sections such as <code>observability</code>, <code>dvr</code>, <code>finops</code> or <code>resources_table</code> in older files fall back to their defaults automatically. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
-
-          <h2 id="schema">Schema &amp; defaults</h2>
-          <pre><code>{
+<section id="kubeconfig">
+  <h2>Kubeconfig and contexts</h2>
+  <p>KubeSpark reads your Kubernetes kubeconfig the same way kubectl does: <code>~/.kube/config</code> by default, or the path in the <code>KUBECONFIG</code> environment variable. You can also enter a custom path in Connect Cluster or save one in settings.</p>
+  <p>The sidebar context picker lists every context in the kubeconfig. Each context carries a small provider badge (EKS, GKE, AKS, DOKS, OCI, local Kubernetes or other) with a tooltip naming the provider, cluster and API server. Switching context clears the current view, reconnects and starts a separate local DVR history for that context.</p>
+  <p>Connect Cluster can list clusters from an installed AWS, Google Cloud or Azure CLI and import their credentials into kubeconfig, or connect any existing kubeconfig path directly.</p>
+</section>
+<section id="shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Action</th><th>macOS</th><th>Linux and Windows</th></tr></thead>
+    <tbody>
+      <tr><td>Command palette and search</td><td><code>Double Shift</code> or <code>Cmd+K</code></td><td><code>Double Shift</code> or <code>Ctrl+K</code></td></tr>
+      <tr><td>Open Settings</td><td><code>Cmd+,</code></td><td><code>Ctrl+,</code></td></tr>
+      <tr><td>Quit KubeSpark</td><td><code>Cmd+Q</code></td><td><code>Ctrl+Q</code></td></tr>
+      <tr><td>Apply a manifest</td><td><code>Cmd+Enter</code></td><td><code>Ctrl+Enter</code></td></tr>
+      <tr><td>Show YAML completions</td><td><code>Ctrl+Space</code></td><td><code>Ctrl+Space</code></td></tr>
+      <tr><td>Toggle FinOps Cost Lens</td><td><code>Cmd+$</code> or <code>Cmd+Shift+4</code></td><td><code>Ctrl+$</code> or <code>Ctrl+Shift+4</code></td></tr>
+      <tr><td>DVR step back or forward 10 seconds</td><td><code>[</code> / <code>]</code></td><td><code>[</code> / <code>]</code></td></tr>
+      <tr><td>DVR step back or forward 1 minute</td><td><code>Shift+[</code> / <code>Shift+]</code></td><td><code>Shift+[</code> / <code>Shift+]</code></td></tr>
+      <tr><td>DVR Return to Live</td><td><code>Esc</code> or <code>Cmd+L</code></td><td><code>Esc</code> or <code>Ctrl+L</code></td></tr>
+      <tr><td>Move in palette or table</td><td colspan="2"><code>Up</code> / <code>Down</code>, <code>Home</code> / <code>End</code>, <code>PageUp</code> / <code>PageDown</code></td></tr>
+      <tr><td>Open selection or submit</td><td colspan="2"><code>Enter</code></td></tr>
+      <tr><td>Close palette, dialog or editor</td><td colspan="2"><code>Esc</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="settings-panel">
+  <h2>Settings panel</h2>
+  <p>Open Settings with <code>Cmd+,</code> or <code>Ctrl+,</code> or the gear button in the title bar. Changes save immediately. Reset to Defaults restores every preference.</p>
+  <h3>Theme</h3>
+  <p>Choose from seventeen built-in palettes with live preview swatches. The toolbar theme button also cycles themes. The full list is covered in the <a href="features.html#themes">themes section</a>.</p>
+  <h3>Sidebar and window</h3>
+  <p>Toggle the translucent sidebar effect and sidebar icons. Sidebar width and collapsed state are remembered automatically. Window size and position are restored when window state persistence is enabled.</p>
+  <h3>Kubernetes</h3>
+  <ul class="check-list">
+    <li><strong>Show system namespaces</strong> &mdash; include or hide kube-system, kube-public and kube-node-lease in namespace pickers.</li>
+    <li><strong>Read-only mode</strong> &mdash; a global lock that disables every mutating action, including edit, scale, restart, exec, port-forward, cordon, drain and delete.</li>
+    <li><strong>Background GPU idle watcher</strong> &mdash; keep checking GPU utilisation while other views are open; off by default.</li>
+    <li><strong>Auto-refresh interval</strong> &mdash; Off, 5s, 15s, 30s or 60s for the overview and metrics.</li>
+  </ul>
+  <h3>Observability</h3>
+  <ul class="check-list">
+    <li><strong>Discover telemetry backends</strong> &mdash; automatically find Prometheus and Loki Services in the cluster.</li>
+    <li><strong>Direct pod metrics</strong> &mdash; scrape <code>/metrics</code> from pods that carry the standard Prometheus scrape annotation.</li>
+    <li><strong>Telemetry refresh</strong> &mdash; Off, 5s, 10s, 30s or 60s.</li>
+    <li>Status rows show whether Prometheus and Loki were discovered, with hints for explicit URL overrides in the settings file.</li>
+  </ul>
+  <h3>Incident DVR</h3>
+  <ul class="check-list">
+    <li><strong>Local Incident DVR</strong> &mdash; turn recording on or off per context. Existing history remains available for replay.</li>
+    <li><strong>Retention window</strong> &mdash; 30 minutes, 2 hours, 6 hours or 24 hours. The default is 2 hours.</li>
+    <li><strong>Disk cap per context</strong> &mdash; 64 MB, 250 MB or 1 GB. Oldest records are pruned first when the cap is reached.</li>
+  </ul>
+  <h3>FinOps and pricing</h3>
+  <ul class="check-list">
+    <li><strong>Weekly list-price catalog refresh</strong> &mdash; optionally check a static public catalog once every seven days. No cluster data is sent.</li>
+    <li><strong>Global EDP or enterprise discount</strong> &mdash; 0, 10, 20, 25 or 30 percent applied before cost splitting.</li>
+    <li><strong>Fallback CPU, RAM, GPU and PVC storage rates</strong> &mdash; custom unit rates for bare-metal, Kind, Minikube and unrecognised instance types.</li>
+    <li><strong>Simulate AWS us-east-1</strong> &mdash; load a realistic preset for local testing, or Clear custom to return to honest Unpriced state.</li>
+    <li><strong>Catalog status</strong> &mdash; shows the embedded catalog and the last successful refresh time.</li>
+  </ul>
+  <h3>Editor and window</h3>
+  <p>Configure syntax highlighting, line numbers, YAML validation, word wrap, whitespace display, tab size, spaces versus tabs, window persistence, fullscreen start, traffic-light visibility and transparent title bar in the settings file.</p>
+</section>
+<section id="settings-file">
+  <h2>Settings file</h2>
+  <p>Preferences are stored as JSON:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Platform</th><th>Location</th></tr></thead>
+    <tbody>
+      <tr><td>macOS</td><td><code>~/Library/Application Support/kubespark/settings.json</code></td></tr>
+      <tr><td>Linux</td><td><code>~/.config/kubespark/settings.json</code></td></tr>
+      <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>If the file is missing, KubeSpark starts with sensible defaults. If it contains an older schema, new sections automatically fall back to defaults. Delete the file or choose Reset to Defaults to start over.</p>
+  <h3>Example</h3>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>{
   "appearance": {
-    "glassomorphism_enabled": true,
-    "blur_intensity": 20.0,
-    "glass_opacity": 0.85,
     "theme": "Dark",
-    "ui_font_size": 13.0,
-    "code_font_size": 12.0,
-    "ui_font_family": "'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif",
-    "code_font_family": "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace",
-    "show_sidebar_icons": true,
-    "sidebar_width": 220.0,
-    "animations_enabled": true,
-    "animation_duration": 200,
+    "glassomorphism_enabled": true,
+    "sidebar_width": 230.0,
     "sidebar_collapsed": false
   },
   "kubernetes": {
     "auto_refresh_interval": 30,
-    "default_namespace": "default",
     "show_system_namespaces": true,
-    "max_items_per_page": 100,
-    "watch_mode_enabled": true,
     "kubeconfig_path": "",
     "context": "",
-    "show_metrics": true,
-    "enable_notifications": true,
     "read_only": false,
     "gpu_idle_threshold_pct": 5.0,
     "gpu_idle_duration_minutes": 15,
@@ -193,11 +146,6 @@
     "prometheus_url": "",
     "loki_url": "",
     "refresh_seconds": 10
-  },
-  "resources_table": {
-    "sort": { "column": "name", "direction": "ascending" },
-    "column_widths": { "namespace": 148.0 },
-    "column_order": ["name", "namespace", "status", "restarts", "cpu", "memory", "alerts", "age"]
   },
   "dvr": {
     "enabled": true,
@@ -213,72 +161,40 @@
     "storage_rate_per_gib_mo": 0.08,
     "catalog_refresh_enabled": true,
     "catalog_last_checked_ms": 0
-  },
-  "editor": {
-    "syntax_highlighting": true,
-    "show_line_numbers": true,
-    "tab_size": 2,
-    "use_spaces": true,
-    "yaml_validation": true,
-    "word_wrap": false,
-    "show_whitespace": false
-  },
-  "window": {
-    "remember_window_state": true,
-    "start_fullscreen": false,
-    "show_traffic_lights": true,
-    "traffic_light_x": 20.0,
-    "traffic_light_y": 24.0,
-    "transparent_titlebar": true,
-    "show_status_bar": true
   }
-}</code></pre>
-          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme. The resource table persists its sort column/direction (<code>resources_table.sort</code>), user-resized column widths (<code>resources_table.column_widths</code>) and column order (<code>resources_table.column_order</code>); <code>sort</code> is <code>null</code> for cluster order and <code>direction</code> is <code>ascending</code> or <code>descending</code>. <code>kubernetes.read_only</code> is the global mutation lock; <code>kubernetes.gpu_idle_threshold_pct</code> (default 5) and <code>kubernetes.gpu_idle_duration_minutes</code> (default 15) tune the Idle GPU detector, and <code>kubernetes.background_gpu_watcher</code> enables its 30-second background scrape while other views are open. <code>kubernetes.auto_refresh_interval</code> accepts <code>0</code> (off) or seconds such as <code>5</code>, <code>15</code>, <code>30</code>, <code>60</code>; <code>observability.refresh_seconds</code> uses the same convention with <code>0</code> disabling telemetry refresh. <code>dvr.enabled</code>, <code>dvr.retention_minutes</code> and <code>dvr.disk_cap_mb</code> control the local Incident DVR recorder, while <code>finops.discount_pct</code>, <code>finops.fallback_*</code> rates, <code>finops.storage_rate_per_gib_mo</code> and <code>finops.catalog_refresh_enabled</code> configure Cost Lens pricing.</p>
-
-          <h2 id="themes">Themes</h2>
-          <table>
-            <thead><tr><th>Name</th><th>Serialized value</th><th>Mood</th></tr></thead>
-            <tbody>
-              <tr><td>Obsidian Dark</td><td><code>Dark</code></td><td>Default. Slate-950 OLED surfaces with green accent (<code>#22C55E</code>).</td></tr>
-              <tr><td>Alabaster Light</td><td><code>Light</code></td><td>Light slate surfaces with the same green accent.</td></tr>
-              <tr><td>Parchment</td><td><code>Parchment</code></td><td>Warm, low-glare paper light with a sage-green accent.</td></tr>
-              <tr><td>Sage Mist</td><td><code>SageMist</code></td><td>Desaturated green-grey light for calm, comfortable reading.</td></tr>
-              <tr><td>Catppuccin Latte</td><td><code>CatppuccinLatte</code></td><td>Soft warm light palette with mauve accent.</td></tr>
-              <tr><td>Solarized Light</td><td><code>SolarizedLight</code></td><td>Warm cream paper surfaces with a teal accent.</td></tr>
-              <tr><td>GitHub Light</td><td><code>GitHubLight</code></td><td>Crisp white surfaces with a Primer blue accent.</td></tr>
-              <tr><td>High Contrast Light</td><td><code>HighContrastLight</code></td><td>Pure white with black text and electric blue accents.</td></tr>
-              <tr><td>Tokyo Night</td><td><code>TokyoNight</code></td><td>Deep navy with blue accent.</td></tr>
-              <tr><td>Catppuccin Mocha</td><td><code>CatppuccinMocha</code></td><td>Soft mauve dark palette.</td></tr>
-              <tr><td>Dracula</td><td><code>Dracula</code></td><td>Purple-tinted dark palette.</td></tr>
-              <tr><td>Nord</td><td><code>Nord</code></td><td>Arctic blue-grey palette.</td></tr>
-              <tr><td>Twilight Slate</td><td><code>TwilightSlate</code></td><td>Soft blue-grey dark with gentle contrast for night work.</td></tr>
-              <tr><td>Cinder</td><td><code>Cinder</code></td><td>Warm dim charcoal with soft amber accents.</td></tr>
-              <tr><td>High Contrast</td><td><code>HighContrast</code></td><td>Maximum legibility, yellow accent.</td></tr>
-              <tr><td>High Contrast Blue</td><td><code>HighContrastBlue</code></td><td>Deep navy-black with bright sky accents.</td></tr>
-              <tr><td>Ember Contrast</td><td><code>EmberContrast</code></td><td>Warm near-black with vivid amber accents.</td></tr>
-            </tbody>
-          </table>
-
-          <h2 id="palette">Command palette</h2>
-          <p><strong>Double Shift</strong> or <code>⌘K</code> / <code>Ctrl+K</code> opens the palette. Type to fuzzy-filter screens, actions, namespaces and contexts; use <code>↑</code>/<code>↓</code> to move, <code>↵</code> to run the highlighted entry, and <code>Esc</code> to dismiss. The palette button in the toolbar (magnifier with <code>⌘K</code>) opens the same overlay.</p>
-        </div>
-      </div>
+}</code></pre></div>
+</section>
+<section id="local-data">
+  <h2>Local data and privacy</h2>
+  <p>KubeSpark keeps its working data on your computer. Each cluster context has its own local DVR database under the KubeSpark application data folder (<code>kubespark/dvr/</code>). Exported snapshots are written to <code>dvr/exports/</code> inside the same folder.</p>
+  <ul class="check-list">
+    <li>The DVR database never stores Secret objects or container environment values.</li>
+    <li>Exported snapshots contain redacted resource state and events only.</li>
+    <li>Clear the DVR from the timeline bar at any time to remove history for the current context.</li>
+    <li>Pricing catalog refresh is optional and fetches only a static public file.</li>
+  </ul>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="KubeSpark icon"><span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span></a>
+      <p>A fast, native Kubernetes desktop client with local time-travel, live cost visibility and GPU/AI workflows. Zero agents in your cluster.</p>
     </div>
-  </main>
-  <footer class="site-footer">
-    <div class="inner">
-      <div class="footer-word">KUBESPARK</div>
-      <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
-          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
-          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
-          <a href="features.html">FEATURES</a>
-          <a href="installation.html">INSTALL</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+    <div class="footer-col"><h3>Product</h3><a href="features.html">Features</a><a href="features.html#dvr">Incident DVR</a><a href="features.html#finops">FinOps Cost Lens</a><a href="features.html#ai-gpu">AI and GPU</a><a href="features.html#cloud-native">Cloud-native platforms</a></div>
+    <div class="footer-col"><h3>Get started</h3><a href="installation.html">Installation</a><a href="configuration.html">Configuration</a><a href="architecture.html">Architecture and design</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="footer-col"><h3>Project</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. Built as an open-source desktop application.</span>
+    <nav class="lang-switch" aria-label="Language">
+    <a href="configuration.html" hreflang="en" lang="en" aria-current="true">English</a>
+    <a href="hi/configuration.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="kn/configuration.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

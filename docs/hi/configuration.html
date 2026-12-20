@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>कॉन्फ़िगरेशन — KubeSpark</title>
+  <meta name="description" content="KubeSpark संदर्भ, कीबोर्ड शॉर्टकट, थीम, ऑब्ज़र्वेबिलिटी, Incident DVR रिटेंशन और डिस्क कैप, FinOps मूल्य निर्धारण और सेटिंग्स कॉन्फ़िगर करें।">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../configuration.html"><link rel="alternate" hreflang="hi" href="configuration.html"><link rel="alternate" hreflang="kn" href="../kn/configuration.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">मुख्य सामग्री पर जाएँ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">अवलोकन</a>
+        <a href="../features.html">विशेषताएँ</a>
+        <a href="../installation.html">इंस्टॉल</a>
+        <a href="../configuration.html" class="active" aria-current="page">कॉन्फ़िगरेशन</a>
+        <a href="../architecture.html">आर्किटेक्चर</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">कॉन्फ़िगरेशन</span>
+  <h1>KubeSpark को अपने वर्कफ़्लो के अनुरूप ढालें।</h1>
+  <p class="lead">kubeconfig से कनेक्ट करें, चुनें कि क्या रीफ़्रेश हो, DVR रिटेंशन और लागत दरें ट्यून करें, थीम चुनें और हर कीबोर्ड शॉर्टकट सीखें। अधिकांश सेटिंग्स Settings पैनल में होती हैं और अपने आप सेव हो जाती हैं।</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">इस पृष्ठ पर</div>
+<a href="#kubeconfig">Kubeconfig और contexts</a>
+<a href="#shortcuts">कीबोर्ड शॉर्टकट</a>
+<a href="#settings-panel">Settings पैनल</a>
+<a href="#settings-file">Settings फ़ाइल</a>
+<a href="#local-data">लोकल डेटा और गोपनीयता</a>
+</aside>
+<div class="doc-content">
+
+<section id="kubeconfig">
+  <h2>Kubeconfig और contexts</h2>
+  <p>KubeSpark आपकी Kubernetes kubeconfig को उसी तरह पढ़ता है जैसे kubectl पढ़ता है: डिफ़ॉल्ट रूप से <code>~/.kube/config</code>, या <code>KUBECONFIG</code> एनवायरनमेंट वेरिएबल में दिया गया पाथ। आप Connect Cluster में कस्टम पाथ भी दर्ज कर सकते हैं या settings में एक सेव कर सकते हैं।</p>
+  <p>साइडबार context picker kubeconfig में हर context को सूचीबद्ध करता है। हर context में एक छोटा प्रोवाइडर बैज (EKS, GKE, AKS, DOKS, OCI, local Kubernetes या अन्य) होता है, जिसमें टूलटिप प्रोवाइडर, क्लस्टर और API सर्वर का नाम बताता है। context बदलने पर मौजूदा व्यू साफ़ हो जाता है, फिर से कनेक्ट होता है और उस context के लिए अलग लोकल DVR इतिहास शुरू होता है।</p>
+  <p>Connect Cluster इंस्टॉल किए गए AWS, Google Cloud या Azure CLI से क्लस्टरों की सूची बना सकता है और उनके credentials को kubeconfig में इंपोर्ट कर सकता है, या किसी मौजूदा kubeconfig पाथ को सीधे कनेक्ट कर सकता है।</p>
+</section>
+<section id="shortcuts">
+  <h2>कीबोर्ड शॉर्टकट</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>कार्रवाई</th><th>macOS</th><th>Linux और Windows</th></tr></thead>
+    <tbody>
+      <tr><td>कमांड पैलेट और खोज</td><td><code>Double Shift</code> या <code>Cmd+K</code></td><td><code>Double Shift</code> या <code>Ctrl+K</code></td></tr>
+      <tr><td>Settings खोलें</td><td><code>Cmd+,</code></td><td><code>Ctrl+,</code></td></tr>
+      <tr><td>KubeSpark बंद करें</td><td><code>Cmd+Q</code></td><td><code>Ctrl+Q</code></td></tr>
+      <tr><td>मैनिफ़ेस्ट लागू करें</td><td><code>Cmd+Enter</code></td><td><code>Ctrl+Enter</code></td></tr>
+      <tr><td>YAML कम्प्लीशन दिखाएँ</td><td><code>Ctrl+Space</code></td><td><code>Ctrl+Space</code></td></tr>
+      <tr><td>FinOps Cost Lens टॉगल करें</td><td><code>Cmd+$</code> या <code>Cmd+Shift+4</code></td><td><code>Ctrl+$</code> या <code>Ctrl+Shift+4</code></td></tr>
+      <tr><td>DVR 10 सेकंड पीछे या आगे बढ़ाएँ</td><td><code>[</code> / <code>]</code></td><td><code>[</code> / <code>]</code></td></tr>
+      <tr><td>DVR 1 मिनट पीछे या आगे बढ़ाएँ</td><td><code>Shift+[</code> / <code>Shift+]</code></td><td><code>Shift+[</code> / <code>Shift+]</code></td></tr>
+      <tr><td>DVR में Live पर वापस जाएँ</td><td><code>Esc</code> या <code>Cmd+L</code></td><td><code>Esc</code> या <code>Ctrl+L</code></td></tr>
+      <tr><td>पैलेट या टेबल में नेविगेट करें</td><td colspan="2"><code>Up</code> / <code>Down</code>, <code>Home</code> / <code>End</code>, <code>PageUp</code> / <code>PageDown</code></td></tr>
+      <tr><td>चयन खोलें या सबमिट करें</td><td colspan="2"><code>Enter</code></td></tr>
+      <tr><td>पैलेट, डायलॉग या एडिटर बंद करें</td><td colspan="2"><code>Esc</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="settings-panel">
+  <h2>Settings पैनल</h2>
+  <p><code>Cmd+,</code> या <code>Ctrl+,</code> या टाइटल बार में गियर बटन से Settings खोलें। बदलाव तुरंत सेव होते हैं। Reset to Defaults सभी प्राथमिकताओं को वापस डिफ़ॉल्ट पर लाता है।</p>
+  <h3>थीम</h3>
+  <p>सत्रह अंतर्निहित पैलेटों में से लाइव प्रीव्यू स्वैच के साथ चुनें। टूलबार का थीम बटन भी थीम बदलता है। पूरी सूची <a href="../features.html#themes">थीम अनुभाग</a> में दी गई है।</p>
+  <h3>साइडबार और विंडो</h3>
+  <p>ट्रांसलूसेंट साइडबार प्रभाव और साइडबार आइकॉन टॉगल करें। साइडबार की चौड़ाई और संकुचित स्थिति अपने आप याद रखी जाती है। विंडो स्टेट परसिस्टेंस सक्षम होने पर विंडो का आकार और स्थिति बहाल की जाती है।</p>
+  <h3>Kubernetes</h3>
+  <ul class="check-list">
+    <li><strong>सिस्टम नेमस्पेस दिखाएँ</strong> &mdash; नेमस्पेस पिकर्स में kube-system, kube-public और kube-node-lease को शामिल करें या छिपाएँ।</li>
+    <li><strong>Read-only मोड</strong> &mdash; एक वैश्विक लॉक जो हर बदलाव करने वाली कार्रवाई को अक्षम कर देता है, जिसमें edit, scale, restart, exec, port-forward, cordon, drain और delete शामिल हैं।</li>
+    <li><strong>बैकग्राउंड GPU idle watcher</strong> &mdash; अन्य व्यू खुले होने पर भी GPU उपयोग की जाँच जारी रखें; डिफ़ॉल्ट रूप से बंद।</li>
+    <li><strong>ऑटो-रीफ़्रेश इंटरवल</strong> &mdash; overview और metrics के लिए Off, 5s, 15s, 30s या 60s।</li>
+  </ul>
+  <h3>Observability</h3>
+  <ul class="check-list">
+    <li><strong>टेलीमेट्री बैकएंड खोजें</strong> &mdash; क्लस्टर में Prometheus और Loki Services अपने आप खोजें।</li>
+    <li><strong>सीधे pod metrics</strong> &mdash; मानक Prometheus scrape annotation वाले pods से <code>/metrics</code> scrape करें।</li>
+    <li><strong>टेलीमेट्री रीफ़्रेश</strong> &mdash; Off, 5s, 10s, 30s या 60s।</li>
+    <li>स्टेटस पंक्तियाँ दिखाती हैं कि Prometheus और Loki खोजे गए या नहीं, और settings फ़ाइल में स्पष्ट URL overrides के लिए संकेत देती हैं।</li>
+  </ul>
+  <h3>Incident DVR</h3>
+  <ul class="check-list">
+    <li><strong>लोकल Incident DVR</strong> &mdash; प्रति context रिकॉर्डिंग चालू या बंद करें। मौजूदा इतिहास रीप्ले के लिए उपलब्ध रहता है।</li>
+    <li><strong>रिटेंशन विंडो</strong> &mdash; 30 मिनट, 2 घंटे, 6 घंटे या 24 घंटे। डिफ़ॉल्ट 2 घंटे है।</li>
+    <li><strong>प्रति context डिस्क कैप</strong> &mdash; 64 MB, 250 MB या 1 GB। कैप पूरा होने पर सबसे पुराने रिकॉर्ड सबसे पहले प्रून किए जाते हैं।</li>
+  </ul>
+  <h3>FinOps और मूल्य निर्धारण</h3>
+  <ul class="check-list">
+    <li><strong>साप्ताहिक list-price कैटलॉग रीफ़्रेश</strong> &mdash; वैकल्पिक रूप से हर सात दिनों में एक बार एक स्थिर सार्वजनिक कैटलॉग जाँचें। कोई क्लस्टर डेटा नहीं भेजा जाता।</li>
+    <li><strong>वैश्विक EDP या एंटरप्राइज़ छूट</strong> &mdash; लागत विभाजन से पहले लागू 0, 10, 20, 25 या 30 प्रतिशत।</li>
+    <li><strong>फ़ॉलबैक CPU, RAM, GPU और PVC स्टोरेज दरें</strong> &mdash; बेयर-मेटल, Kind, Minikube और अपरिचित इंस्टेंस प्रकारों के लिए कस्टम यूनिट दरें।</li>
+    <li><strong>AWS us-east-1 सिम्युलेट करें</strong> &mdash; लोकल परीक्षण के लिए एक यथार्थवादी प्रीसेट लोड करें, या Unpriced की सही स्थिति में वापस लौटने के लिए Clear custom करें।</li>
+    <li><strong>कैटलॉग स्थिति</strong> &mdash; एम्बेडेड कैटलॉग और अंतिम सफल रीफ़्रेश समय दिखाती है।</li>
+  </ul>
+  <h3>एडिटर और विंडो</h3>
+  <p>settings फ़ाइल में सिंटैक्स हाइलाइटिंग, लाइन नंबर, YAML वैलिडेशन, वर्ड रैप, व्हाइटस्पेस डिस्प्ले, टैब साइज़, spaces बनाम tabs, विंडो परसिस्टेंस, फ़ुलस्क्रीन स्टार्ट, ट्रैफ़िक-लाइट दृश्यता और पारदर्शी टाइटल बार कॉन्फ़िगर करें।</p>
+</section>
+<section id="settings-file">
+  <h2>Settings फ़ाइल</h2>
+  <p>प्राथमिकताएँ JSON के रूप में संग्रहीत होती हैं:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>प्लेटफ़ॉर्म</th><th>स्थान</th></tr></thead>
+    <tbody>
+      <tr><td>macOS</td><td><code>~/Library/Application Support/kubespark/settings.json</code></td></tr>
+      <tr><td>Linux</td><td><code>~/.config/kubespark/settings.json</code></td></tr>
+      <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>यदि फ़ाइल मौजूद नहीं है, तो KubeSpark उपयुक्त डिफ़ॉल्ट के साथ शुरू होता है। यदि इसमें पुराना schema है, तो नए अनुभाग अपने आप डिफ़ॉल्ट पर वापस आ जाते हैं। फ़ाइल हटाएँ या नए सिरे से शुरू करने के लिए Reset to Defaults चुनें।</p>
+  <h3>उदाहरण</h3>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>{
+  "appearance": {
+    "theme": "Dark",
+    "glassomorphism_enabled": true,
+    "sidebar_width": 230.0,
+    "sidebar_collapsed": false
+  },
+  "kubernetes": {
+    "auto_refresh_interval": 30,
+    "show_system_namespaces": true,
+    "kubeconfig_path": "",
+    "context": "",
+    "read_only": false,
+    "gpu_idle_threshold_pct": 5.0,
+    "gpu_idle_duration_minutes": 15,
+    "background_gpu_watcher": false
+  },
+  "observability": {
+    "auto_discover": true,
+    "direct_pod_scrape": true,
+    "prometheus_url": "",
+    "loki_url": "",
+    "refresh_seconds": 10
+  },
+  "dvr": {
+    "enabled": true,
+    "retention_minutes": 120,
+    "disk_cap_mb": 250
+  },
+  "finops": {
+    "discount_pct": 0.0,
+    "fallback_vcpu_hr": 0.0,
+    "fallback_gib_hr": 0.0,
+    "fallback_gpu_hr": 0.0,
+    "fallback_gpu_model_rates": {},
+    "storage_rate_per_gib_mo": 0.08,
+    "catalog_refresh_enabled": true,
+    "catalog_last_checked_ms": 0
+  }
+}</code></pre></div>
+</section>
+<section id="local-data">
+  <h2>लोकल डेटा और गोपनीयता</h2>
+  <p>KubeSpark अपना कार्यशील डेटा आपके कंप्यूटर पर रखता है। हर क्लस्टर context का अपना लोकल DVR डेटाबेस KubeSpark एप्लिकेशन डेटा फ़ोल्डर (<code>kubespark/dvr/</code>) के अंतर्गत होता है। एक्सपोर्ट किए गए स्नैपशॉट उसी फ़ोल्डर के अंदर <code>dvr/exports/</code> में लिखे जाते हैं।</p>
+  <ul class="check-list">
+    <li>DVR डेटाबेस कभी भी Secret ऑब्जेक्ट या कंटेनर एनवायरनमेंट वैल्यू संग्रहीत नहीं करता।</li>
+    <li>एक्सपोर्ट किए गए स्नैपशॉट में केवल redacted resource state और events होते हैं।</li>
+    <li>किसी भी समय मौजूदा context का इतिहास हटाने के लिए टाइमलाइन बार से DVR साफ़ करें।</li>
+    <li>प्राइसिंग कैटलॉग रीफ़्रेश वैकल्पिक है और केवल एक स्थिर सार्वजनिक फ़ाइल प्राप्त करता है।</li>
+  </ul>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark आइकन"><span class="word">Kube<span>Spark</span><small>Kubernetes क्लाइंट</small></span></a>
+      <p>लोकल टाइम-ट्रैवल, लाइव लागत दृश्यता और GPU/AI वर्कफ़्लो के साथ एक तेज़, नेटिव Kubernetes डेस्कटॉप क्लाइंट। आपके क्लस्टर में शून्य एजेंट।</p>
+    </div>
+    <div class="footer-col"><h3>उत्पाद</h3><a href="../features.html">फ़ीचर्स</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI और GPU</a><a href="../features.html#cloud-native">क्लाउड-नेटिव प्लेटफ़ॉर्म</a></div>
+    <div class="footer-col"><h3>शुरुआत करें</h3><a href="../installation.html">इंस्टॉलेशन</a><a href="../configuration.html">कॉन्फ़िगरेशन</a><a href="../architecture.html">आर्किटेक्चर और डिज़ाइन</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">रिलीज़</a></div>
+    <div class="footer-col"><h3>प्रोजेक्ट</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">इश्यूज़</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT लाइसेंस</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. एक ओपन-सोर्स डेस्कटॉप एप्लिकेशन के रूप में बनाया गया।</span>
+    <nav class="lang-switch" aria-label="भाषा">
+    <a href="../configuration.html" hreflang="en" lang="en">English</a>
+    <a href="configuration.html" hreflang="hi" lang="hi" aria-current="true">हिन्दी</a>
+    <a href="../kn/configuration.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

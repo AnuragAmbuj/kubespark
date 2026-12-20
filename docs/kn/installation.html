@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="kn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ಇನ್‌ಸ್ಟಾಲೇಶನ್ — KubeSpark</title>
+  <meta name="description" content="macOS ಅಥವಾ Linux ಗಾಗಿ KubeSpark ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ, ಬಿಡುಗಡೆಯಿಂದ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ, ಅಥವಾ macOS, Linux ಮತ್ತು Windows ನಲ್ಲಿ ಮೂಲದಿಂದ ನಿರ್ಮಿಸಿ.">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../installation.html"><link rel="alternate" hreflang="hi" href="../hi/installation.html"><link rel="alternate" hreflang="kn" href="installation.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">ಅವಲೋಕನ</a>
+        <a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a>
+        <a href="../installation.html" class="active" aria-current="page">ಇನ್‌ಸ್ಟಾಲ್</a>
+        <a href="../configuration.html">ಕಾನ್ಫಿಗರೇಶನ್</a>
+        <a href="../architecture.html">ಆರ್ಕಿಟೆಕ್ಚರ್</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">ಸ್ಥಾಪನೆ</span>
+  <h1>ನಿಮಿಷಗಳಲ್ಲಿ KubeSpark ಅನ್ನು ಚಾಲನೆಗೊಳಿಸಿ.</h1>
+  <p class="lead">macOS ಅಥವಾ Linuxಗಾಗಿ ಸಿದ್ಧವಾದ ಬಿಡುಗಡೆಯನ್ನು ಡೌನ್ಲೋಡ್ ಮಾಡಿ, ಅಥವಾ macOS, Linux ಅಥವಾ Windowsನಲ್ಲಿ KubeSpark ಅನ್ನು ಮೂಲದಿಂದ ನಿರ್ಮಿಸಿ. ಇರುವ kubeconfig ಅನ್ನು ತಂದರೆ ನಿಮ್ಮ ಕ್ಲಸ್ಟರ್ ಅನ್ನು ಅನ್ವೇಷಿಸಲು ಸಿದ್ಧರಾಗುತ್ತೀರಿ.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">ಈ ಪುಟದಲ್ಲಿ</div>
+<a href="#requirements">ನಿಮಗೆ ಬೇಕಾಗಿರುವುದು</a>
+<a href="#downloads">ಬಿಡುಗಡೆಯನ್ನು ಡೌನ್ಲೋಡ್ ಮಾಡಿ</a>
+<a href="#macos">macOS ನಲ್ಲಿ ಸ್ಥಾಪಿಸಿ</a>
+<a href="#linux">Linux ನಲ್ಲಿ ಸ್ಥಾಪಿಸಿ</a>
+<a href="#windows">Windows</a>
+<a href="#source">ಮೂಲದಿಂದ ನಿರ್ಮಿಸಿ</a>
+<a href="#first-run">ಮೊದಲ ಬಾರಿ ಚಾಲನೆ</a>
+<a href="#troubleshooting">ಟ್ರಬಲ್ಶೂಟಿಂಗ್</a>
+</aside>
+<div class="doc-content">
+
+<section id="requirements">
+  <h2>ನಿಮಗೆ ಬೇಕಾಗಿರುವುದು</h2>
+  <ul class="check-list">
+    <li>ಒಂದು Kubernetes ಕ್ಲಸ್ಟರ್ ಮತ್ತು ಮಾನ್ಯವಾದ kubeconfig — ಅದು <code>~/.kube/config</code> ನಲ್ಲಿ, <code>KUBECONFIG</code> ಪರಿಸರ ಚರದ ಮೂಲಕ, ಅಥವಾ ನೀವು ಅಪ್ಲಿಕೇಶನ್ನಲ್ಲಿ ಆಯ್ಕೆಮಾಡುವ ಕಸ್ಟಮ್ ಪಥದಲ್ಲಿ ಇರಬಹುದು.</li>
+    <li>ನೀವು ವೀಕ್ಷಿಸಲು ಅಥವಾ ಬದಲಾಯಿಸಲು ಬಯಸುವ ಸಂಪನ್ಮೂಲಗಳಿಗೆ Kubernetes API ಸರ್ವರ್ಗೆ ನೆಟ್ವರ್ಕ್ ಪ್ರವೇಶ ಮತ್ತು RBAC ಅನುಮತಿಗಳು.</li>
+    <li>Vulkan ಬೆಂಬಲವಿರುವ macOS 11+ ಅಥವಾ ಆಧುನಿಕ 64-ಬಿಟ್ Linux ಡೆಸ್ಕ್ಟಾಪ್. Windows ಬಳಕೆದಾರರು Rust MSVC ಟೂಲ್ಚೈನ್ ಬಳಸಿ ಮೂಲದಿಂದ ನಿರ್ಮಿಸಬಹುದು.</li>
+    <li>ಐಚ್ಛಿಕ: CPU, ಮೆಮೊರಿ ಮತ್ತು ಬಳಕೆಯ ಚಾರ್ಟ್ಗಳಿಗೆ metrics-server; ಅಪ್ಲಿಕೇಶನ್ ಆರೋಗ್ಯಕ್ಕೆ Prometheus ಮತ್ತು/ಅಥವಾ Loki; NVIDIA GPU ಟೆಲಿಮೆಟ್ರಿಗೆ DCGM Exporter; ಆಕ್ಸೆಲರೇಟರ್ ಹಂಚಿಕೆಗೆ GPU Operator ಅಥವಾ ಡಿವೈಸ್ ಪ್ಲಗಿನ್.</li>
+  </ul>
+  <div class="callout"><strong>ಶೂನ್ಯ ಕ್ಲಸ್ಟರ್ ಸೆಟಪ್.</strong> KubeSpark ನಿಮ್ಮ ಕ್ಲಸ್ಟರ್ನಲ್ಲಿ ಏನನ್ನೂ ಸ್ಥಾಪಿಸುವುದಿಲ್ಲ. ಡಿಪ್ಲಾಯ್ ಮಾಡಲು ಯಾವುದೇ Helm ಚಾರ್ಟ್, DaemonSet, ಕಂಟ್ರೋಲರ್, ಆಪರೇಟರ್ ಅಥವಾ CRD ಇಲ್ಲ. kubectl ನಿಂದ ಕ್ಲಸ್ಟರ್ ತಲುಪಲು ಸಾಧ್ಯವಾದರೆ, KubeSpark ಅದೇ kubeconfig ಅನ್ನು ಬಳಸಬಹುದು.</div>
+</section>
+<section id="downloads">
+  <h2>ಬಿಡುಗಡೆಯನ್ನು ಡೌನ್ಲೋಡ್ ಮಾಡಿ</h2>
+  <p>ಬಿಡುಗಡೆ ಡೌನ್ಲೋಡ್ಗಳನ್ನು GitHub Releases ನಲ್ಲಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್ ಮತ್ತು ಪ್ರೊಸೆಸರಿಗೆ ಹೊಂದುವ ಆರ್ಕೈವ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ.</p>
+  <div class="platform-grid">
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Apple ಸಿಲಿಕಾನ್</span>
+      <h3>macOS arm64</h3>
+      <p>M1, M2, M3 ಮತ್ತು ಹೊಸ Apple ಚಿಪ್ಗಳಿಗಾಗಿ. zip ಡೌನ್ಲೋಡ್ ಮಾಡಿ, KubeSpark.app ಅನ್ನು Applications ಗೆ ಸರಿಸಿ ಮತ್ತು ಅದನ್ನು ತೆರೆಯಿರಿ.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">macOS arm64ಗಾಗಿ ಡೌನ್ಲೋಡ್ ಮಾಡಿ</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">macOS &middot; Intel</span>
+      <h3>macOS x86_64</h3>
+      <p>Intel-ಆಧಾರಿತ Macಗಳಿಗಾಗಿ. ಅಪ್ಲಿಕೇಶನ್ ಬಂಡಲ್ ಆಡ್-ಹಾಕ್ ಸಹಿ ಮಾಡಲಾಗಿದೆ; macOS ಮೊದಲ ಲಾಂಚ್ ಅನ್ನು ತಡೆದರೆ, System Settings &rarr; Privacy &amp; Security ತೆರೆದು Open Anyway ಆಯ್ಕೆಮಾಡಿ.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">macOS x86_64ಗಾಗಿ ಡೌನ್ಲೋಡ್ ಮಾಡಿ</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; x86_64</span>
+      <h3>Linux x86_64</h3>
+      <p>Intel ಅಥವಾ AMD ಪ್ರೊಸೆಸರ್ಗಳಲ್ಲಿನ Ubuntu, Debian, Fedora, RHEL ಮತ್ತು Archಗಾಗಿ. ಆರ್ಕೈವ್ ಅನ್ನು ಎಕ್ಸ್ಟ್ರಾಕ್ಟ್ ಮಾಡಿ ಮತ್ತು ಬೈನರಿಯನ್ನು ರನ್ ಮಾಡಿ ಅಥವಾ ಡೆಸ್ಕ್ಟಾಪ್ ಎಂಟ್ರಿಯನ್ನು ಸ್ಥಾಪಿಸಿ.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Linux x86_64ಗಾಗಿ ಡೌನ್ಲೋಡ್ ಮಾಡಿ</a>
+    </article>
+    <article class="platform-card">
+      <span class="platform-label">Linux &middot; arm64</span>
+      <h3>Linux arm64</h3>
+      <p>64-ಬಿಟ್ ARM ಡೆಸ್ಕ್ಟಾಪ್ಗಳು ಮತ್ತು ವರ್ಕ್ಸ್ಟೇಷನ್ಗಳಿಗಾಗಿ. Vulkan-ಸಮರ್ಥ ಗ್ರಾಫಿಕ್ಸ್ ಸ್ಟ್ಯಾಕ್ ಮತ್ತು ಆಧುನಿಕ Wayland ಅಥವಾ X11 ಡೆಸ್ಕ್ಟಾಪ್ ಅಗತ್ಯವಿದೆ.</p>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/latest" target="_blank" rel="noopener">Linux arm64ಗಾಗಿ ಡೌನ್ಲೋಡ್ ಮಾಡಿ</a>
+    </article>
+  </div>
+  <p class="small-note">ಎಲ್ಲಾ ಬಿಡುಗಡೆ ಫೈಲ್ಗಳು ಮತ್ತು ಚೆಕ್ಸಮ್ಗಳನ್ನು <a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">GitHub Releases ಪುಟದಲ್ಲಿ</a> ಪಟ್ಟಿ ಮಾಡಲಾಗಿದೆ.</p>
+</section>
+<section id="macos">
+  <h2>macOS ನಲ್ಲಿ ಸ್ಥಾಪಿಸಿ</h2>
+  <ol class="steps">
+    <li>GitHub Releases ನಿಂದ <code>KubeSpark-&lt;version&gt;-macos-arm64.zip</code> ಅಥವಾ <code>KubeSpark-&lt;version&gt;-macos-x86_64.zip</code> ಡೌನ್ಲೋಡ್ ಮಾಡಿ.</li>
+    <li>ಆರ್ಕೈವ್ ಅನ್ನು unzip ಮಾಡಿ ಮತ್ತು <code>KubeSpark.app</code> ಅನ್ನು ನಿಮ್ಮ Applications ಫೋಲ್ಡರ್ಗೆ ಎಳೆಯಿರಿ.</li>
+    <li>KubeSpark ತೆರೆಯಿರಿ. ಮೊದಲ ಲಾಂಚ್ನಲ್ಲಿ, ಬಿಲ್ಡ್ ಆಡ್-ಹಾಕ್ ಸಹಿ ಮಾಡಲಾಗಿರುವುದರಿಂದ macOS ಇಂಟರ್ನೆಟ್ನಿಂದ ಡೌನ್ಲೋಡ್ ಮಾಡಿದ ಅಪ್ಲಿಕೇಶನ್ ಅನ್ನು ದೃಢೀಕರಿಸಲು ಕೇಳಬಹುದು. ಅಗತ್ಯವಿದ್ದರೆ System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway ಬಳಸಿ.</li>
+    <li>KubeSpark ನಿಮ್ಮ ಪ್ರಸ್ತುತ kubeconfig ಕಾನ್ಟೆಕ್ಸ್ಟ್ ಬಳಸಿ Cluster Overview ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ.</li>
+  </ol>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>unzip KubeSpark-0.1.0-macos-arm64.zip
+open KubeSpark.app</code></pre></div>
+</section>
+<section id="linux">
+  <h2>Linux ನಲ್ಲಿ ಸ್ಥಾಪಿಸಿ</h2>
+  <p>ನಿಮ್ಮ ಪ್ರೊಸೆಸರ್ಗೆ ಆರ್ಕೈವ್ ಡೌನ್ಲೋಡ್ ಮಾಡಿ, ಎಕ್ಸ್ಟ್ರಾಕ್ಟ್ ಮಾಡಿ ಮತ್ತು ಅಪ್ಲಿಕೇಶನ್ ರನ್ ಮಾಡಿ. ಬಿಡುಗಡೆ ಅಸೆಟ್ ಅನ್ನು ಅವಲಂಬಿಸಿ ಆರ್ಕೈವ್ನಲ್ಲಿ ಬೈನರಿ ಮಾತ್ರ ಅಥವಾ ಡೆಸ್ಕ್ಟಾಪ್ ಎಂಟ್ರಿ ಮತ್ತು ಐಕಾನ್ಗಳಿರುವ ಪೂರ್ಣ ಅಪ್ಲಿಕೇಶನ್ ಡೈರೆಕ್ಟರಿ ಇರಬಹುದು.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>tar -xzf KubeSpark-0.1.0-linux-x86_64.tar.gz
+cd KubeSpark-0.1.0-linux-x86_64
+./bin/kubespark</code></pre></div>
+  <p>ನಿಮ್ಮ ಡೆಸ್ಕ್ಟಾಪ್ ಐಕಾನ್ ಅಥವಾ ವಿಂಡೋ ಕ್ಲಾಸ್ ಪರಿಹರಿಸಲು ತೊಂದರೆ ಪಡೆದರೆ, ಆರ್ಕೈವ್ನಿಂದ <code>share</code> ಡೈರೆಕ್ಟರಿಯನ್ನು <code>~/.local</code> ಗೆ ಕಾಪಿ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಅಪ್ಲಿಕೇಶನ್ ಮೆನುವಿನಿಂದ ಲಾಂಚ್ ಮಾಡಿ.</p>
+  <h3>ರನ್ಟೈಮ್ ಲೈಬ್ರರಿಗಳು</h3>
+  <p>KubeSpark ನಿಮ್ಮ ಡಿಸ್ಟ್ರಿಬ್ಯೂಷನ್ನ ಗ್ರಾಫಿಕ್ಸ್ ಮತ್ತು ವಿಂಡೋಯಿಂಗ್ ಲೈಬ್ರರಿಗಳನ್ನು ಬಳಸುತ್ತದೆ. ಹೆಚ್ಚಿನ ಡೆಸ್ಕ್ಟಾಪ್ ಸಿಸ್ಟಮ್ಗಳಲ್ಲಿ ಅವು ಈಗಾಗಲೇ ಇವೆ. ಕನಿಷ್ಠ ಇನ್ಸ್ಟಾಲೇಷನ್ಗಳಲ್ಲಿ, ನಿಮ್ಮ ಡಿಸ್ಟ್ರಿಬ್ಯೂಷನ್ಗೆ ಸಮಾನವಾದವನ್ನು ಸ್ಥಾಪಿಸಿ:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># Ubuntu / Debian
+sudo apt-get install -y libxcb1 libxkbcommon-x11-0 libvulkan1 libwayland-client0 libfontconfig1 libssl3
+
+# Fedora / RHEL
+sudo dnf install -y libxcb libxkbcommon-x11 vulkan-loader wayland-libs-client fontconfig openssl-libs
+
+# Arch Linux
+sudo pacman -S libxcb libxkbcommon-x11 vulkan-icd-loader wayland fontconfig openssl</code></pre></div>
+  <p>ವಿಂಡೋ ರೆಂಡರ್ ಆಗಲು ವಿಫಲವಾದರೆ, Vulkan ಡ್ರೈವರ್ ಸ್ಥಾಪಿತವಾಗಿದೆಯೇ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ (ಉದಾಹರಣೆಗೆ Intel ಮತ್ತು AMD GPUಗಳಿಗಾಗಿ Ubuntu/Debian ನಲ್ಲಿ <code>mesa-vulkan-drivers</code>, ಅಥವಾ ಪ್ರೊಪ್ರೈಟರಿ NVIDIA ಡ್ರೈವರ್).</p>
+</section>
+<section id="windows">
+  <h2>Windows</h2>
+  <p>ಸ್ಥಳೀಯ ಐಕಾನ್ ಮತ್ತು ಆವೃತ್ತಿ ಮೆಟಾಡೇಟಾದೊಂದಿಗೆ Windows ಬಿಲ್ಡ್ ಪಥವನ್ನು ಮೂಲ ರಿಪೊಸಿಟರಿಯಲ್ಲಿ ಸೇರಿಸಲಾಗಿದೆ. ಈ ಸಮಯದಲ್ಲಿ Windows ಪ್ಯಾಕೇಜ್ಗಳನ್ನು ಪೂರ್ವ-ನಿರ್ಮಿತ ಬಿಡುಗಡೆಗಳಾಗಿ ಪ್ರಕಟಿಸಲಾಗಿಲ್ಲ; Rust MSVC ಟೂಲ್ಚೈನ್ ಬಳಸಿ ಮೂಲದಿಂದ ನಿರ್ಮಿಸಿ.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>.\run-app-windows.ps1 release -NoRun</code></pre></div>
+  <p>ಸ್ಟೇಜ್ ಮಾಡಲಾದ ಅಪ್ಲಿಕೇಶನ್ <code>dist\windows\release\KubeSpark\KubeSpark.exe</code> ಗೆ ಬರೆಯಲಾಗುತ್ತದೆ.</p>
+</section>
+<section id="source">
+  <h2>ಮೂಲದಿಂದ ನಿರ್ಮಿಸಿ</h2>
+  <p>ನಿಮಗೆ Rust ಮತ್ತು Cargo ಬೇಕು. ಐಕಾನ್, ಡೆಸ್ಕ್ಟಾಪ್ ಮೆಟಾಡೇಟಾ ಮತ್ತು ಪ್ಲಾಟ್ಫಾರ್ಮ್ ಪ್ಯಾಕೇಜಿಂಗ್ನೊಂದಿಗೆ ಸಂಪೂರ್ಣ ಸ್ಥಳೀಯ ಬಂಡಲ್ ನಿರ್ಮಿಸುವ ಲಾಂಚರ್ಗಳನ್ನು ರಿಪೊಸಿಟರಿ ಒಳಗೊಂಡಿದೆ.</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>git clone https://github.com/AnuragAmbuj/kubespark.git
+cd kubespark
+
+# macOS: builds KubeSpark.app in dist/macos/release
+./run-app-mac.sh release --no-run
+
+# Linux: builds KubeSpark in dist/linux/release
+./run-app-linux.sh release --no-run
+
+# Any platform with plain Cargo
+cargo build --release --locked
+cargo run --release</code></pre></div>
+  <p>Linux ಬಿಲ್ಡ್ ಹೋಸ್ಟ್ಗಳಿಗೆ XCB, xkbcommon, Wayland, Vulkan, Fontconfig, OpenSSL ಮತ್ತು pkg-config ಗಳ ಡೆವಲಪ್ಮೆಂಟ್ ಪ್ಯಾಕೇಜ್ಗಳು ಬೇಕು. ನಿಮ್ಮ ಡಿಸ್ಟ್ರಿಬ್ಯೂಷನ್ನ ಪ್ಯಾಕೇಜ್ಗಳನ್ನು ಅಥವಾ ರಿಪೊಸಿಟರಿಯಲ್ಲಿನ ಪ್ರಾಜೆಕ್ಟ್ ಇನ್ಸ್ಟಾಲ್ ಟಿಪ್ಪಣಿಗಳನ್ನು ನೋಡಿ.</p>
+</section>
+<section id="first-run">
+  <h2>ಮೊದಲ ಬಾರಿ ಚಾಲನೆ</h2>
+  <ol class="steps">
+    <li><strong>ಸಂಪರ್ಕಿಸಿ.</strong> KubeSpark ನಿಮ್ಮ ಪ್ರಸ್ತುತ kubeconfig ಅನ್ನು ಬಳಸುತ್ತದೆ. ಕ್ಲಸ್ಟರ್ಗಳನ್ನು ಬದಲಾಯಿಸಲು ಸೈಡ್ಬಾರ್ನಲ್ಲಿನ ಕಾನ್ಟೆಕ್ಸ್ಟ್ ಪಿಕರ್ ಬಳಸಿ, ಅಥವಾ ನಿಮ್ಮ ಇನ್ಸ್ಟಾಲ್ ಆದ ಕ್ಲೌಡ್ CLI ಬಳಸಿ EKS, GKE ಅಥವಾ AKS ಕ್ಲಸ್ಟರ್ ಅನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಲು Connect Cluster ತೆರೆಯಿರಿ.</li>
+    <li><strong>ನೇಮ್ಸ್ಪೇಸ್ ಆಯ್ಕೆಮಾಡಿ.</strong> ಸೈಡ್ಬಾರ್ನ ಮೇಲಿನ ನೇಮ್ಸ್ಪೇಸ್ ಪಿಕರ್ ಬಳಸಿ, ಅಥವಾ All Namespaces ನಲ್ಲಿಯೇ ಬಿಡಿ.</li>
+    <li><strong>ಅನ್ವೇಷಿಸಿ.</strong> Pods, Nodes ಅಥವಾ ಯಾವುದೇ ಇತರ ಸಂಪನ್ಮೂಲವನ್ನು ತೆರೆಯಿರಿ. ಇನ್ಸ್ಪೆಕ್ಟರ್ ತೆರೆಯಲು ಒಂದು ಸಾಲನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ಎಲ್ಲಿಗಾದರೂ ಜಂಪ್ ಮಾಡಲು Double Shift / Cmd+K ಒತ್ತಿ.</li>
+    <li><strong>ವಿಶಿಷ್ಟ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಪ್ರಯತ್ನಿಸಿ.</strong> FinOps Cost Lens ಗಾಗಿ Cmd+$ ಅಥವಾ Ctrl+$ ಒತ್ತಿ. ಕೆಳಭಾಗದ DVR ಟೈಮ್ಲೈನ್ ಅನ್ನು ಸ್ಕ್ರಬ್ ಮಾಡಿ, ಅಥವಾ ಹತ್ತು ಸೆಕೆಂಡುಗಳ ಹಿಂದಕ್ಕೆ ಹೋಗಲು <code>[</code> ಒತ್ತಿ.</li>
+  </ol>
+</section>
+<section id="troubleshooting">
+  <h2>ಟ್ರಬಲ್ಶೂಟಿಂಗ್</h2>
+  <h3>KubeSpark ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ</h3>
+  <p><code>kubectl cluster-info</code> ಮತ್ತು <code>kubectl get pods --all-namespaces</code> ಬಳಸಿ ಕ್ಲಸ್ಟರ್ ತಲುಪಬಹುದೇ ಎಂದು ದೃಢೀಕರಿಸಿ. ಸೈಡ್ಬಾರ್ನಲ್ಲಿನ ಸಕ್ರಿಯ kubeconfig ಕಾನ್ಟೆಕ್ಸ್ಟ್ ನೀವು ನಿರೀಕ್ಷಿಸಿದಂತೆಯೇ ಇದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ. Connect Cluster ನಲ್ಲಿ ಸ್ಪಷ್ಟವಾದ kubeconfig ಪಥವನ್ನೂ ಸಹ ಸೆಟ್ ಮಾಡಬಹುದು.</p>
+  <h3>ಮೆಟ್ರಿಕ್ಸ್ ಅಥವಾ ಟೆಲಿಮೆಟ್ರಿ ಕಾಣೆಯಾಗಿದೆ</h3>
+  <p>CPU ಮತ್ತು ಮೆಮೊರಿ ಚಾರ್ಟ್ಗಳಿಗೆ metrics-server ಬೇಕು. Application Health ಗೆ ಕ್ಲಸ್ಟರ್ನಲ್ಲಿ Prometheus ಮತ್ತು/ಅಥವಾ Loki ಸೇವೆಗಳು ಬೇಕು, ಅಥವಾ ಸೆಟ್ಟಿಂಗ್ಗಳಲ್ಲಿ ಸ್ಪಷ್ಟ URLಗಳು ಬೇಕು. GPU ಟೆಲಿಮೆಟ್ರಿಗೆ DCGM Exporter ಪಾಡ್ ಬೇಕು. ಅವುಗಳ ಸಾಮರ್ಥ್ಯ ಇಲ್ಲದಿದ್ದಾಗ ಐಚ್ಛಿಕ ವೀಕ್ಷಣೆಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮರೆಯಾಗುತ್ತವೆ.</p>
+  <h3>Linux ವಿಂಡೋ ಖಾಲಿಯಾಗಿದೆ ಅಥವಾ ತೆರೆಯಲು ವಿಫಲವಾಗಿದೆ</h3>
+  <p>Vulkan ಡ್ರೈವರ್ಗಳನ್ನು ಮತ್ತು ಮೇಲೆ ಪಟ್ಟಿ ಮಾಡಿದ ರನ್ಟೈಮ್ ಲೈಬ್ರರಿಗಳನ್ನು ಸ್ಥಾಪಿಸಿ. ವಿವರವಾದ ಡಯಾಗ್ನೋಸ್ಟಿಕ್ಸ್ಗಾಗಿ, <code>RUST_LOG=debug</code> ನೊಂದಿಗೆ ಲಾಂಚ್ ಮಾಡಿ.</p>
+  <h3>ಅನುಮತಿ ದೋಷಗಳು</h3>
+  <p>KubeSpark ನಿಮ್ಮ kubeconfig ಅನುಮತಿಗಳನ್ನು ಗೌರವಿಸುತ್ತದೆ. ಒಂದು ಸಂಪನ್ಮೂಲ ಪ್ರಕಾರ ಅಥವಾ ಐಚ್ಛಿಕ ಮಾಡ್ಯೂಲ್ ನಿಷೇಧಿತವಾಗಿದ್ದರೆ, ವೀಕ್ಷಣೆ ಅದನ್ನು ಸರಳವಾಗಿ ಮರೆಮಾಡುತ್ತದೆ. ಕ್ಲಸ್ಟರ್ನಲ್ಲಿ ಕಾಣೆಯಾದ RBAC ಅನುಮತಿಗಳನ್ನು ನೀಡಿ ಮತ್ತು ರಿಫ್ರೆಶ್ ಮಾಡಿ.</p>
+  <h3>DVR ವಿರಾಮಗೊಂಡಿದೆ ಎಂದು ಹೇಳುತ್ತದೆ</h3>
+  <p>ಸಂಗ್ರಹಣೆ ಖಾಲಿಯಾದರೆ ಅಥವಾ ಸ್ಥಳೀಯ ಡೇಟಾಬೇಸ್ಗೆ ಬರೆಯಲು ಸಾಧ್ಯವಾಗದಿದ್ದರೆ, ರೆಕಾರ್ಡರ್ ವಿರಾಮಗೊಳ್ಳುತ್ತದೆ ಮತ್ತು ಡಿಸ್ಕ್ ದೋಷ ಪಿಲ್ ತೋರಿಸುತ್ತದೆ. ಜಾಗವನ್ನು ಖಾಲಿ ಮಾಡಿ ಮತ್ತು ರೆಕಾರ್ಡಿಂಗ್ ಪುನರಾರಂಭಿಸಿ, ಅಥವಾ DVR ಬಾರ್ನಿಂದ ಇತಿಹಾಸವನ್ನು ತೆರವುಗೊಳಿಸಿ.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark ಐಕಾನ್"><span class="word">Kube<span>Spark</span><small>Kubernetes ಕ್ಲೈಂಟ್</small></span></a>
+      <p>ಸ್ಥಳೀಯ ಟೈಮ್-ಟ್ರಾವೆಲ್, ಲೈವ್ ವೆಚ್ಚ ಗೋಚರತೆ ಮತ್ತು GPU/AI ವರ್ಕ್‌ಫ್ಲೋಗಳೊಂದಿಗೆ ವೇಗದ, ನೇಟಿವ್ Kubernetes ಡೆಸ್ಕ್‌ಟಾಪ್ ಕ್ಲೈಂಟ್. ನಿಮ್ಮ ಕ್ಲಸ್ಟರ್‌ನಲ್ಲಿ ಶೂನ್ಯ ಏಜೆಂಟ್‌ಗಳು.</p>
+    </div>
+    <div class="footer-col"><h3>ಉತ್ಪನ್ನ</h3><a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI ಮತ್ತು GPU</a><a href="../features.html#cloud-native">ಕ್ಲೌಡ್-ನೇಟಿವ್ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾರಂಭಿಸಿ</h3><a href="../installation.html">ಇನ್‌ಸ್ಟಾಲೇಶನ್</a><a href="../configuration.html">ಕಾನ್ಫಿಗರೇಶನ್</a><a href="../architecture.html">ಆರ್ಕಿಟೆಕ್ಚರ್ ಮತ್ತು ವಿನ್ಯಾಸ</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">ರಿಲೀಸ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾಜೆಕ್ಟ್</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT ಪರವಾನಗಿ</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. ಓಪನ್-ಸೋರ್ಸ್ ಡೆಸ್ಕ್‌ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್ ಆಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ.</span>
+    <nav class="lang-switch" aria-label="ಭಾಷೆ">
+    <a href="../installation.html" hreflang="en" lang="en">English</a>
+    <a href="../hi/installation.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="installation.html" hreflang="kn" lang="kn" aria-current="true">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

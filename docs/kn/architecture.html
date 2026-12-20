@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="kn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ಆರ್ಕಿಟೆಕ್ಚರ್ ಮತ್ತು ವಿನ್ಯಾಸ — KubeSpark</title>
+  <meta name="description" content="KubeSpark ನ ಸ್ಥಳೀಯ-ಮೊದಲ ಶೂನ್ಯ-ಏಜೆಂಟ್ ಆರ್ಕಿಟೆಕ್ಚರ್, ಭದ್ರತೆ ಮತ್ತು ಗೌಪ್ಯತೆ ಮಾದರಿ, ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆ, ಕಾರ್ಯಕ್ಷಮತೆ ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬೆಂಬಲ.">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../architecture.html"><link rel="alternate" hreflang="hi" href="../hi/architecture.html"><link rel="alternate" hreflang="kn" href="architecture.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">ಅವಲೋಕನ</a>
+        <a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a>
+        <a href="../installation.html">ಇನ್‌ಸ್ಟಾಲ್</a>
+        <a href="../configuration.html">ಕಾನ್ಫಿಗರೇಶನ್</a>
+        <a href="../architecture.html" class="active" aria-current="page">ಆರ್ಕಿಟೆಕ್ಚರ್</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">ವಿನ್ಯಾಸ ಮತ್ತು ಆರ್ಕಿಟೆಕ್ಚರ್</span>
+  <h1>ಶೂನ್ಯ-ಏಜೆಂಟ್ ಡೇಟಾ ಪ್ಲೇನ್ ಹೊಂದಿರುವ ಲೋಕಲ್-ಫಸ್ಟ್ ಡೆಸ್ಕ್ಟಾಪ್ ಕ್ಲೈಂಟ್.</h1>
+  <p class="lead">KubeSpark ಒಂದೇ ಕಲ್ಪನೆಯ ಸುತ್ತ ವಿನ್ಯಾಸಗೊಂಡಿದೆ: ಅತ್ಯಂತ ಉಪಯುಕ್ತ Kubernetes ಸಾಧನವೆಂದರೆ ನೀವು ಈಗಾಗಲೇ ಹೊಂದಿರುವ ಕ್ಲಸ್ಟರ್‌ನೊಂದಿಗೆ ಕೆಲಸ ಮಾಡುವ, ನಿಮ್ಮ ಡೇಟಾವನ್ನು ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲೇ ಇರಿಸುವ ಮತ್ತು ನಿಮ್ಮ ದಾರಿಗೆ ಅಡ್ಡಿಯಾಗದ ಸಾಧನ.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">ಈ ಪುಟದಲ್ಲಿ</div>
+<a href="#principles">ವಿನ್ಯಾಸ ತತ್ವಗಳು</a>
+<a href="#system">ಸಿಸ್ಟಂ ಅವಲೋಕನ</a>
+<a href="#data-flow">ಮಾಹಿತಿ ಹೇಗೆ ಚಲಿಸುತ್ತದೆ</a>
+<a href="#modules">ಉತ್ಪನ್ನ ಕ್ಷೇತ್ರಗಳು</a>
+<a href="#safety">ಗೋಪ್ಯತೆ ಮತ್ತು ಸುರಕ್ಷತಾ ಮಾದರಿ</a>
+<a href="#performance">ಕಾರ್ಯಕ್ಷಮತೆ ಮತ್ತು ಸಂಪನ್ಮೂಲ ಶಿಸ್ತು</a>
+<a href="#design-system">ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆ</a>
+<a href="#distribution">ವಿತರಣೆ ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬೆಂಬಲ</a>
+</aside>
+<div class="doc-content">
+
+<section id="principles">
+  <h2>ವಿನ್ಯಾಸ ತತ್ವಗಳು</h2>
+  <ul class="check-list">
+    <li><strong>ಕ್ಲಸ್ಟರ್‌ನಲ್ಲಿ ಶೂನ್ಯ ಏಜೆಂಟ್‌ಗಳು.</strong> KubeSpark ಎಂದಿಗೂ controller, DaemonSet, Helm release, operator ಅಥವಾ collector ಅನ್ನು deploy ಮಾಡುವುದಿಲ್ಲ. ಎಲ್ಲವೂ ನಿಮ್ಮ ಈಗಿರುವ kubeconfig ಮೂಲಕ ನಿಮ್ಮ workstation ನಿಂದಲೇ ಚಲಿಸುತ್ತದೆ.</li>
+    <li><strong>ಡೀಫಾಲ್ಟ್ ಆಗಿ ಲೋಕಲ್-ಫಸ್ಟ್.</strong> ಕ್ಲಸ್ಟರ್ ಇತಿಹಾಸ, ವೆಚ್ಚದ ಲೆಕ್ಕಾಚಾರಗಳು, ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ಎಕ್ಸ್‌ಪೋರ್ಟ್‌ಗಳು ನಿಮ್ಮ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. KubeSpark ಖಾತೆ ಇಲ್ಲ ಮತ್ತು ಕ್ಲಸ್ಟರ್ ಟೆಲಿಮೆಟ್ರಿ ಸೇವೆ ಇಲ್ಲ.</li>
+    <li><strong>ಸಾಮರ್ಥ್ಯ-ಅರಿವಿನ ಇಂಟರ್‌ಫೇಸ್‌ಗಳು.</strong> ಐಚ್ಛಿಕ ಮಾಡ್ಯೂಲ್‌ಗಳನ್ನು ಕ್ಲಸ್ಟರ್ API ಮತ್ತು ಪ್ರವೇಶ ಪರಿಶೀಲನೆಗಳಿಂದ ಕಂಡುಹಿಡಿಯಲಾಗುತ್ತದೆ. CRD, exporter ಅಥವಾ ಅನುಮತಿ ಇಲ್ಲದಿದ್ದರೆ, ಸಂಬಂಧಿತ ವ್ಯೂ ಅಥವಾ ಕಾಲಮ್ ಸರಳವಾಗಿ ಕಾಣಿಸುವುದಿಲ್ಲ.</li>
+    <li><strong>ಡೀಫಾಲ್ಟ್ ಆಗಿ ಸುರಕ್ಷಿತ.</strong> ಬದಲಾವಣೆ ಮಾಡುವ ಕ್ರಿಯೆಗಳು ಸ್ಪಷ್ಟವಾಗಿರುತ್ತವೆ, ದೃಢೀಕರಿಸಬಹುದಾಗಿರುತ್ತವೆ ಮತ್ತು read-only mode, dry-run ಮಾನ್ಯತೆ ಮತ್ತು Time-Travel ರಕ್ಷಣೆಯಿಂದ ಕಾವಲು ಕಾಯಲ್ಪಡುತ್ತವೆ.</li>
+    <li><strong>ನಿಜವಾದ ಕ್ಲಸ್ಟರ್ ಪ್ರಮಾಣದಲ್ಲಿ ವೇಗ.</strong> API ಕರೆಗಳು, watches, metric parsing ಮತ್ತು ಸ್ಥಳೀಯ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಹಿನ್ನೆಲೆ ಕೆಲಸ ನಿರ್ವಹಿಸುವಾಗ UI ಪ್ರತಿಕ್ರಿಯಾಶೀಲವಾಗಿರುತ್ತದೆ.</li>
+    <li><strong>ಶಾಂತ, ಸ್ಪಷ್ಟವಾಗಿ ಓದಬಹುದಾದ ವಿನ್ಯಾಸ.</strong> ಸ್ಪಷ್ಟ ಹಿರಾರ್ಕಿ, ಸ್ಥಿರ ಅಂತರ, keyboard navigation ಮತ್ತು ಹದಿನೇಳು ಥೀಮ್‌ಗಳು, light, dark, high-contrast ಮತ್ತು eye-comfort ಪ್ಯಾಲೆಟ್‌ಗಳನ್ನು ಒಳಗೊಂಡಂತೆ.</li>
+  </ul>
+</section>
+<section id="system">
+  <h2>ಸಿಸ್ಟಂ ಅವಲೋಕನ</h2>
+  <p>KubeSpark ಒಂದು ನೇಟಿವ್ ಡೆಸ್ಕ್ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್. ಇದು ನಿಮ್ಮ kubeconfig ಬಳಸಿ ನೇರವಾಗಿ Kubernetes API ಗೆ ಸಂಪರ್ಕಿಸುತ್ತದೆ, ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲಿ ಸ್ಥಳೀಯ workspace ಇರಿಸುತ್ತದೆ ಮತ್ತು ಒಂದು ವೈಶಿಷ್ಟ್ಯಕ್ಕೆ ಅವು ಬೇಕಾದಾಗ ಮಾತ್ರ ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕಗಳನ್ನು ತೆರೆಯುತ್ತದೆ.</p>
+  <div class="flow-diagram" role="img" aria-label="KubeSpark connects directly to the Kubernetes API and keeps local DVR, pricing, settings and exports on the desktop">
+    <div class="flow-box"><span>ಡೆಸ್ಕ್ಟಾಪ್ ವರ್ಕ್‌ಸ್ಪೇಸ್</span><strong>KubeSpark UI</strong><small>ಅವಲೋಕನ, ಕೋಷ್ಟಕಗಳು, ಇನ್‌ಸ್ಪೆಕ್ಟರ್, DVR ಟೈಮ್‌ಲೈನ್, Cost Lens, AI ವ್ಯೂಗಳು</small></div>
+    <div class="flow-arrow">ನೇರ API ಸಂಪರ್ಕ</div>
+    <div class="flow-box"><span>ನಿಮ್ಮ kubeconfig</span><strong>Kubernetes API</strong><small>Watches, lists, events, metrics-server, Pod/Service metrics proxy</small></div>
+    <div class="flow-local">
+      <div class="flow-box small"><span>ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲಿ</span><strong>Incident DVR</strong><small>ಸ್ಥಳೀಯ flight recorder ಮತ್ತು exports</small></div>
+      <div class="flow-box small"><span>ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲಿ</span><strong>FinOps pricing</strong><small>ಎಂಬೆಡೆಡ್ ಕ್ಯಾಟಲಾಗ್ ಮತ್ತು ವೆಚ್ಚ ಎಂಜಿನ್</small></div>
+      <div class="flow-box small"><span>ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲಿ</span><strong>ಆದ್ಯತೆಗಳು</strong><small>ಥೀಮ್‌ಗಳು, ಲೇಔಟ್, ಸುರಕ್ಷತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳು</small></div>
+    </div>
+  </div>
+  <p>ಕೆಲವು ವರ್ಕ್‌ಫ್ಲೋಗಳಿಗೆ ತಾತ್ಕಾಲಿಕ ಟನೆಲ್ ಬೇಕಾಗುತ್ತದೆ. Smoke tests, serial consoles, VNC bridges ಮತ್ತು Hubble flow streaming ಆ ವರ್ಕ್‌ಫ್ಲೋ ಇರುವ ಅವಧಿಗೆ ತಾತ್ಕಾಲಿಕ ಸ್ಥಳೀಯ port-forward ತೆರೆಯುತ್ತವೆ ಮತ್ತು ನೀವು ಸ್ಕ್ರೀನ್ ಬಿಟ್ಟಾಗ ಅದನ್ನು ಮುಚ್ಚುತ್ತವೆ. ದೀರ್ಘಕಾಲಿಕ forwarding daemon ಉಳಿಯುವುದಿಲ್ಲ.</p>
+</section>
+<section id="data-flow">
+  <h2>ಮಾಹಿತಿ ಹೇಗೆ ಚಲಿಸುತ್ತದೆ</h2>
+  <ol class="steps">
+    <li><strong>ಸಂಪರ್ಕಿಸಿ.</strong> KubeSpark ನಿಮ್ಮ kubeconfig ಓದುತ್ತದೆ, ಆಯ್ಕೆ ಮಾಡಿದ context ಗೆ ಸಂಪರ್ಕಿಸುತ್ತದೆ ಮತ್ತು ಕ್ಲಸ್ಟರ್ ಒದಗಿಸುವ API groups, resources ಮತ್ತು ಐಚ್ಛಿಕ ಸಾಮರ್ಥ್ಯಗಳನ್ನು ಕಂಡುಹಿಡಿಯುತ್ತದೆ.</li>
+    <li><strong>ವೀಕ್ಷಿಸಿ.</strong> Resource watchers ಮತ್ತು cluster event streams ಪಟ್ಟಿಗಳನ್ನು ತಾಜಾ ಇಡುತ್ತವೆ. Metrics-server ಮತ್ತು ಐಚ್ಛಿಕ telemetry backends CPU, memory ಮತ್ತು ಸೇವಾ ಆರೋಗ್ಯವನ್ನು ಒದಗಿಸುತ್ತವೆ.</li>
+    <li><strong>ಸ್ಥಳೀಯವಾಗಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ.</strong> Incident DVR ಅರ್ಥಪೂರ್ಣ ಸ್ಥಿತಿ ಬದಲಾವಣೆಗಳು, ಈವೆಂಟ್‌ಗಳು ಮತ್ತು ಆವರ್ತಕ ಟೆಲಿಮೆಟ್ರಿ ಮಾದರಿಗಳನ್ನು ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲಿ ಸಂಗ್ರಹಿಸುತ್ತದೆ, ಇದರಿಂದ ನೀವು ಇತ್ತೀಚಿನ ಭೂತಕಾಲವನ್ನು ಮರುಪ್ಲೇ ಮಾಡಬಹುದು.</li>
+    <li><strong>ಸಂದರ್ಭವನ್ನು ನಿರ್ಧರಿಸಿ.</strong> ಸಂಬಂಧಿತ ಸಾಮರ್ಥ್ಯ ಲಭ್ಯವಿದ್ದಾಗ ಮಾತ್ರ workspace GPU allocation, inference engines, training queues, databases, GitOps owners, virtual machines ಮತ್ತು network flows ಅನ್ನು ನಿರ್ಧರಿಸುತ್ತದೆ.</li>
+    <li><strong>ಸುರಕ್ಷಿತವಾಗಿ ಕ್ರಿಯಿಸಿ.</strong> ಪ್ರತಿ ಬದಲಾವಣೆಯನ್ನೂ ಸ್ಪಷ್ಟ ಸಾರಾಂಶದೊಂದಿಗೆ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತದೆ. ಬೆಂಬಲವಿರುವ ಕಡೆ, ನೀವು ಲೈವ್ ಕ್ರಿಯೆಯನ್ನು ದೃಢೀಕರಿಸುವ ಮೊದಲು server-side dry-run ವಿನಂತಿಯನ್ನು ಮಾನ್ಯಗೊಳಿಸುತ್ತದೆ.</li>
+  </ol>
+</section>
+<section id="modules">
+  <h2>ಉತ್ಪನ್ನ ಕ್ಷೇತ್ರಗಳು</h2>
+  <div class="card-grid two-col">
+    <article class="card"><h3>ಕೋರ್ ವರ್ಕ್‌ಸ್ಪೇಸ್</h3><p>ಕ್ಲಸ್ಟರ್ ಅವಲೋಕನ, 26 ಒಳಗೊಂಡ resource kinds, ಡೈನಾಮಿಕ್ API Catalog, inspector, logs, manifest editor ಮತ್ತು ಸುರಕ್ಷಿತ resource actions.</p></article>
+    <article class="card"><h3>ಸ್ಥಳೀಯ Incident DVR</h3><p>ಪ್ರತಿ context ಗೆ flight recorder, temporal replay, incident markers, sleep-gap awareness, retention ಮತ್ತು disk-cap ನಿಯಂತ್ರಣಗಳು, redacted snapshots ಮತ್ತು read-only replay lock.</p></article>
+    <article class="card"><h3>FinOps Cost Lens</h3><p>ಎಂಬೆಡೆಡ್ pricing catalog, provider ಮತ್ತು capacity resolution, node ಮತ್ತು pod cost attribution, idle GPU waste, right-sizing hints, orphaned PVC detection ಮತ್ತು FinOps drawer.</p></article>
+    <article class="card"><h3>AI ಮತ್ತು GPU ಕಾರ್ಯಾಚರಣೆಗಳು</h3><p>Accelerators ಮತ್ತು DRA, DCGM telemetry, idle GPU detection, inference server discovery, model smoke tests, training queues ಮತ್ತು rank logs.</p></article>
+    <article class="card"><h3>ಕ್ಲೌಡ್-ನೇಟಿವ್ ವಿಸ್ತರಣೆಗಳು</h3><p>CloudNativePG, Strimzi Kafka, Valkey ಮತ್ತು Redis, ArgoCD ಮತ್ತು Flux, KubeVirt virtual machines ಮತ್ತು Cilium Hubble network flows.</p></article>
+    <article class="card"><h3>ಸುರಕ್ಷತೆ ಮತ್ತು ಆದ್ಯತೆಗಳು</h3><p>Read-only mode, dry-run ದೃಢೀಕರಣಗಳು, Time-Travel lock, secret redaction, capability degradation, themes, layout persistence ಮತ್ತು ಕಾನ್ಫಿಗರ್ ಮಾಡಬಹುದಾದ refresh.</p></article>
+  </div>
+</section>
+<section id="safety">
+  <h2>ಗೋಪ್ಯತೆ ಮತ್ತು ಸುರಕ್ಷತಾ ಮಾದರಿ</h2>
+  <p>ಪ್ರತಿ ಹೆಚ್ಚುವರಿ ಕ್ರೆಡೆನ್ಶಿಯಲ್ ಅಥವಾ ಡೇಟಾ ಹರಿವೂ ಮಹತ್ವದ್ದಾಗಿರುವ ಪ್ರೊಡಕ್ಷನ್ ಪರಿಸರಗಳಲ್ಲಿ KubeSpark ವಿಶ್ವಾಸಾರ್ಹವಾಗಿರುವಂತೆ ವಿನ್ಯಾಸಗೊಳಿಸಲಾಗಿದೆ.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ಕಾಳಜಿ</th><th>KubeSpark ಅದನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸುತ್ತದೆ</th></tr></thead>
+    <tbody>
+      <tr><td>ಕ್ಲಸ್ಟರ್ ಫುಟ್‌ಪ್ರಿಂಟ್</td><td>ಯಾವುದೇ workloads, CRDs, Helm charts ಅಥವಾ agents ಇನ್‌ಸ್ಟಾಲ್ ಆಗುವುದಿಲ್ಲ. ಎಲ್ಲಾ ಪ್ರವೇಶ ನೀವು ಈಗಾಗಲೇ ಹೊಂದಿರುವ kubeconfig ಬಳಸುತ್ತದೆ ಮತ್ತು ಅದರ RBAC ಗೌರವಿಸುತ್ತದೆ.</td></tr>
+      <tr><td>ಸ್ಥಳೀಯ ಡೇಟಾ</td><td>ಇತಿಹಾಸ, pricing overrides, ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು exports ನಿಮ್ಮ ಮೆಷಿನ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತವೆ. ಐಚ್ಛಿಕ ವಾರಕ್ಕೊಮ್ಮೆ pricing catalog ಪರಿಶೀಲನೆ ಸ್ಟ್ಯಾಟಿಕ್ ಆಗಿದ್ದು ಯಾವುದೇ ಕ್ಲಸ್ಟರ್ ಡೇಟಾ ಕಳುಹಿಸುವುದಿಲ್ಲ.</td></tr>
+      <tr><td>ಸಂವೇದನಾಶೀಲ ಡೇಟಾ</td><td>DVR Secret objects ಅನ್ನು ಸಂಪೂರ್ಣವಾಗಿ ಬಿಟ್ಟುಬಿಡುತ್ತದೆ ಮತ್ತು ಏನನ್ನೂ ಸಂಗ್ರಹಿಸುವ ಮೊದಲು container environment values ಅನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ. Exports redacted ಆಗಿರುತ್ತವೆ.</td></tr>
+      <tr><td>ಆಕಸ್ಮಿಕ ಬದಲಾವಣೆಗಳು</td><td>Read-only mode ಎಲ್ಲಾ mutations ಅನ್ನು ತಡೆಯುತ್ತದೆ; Time-Travel replay ಎಲ್ಲಾ mutations ಅನ್ನು ತಡೆಯುತ್ತದೆ; ಹೊಸ API actions ಮೊದಲು dry-run ಚಲಾಯಿಸಿ ದೃಢೀಕರಣಕ್ಕೆ ಮೊದಲು ಸಾರಾಂಶ ತೋರಿಸುತ್ತವೆ.</td></tr>
+      <tr><td>ಕಾಣೆಯಾದ ಅನುಮತಿಗಳು ಅಥವಾ CRDs</td><td>ಐಚ್ಛಿಕ ವ್ಯೂಗಳು ಮತ್ತು ಕಾಲಮ್‌ಗಳು ಮೌನವಾಗಿ ಮರೆಯಾಗುತ್ತವೆ. KubeSpark ನಿಷೇಧಿತ ವಿನಂತಿಗಳ ಮೇಲೆ ಲೂಪ್ ಮಾಡುವುದಿಲ್ಲ ಅಥವಾ ಇಂಟರ್‌ಫೇಸ್ ಅನ್ನು ಕೆಟ್ಟ ಪ್ಯಾನೆಲ್‌ಗಳಿಂದ ತುಂಬುವುದಿಲ್ಲ.</td></tr>
+      <tr><td>ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕಗಳು</td><td>Port-forwards localhost ಗೆ ಬೈಂಡ್ ಆಗುತ್ತವೆ, ವೈಶಿಷ್ಟ್ಯದ ಸೆಷನ್‌ನ ಅವಧಿಗೆ ಮಾತ್ರ ಜೀವಂತವಾಗಿರುತ್ತವೆ ಮತ್ತು ನೀವು ವ್ಯೂ ಮುಚ್ಚಿದಾಗ ಸ್ವಚ್ಛಗೊಳ್ಳುತ್ತವೆ.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="performance">
+  <h2>ಕಾರ್ಯಕ್ಷಮತೆ ಮತ್ತು ಸಂಪನ್ಮೂಲ ಶಿಸ್ತು</h2>
+  <ul class="check-list">
+    <li>Kubernetes ಮತ್ತು HTTP ಕೆಲಸ ಇಂಟರ್‌ಫೇಸ್ ಥ್ರೆಡ್‌ನಿಂದ ದೂರ ಚಲಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ refresh ಮತ್ತು ದೊಡ್ಡ ಪಟ್ಟಿಗಳ ಸಮಯದಲ್ಲಿ ಬ್ರೌಸಿಂಗ್ ಪ್ರತಿಕ್ರಿಯಾಶೀಲವಾಗಿರುತ್ತದೆ.</li>
+    <li>Charts, ring buffers, log viewers, rank logs ಮತ್ತು network flow lists ಊಹಿಸಬಹುದಾದ ಗಾತ್ರಗಳಿಗೆ ಸೀಮಿತಗೊಳಿಸಲಾಗಿವೆ.</li>
+    <li>Timeline scrubbing throttle ಆಗುತ್ತದೆ ಮತ್ತು stale queries ತಿರಸ್ಕರಿಸಲಾಗುತ್ತವೆ, ಆದ್ದರಿಂದ ಎಳೆಯುವುದು ಎಂದಿಗೂ ಹಳೆಯ ಕೆಲಸವನ್ನು ಸರತಿಯಲ್ಲಿ ಸೇರಿಸುವುದಿಲ್ಲ.</li>
+    <li>Metric scrapes ಸೀಮಿತ concurrency pool, ಕಡಿಮೆ timeouts ಮತ್ತು ಗುರಿ ಲಭ್ಯವಿಲ್ಲದಿದ್ದಾಗ ಸ್ವಯಂಚಾಲಿತ backoff ಬಳಸುತ್ತವೆ.</li>
+    <li>ಹಿನ್ನೆಲೆ GPU monitoring ಐಚ್ಛಿಕ ಮತ್ತು ಡೀಫಾಲ್ಟ್ ಆಗಿ ಆಫ್ ಆಗಿದೆ, ಆದ್ದರಿಂದ ಹೆಚ್ಚುವರಿ refresh ಯಾವಾಗ ಚಲಿಸಬೇಕು ಎಂಬುದನ್ನು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.</li>
+    <li>DVR retention ಮತ್ತು ಪ್ರತಿ context ಗೆ disk budget ಪ್ರಕಾರ prune ಮಾಡುತ್ತದೆ, ಸಂಗ್ರಹಣೆ ವಿಫಲವಾದರೆ ಸ್ಪಷ್ಟ ಸ್ಥಿತಿ ಸಂದೇಶದೊಂದಿಗೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ವಿರಾಮಗೊಳಿಸುತ್ತದೆ.</li>
+  </ul>
+</section>
+<section id="design-system">
+  <h2>ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆ</h2>
+  <p>KubeSpark ಇಂಟರ್‌ಫೇಸ್ ಒಂದು-ಒಂದು ಬಾರಿಯ ಸ್ಕ್ರೀನ್‌ಗಳ ಸಂಗ್ರಹವಾಗಿ ಅಲ್ಲ, ಒಂದು ಸಣ್ಣ, ಸ್ಥಿರ ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆಯಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ.</p>
+  <div class="principle-grid">
+    <div><strong>ಲೇಔಟ್</strong><span>44px ನೇಟಿವ್ ಟೈಟಲ್ ಬಾರ್, ಮರುಗಾತ್ರ ಮಾಡಬಹುದಾದ ಸೈಡ್‌ಬಾರ್, ಮುಖ್ಯ ವರ್ಕ್‌ಸ್ಪೇಸ್ ಮತ್ತು 400px ಇನ್‌ಸ್ಪೆಕ್ಟರ್ ನ್ಯಾವಿಗೇಶನ್ ಅನ್ನು ಊಹಿಸಬಹುದಾದಂತೆ ಇಡುತ್ತವೆ. ಸೈಡ್‌ಬಾರ್ ದಪ್ಪ, ಫ್ಯಾಮಿಲಿ-ಟಿಂಟೆಡ್ ಐಕಾನ್‌ಗಳಿರುವ ಸಂಕ್ಷಿಪ್ತ ಐಕಾನ್ ರೈಲ್ ಆಗಿ ಸಂಕುಚಿಸುತ್ತದೆ.</span></div>
+    <div><strong>ಟೈಪೊಗ್ರಫಿ</strong><span>ಡೇಟಾ-ದಟ್ಟ ಸ್ಕ್ರೀನ್‌ಗಳಿಗೆ ಸ್ವಚ್ಛ ಇಂಟರ್‌ಫೇಸ್ ಫಾಂಟ್ ಮತ್ತು YAML, code ಮತ್ತು logs ಗೆ monospace ಸ್ಟ್ಯಾಕ್ ಸಂಖ್ಯೆಗಳು ಮತ್ತು manifests ಓದಲು ಸುಲಭವಾಗಿಸುತ್ತವೆ.</span></div>
+    <div><strong>ಬಣ್ಣ ಮತ್ತು ಥೀಮ್‌ಗಳು</strong><span>ಹದಿನೇಳು ಪ್ಯಾಲೆಟ್‌ಗಳು: ಏಳು light ಮತ್ತು ಹತ್ತು dark, ದೀರ್ಘ ಸೆಷನ್‌ಗಳಿಗಾಗಿ Parchment, Sage Mist, Twilight Slate ಮತ್ತು Cinder ಸೇರಿದಂತೆ, ಜೊತೆಗೆ high-contrast ಆಯ್ಕೆಗಳು ಮತ್ತು Ember Contrast.</span></div>
+    <div><strong>ಘಟಕಗಳು</strong><span>ಮರುಬಳಕೆಯ tables, badges, pills, tooltips, dialogs ಮತ್ತು YAML editor surfaces ಪ್ರತಿ ವ್ಯೂನಾದ್ಯಂತ ಹಂಚಿಕೊಂಡ ಅಂತರ, radius ಮತ್ತು focus ನಿಯಮಗಳನ್ನು ಅನುಸರಿಸುತ್ತವೆ.</span></div>
+    <div><strong>ಪ್ರವೇಶಾರ್ಹತೆ</strong><span>ಟೇಬಲ್‌ಗಳು, palette ಮತ್ತು dialogs ಗೆ keyboard navigation; ಗೋಚರ focus ಸ್ಥಿತಿಗಳು; ವಿವರಣಾತ್ಮಕ tooltips; ಸ್ಥಿತಿಯನ್ನು ಬಣ್ಣದಿಂದ ಮಾತ್ರ ಎಂದಿಗೂ ತಿಳಿಸಲಾಗುವುದಿಲ್ಲ.</span></div>
+    <div><strong>ಪ್ರತಿಕ್ರಿಯೆ</strong><span>ಖಾಲಿ ಸ್ಥಿತಿಗಳು ಏನು ಕಾಣೆಯಾಗಿದೆ ಮತ್ತು ಏಕೆ ಎಂಬುದನ್ನು ವಿವರಿಸುತ್ತವೆ. ದೋಷಗಳು ಇನ್‌ಲೈನ್ ಮತ್ತು ನಿರ್ದಿಷ್ಟವಾಗಿರುತ್ತವೆ. ಲೋಡಿಂಗ್ ಸ್ಥಿತಿಗಳು ಶಾಂತವಾಗಿರುತ್ತವೆ ಮತ್ತು ಬಳಕೆದಾರರನ್ನು ಎಂದಿಗೂ ಸಿಕ್ಕಿಸಿಕೊಳ್ಳುವುದಿಲ್ಲ.</span></div>
+  </div>
+  <p>ಪೂರ್ಣ ಥೀಮ್ ಪಟ್ಟಿ ಮತ್ತು ಕಸ್ಟಮೈಸೇಶನ್ ಆಯ್ಕೆಗಳಿಗಾಗಿ <a href="../features.html#themes">ಥೀಮ್‌ಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು</a> ವಿಭಾಗವನ್ನು ನೋಡಿ.</p>
+</section>
+<section id="distribution">
+  <h2>ವಿತರಣೆ ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬೆಂಬಲ</h2>
+  <ul class="check-list">
+    <li><strong>macOS</strong> &mdash; menu-bar ಏಕೀಕರಣ, dock ಐಕಾನ್ ಮತ್ತು ಕೇಂದ್ರೀಕೃತ ನೇಟಿವ್ traffic lights ಹೊಂದಿರುವ ಪ್ರಮಾಣಿತ ವಿಂಡೋದೊಂದಿಗೆ ನೇಟಿವ್ ಅಪ್ಲಿಕೇಶನ್ ಬಂಡಲ್. Apple silicon ಮತ್ತು Intel ಬಿಲ್ಡ್‌ಗಳನ್ನು GitHub Releases ನಲ್ಲಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ.</li>
+    <li><strong>Linux</strong> &mdash; .desktop entry ಮತ್ತು hicolor ಐಕಾನ್‌ಗಳೊಂದಿಗೆ ಸ್ವತಂತ್ರ ಡೆಸ್ಕ್ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್, Vulkan ರೆಂಡರಿಂಗ್ ಬಳಸಿ GitHub Releases ನಲ್ಲಿ x86_64 ಮತ್ತು arm64 ಗಾಗಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ.</li>
+    <li><strong>Windows</strong> &mdash; ಎಂಬೆಡೆಡ್ ಐಕಾನ್ ಮತ್ತು ಆವೃತ್ತಿ ಮೆಟಾಡೇಟಾದೊಂದಿಗೆ ರೆಪಾಸಿಟರಿಯಲ್ಲಿ ನೇಟಿವ್ ಬಿಲ್ಡ್ ಮಾರ್ಗ ಸೇರಿಸಲಾಗಿದೆ; Windows ಬಿಲ್ಡ್‌ಗಳನ್ನು ಮೂಲದಿಂದ ತಯಾರಿಸಬಹುದು.</li>
+  </ul>
+  <p>KubeSpark MIT ಪರವಾನಗಿಯಡಿ ಬಿಡುಗಡೆಯಾಗಿದೆ. ಅದೇ ಉತ್ಪನ್ನ ನಡವಳಿಕೆ, ಸುರಕ್ಷತಾ ಮಾದರಿ ಮತ್ತು ವಿನ್ಯಾಸ ಭಾಷೆ ಪ್ರತಿ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ನಲ್ಲೂ ಅನ್ವಯಿಸುತ್ತವೆ.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark ಐಕಾನ್"><span class="word">Kube<span>Spark</span><small>Kubernetes ಕ್ಲೈಂಟ್</small></span></a>
+      <p>ಸ್ಥಳೀಯ ಟೈಮ್-ಟ್ರಾವೆಲ್, ಲೈವ್ ವೆಚ್ಚ ಗೋಚರತೆ ಮತ್ತು GPU/AI ವರ್ಕ್‌ಫ್ಲೋಗಳೊಂದಿಗೆ ವೇಗದ, ನೇಟಿವ್ Kubernetes ಡೆಸ್ಕ್‌ಟಾಪ್ ಕ್ಲೈಂಟ್. ನಿಮ್ಮ ಕ್ಲಸ್ಟರ್‌ನಲ್ಲಿ ಶೂನ್ಯ ಏಜೆಂಟ್‌ಗಳು.</p>
+    </div>
+    <div class="footer-col"><h3>ಉತ್ಪನ್ನ</h3><a href="../features.html">ವೈಶಿಷ್ಟ್ಯಗಳು</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI ಮತ್ತು GPU</a><a href="../features.html#cloud-native">ಕ್ಲೌಡ್-ನೇಟಿವ್ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾರಂಭಿಸಿ</h3><a href="../installation.html">ಇನ್‌ಸ್ಟಾಲೇಶನ್</a><a href="../configuration.html">ಕಾನ್ಫಿಗರೇಶನ್</a><a href="../architecture.html">ಆರ್ಕಿಟೆಕ್ಚರ್ ಮತ್ತು ವಿನ್ಯಾಸ</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">ರಿಲೀಸ್‌ಗಳು</a></div>
+    <div class="footer-col"><h3>ಪ್ರಾಜೆಕ್ಟ್</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT ಪರವಾನಗಿ</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. ಓಪನ್-ಸೋರ್ಸ್ ಡೆಸ್ಕ್‌ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್ ಆಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ.</span>
+    <nav class="lang-switch" aria-label="ಭಾಷೆ">
+    <a href="../architecture.html" hreflang="en" lang="en">English</a>
+    <a href="../hi/architecture.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="architecture.html" hreflang="kn" lang="kn" aria-current="true">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,197 +3,264 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KubeSpark — Kubernetes, in focus.</title>
-  <meta name="description" content="KubeSpark is a fast, native Kubernetes client for macOS, Linux and Windows, built in Rust with GPUI.">
+  <title>KubeSpark — Native Kubernetes desktop client with Incident DVR and FinOps</title>
+  <meta name="description" content="A fast, native Kubernetes desktop client with local Incident DVR time-travel, instant FinOps Cost Lens, GPU and AI operations, and cloud-native extensions. Zero agents in your cluster.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="hi" href="hi/index.html"><link rel="alternate" hreflang="kn" href="kn/index.html">
 </head>
 <body>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="KubeSpark icon">
-        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="KubeSpark home">
+        <img src="assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
       </a>
-      <nav class="nav">
-        <a href="index.html" class="active">Index</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html" class="active" aria-current="page">Overview</a>
         <a href="features.html">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Config</a>
+        <a href="configuration.html">Configuration</a>
         <a href="architecture.html">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+  <main id="main">
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Native Kubernetes desktop client</span>
+      <h1>Operate Kubernetes with clarity, speed, and hindsight.</h1>
+      <p class="lead">KubeSpark is a native desktop client for Kubernetes that records what happened in your cluster, shows exactly where money is going, and gives GPU, AI, and platform teams the workflows they need &mdash; without installing a single agent in the cluster.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="installation.html#downloads">Download KubeSpark</a>
+        <a class="btn btn-secondary" href="features.html">Explore every feature</a>
+      </div>
+      <div class="meta-chips">
+        <span>macOS and Linux releases</span>
+        <span>Windows builds from source</span>
+        <span>Zero cluster-side agents</span>
+        <span>Works with any kubeconfig</span>
+      </div>
+    </div>
+    <div class="hero-media">
+      <figure class="app-frame">
+        <img src="assets/screenshots/dashboard.jpg" alt="KubeSpark Cluster Overview showing health gauges, usage trend and the DVR timeline">
+        <figcaption>Cluster Overview, health gauges, live usage trend and the local Incident DVR timeline.</figcaption>
+      </figure>
     </div>
   </div>
-  <main>
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <span class="tag orange">Field Manual · Vol. 01</span>
-          <h1>Kubernetes,<br><span class="flame">in</span> <span class="boxed">focus.</span></h1>
-          <p class="lead">KubeSpark is a <strong>native, GPU-accelerated Kubernetes client</strong> for macOS, Linux and Windows. Browse every resource kind, monitor cluster and application health, inspect live workloads, run admin actions and edit manifests with smart completions — in one fast, keyboard-first window.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="installation.html">Get started →</a>
-            <a class="btn btn-ghost" href="features.html">Explore features</a>
-            <a class="btn btn-ghost" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">Source ↗</a>
-          </div>
-          <div class="stats">
-            <div class="stat"><div class="num">26</div><div class="lbl">Resource kinds</div></div>
-            <div class="stat"><div class="num">17</div><div class="lbl">Themes</div></div>
-            <div class="stat"><div class="num">Any CRD</div><div class="lbl">API Catalog</div></div>
-            <div class="stat"><div class="num">3</div><div class="lbl">Platforms</div></div>
-          </div>
-        </div>
-        <div class="mark-stage">
-          <span class="stage-tag">Fig. 00 / The Mark</span>
-          <img src="assets/icon-large.png" alt="KubeSpark logo: a blue Kubernetes helm with an orange spark">
-          <span class="stage-cap">Helm + Spark / KubeSpark</span>
-          <span class="stage-star">✦</span>
-        </div>
-      </div>
-    </section>
+</section>
 
-    <section class="section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">01</span><span class="line"></span>Capabilities</div>
-          <h2>Built for the cluster in front of you.</h2>
-          <p>A focused native alternative to sprawling dashboards — powered by kube-rs and rendered with GPUI, the GPU-accelerated UI framework from Zed.</p>
-        </div>
-        <div class="cards">
-          <div class="card"><div class="top"><div class="ico">◈</div><div class="idx">/ 01</div></div><h3>Cluster Overview</h3><p>Live counts, health gauges for pods, nodes, containers, stability, CPU and memory, a Cluster Usage Trend chart, and Top Pods / Node Usage powered by metrics-server.</p></div>
-          <div class="card"><div class="top"><div class="ico">◆</div><div class="idx">/ 02</div></div><h3>Application Health</h3><p>Automatic Prometheus RED metrics, Loki / OpenTelemetry events and direct /metrics scraping from annotated pods — with per-resource Telemetry in the inspector.</p></div>
-          <div class="card"><div class="top"><div class="ico">☰</div><div class="idx">/ 03</div></div><h3>Full Resource Browser</h3><p>26 built-in kinds across five groups, instant filtering, bold family-tinted icons and a collapsible resizable sidebar. Sortable, resizable tables keep Name/Age pinned and open shared actions from a right-click row menu. Connect local kubeconfigs or import EKS, GKE and AKS clusters, with inline CPU/memory sparklines and OOM-risk or missing-request alerts right in the rows.</p></div>
-          <div class="card"><div class="top"><div class="ico">▤</div><div class="idx">/ 04</div></div><h3>Inspector &amp; Logs</h3><p>Summary, YAML, Logs and Telemetry tabs. Follow pod logs live, switch containers, view recent events and run contextual actions.</p></div>
-          <div class="card"><div class="top"><div class="ico">✎</div><div class="idx">/ 05</div></div><h3>Manifest Editor</h3><p>Syntax-highlighted YAML with line numbers, code folding, smart indentation, multi-document apply, and Kubernetes-aware completions for keys, kinds, API versions, enums and list items. Ctrl+Space reopens completions.</p></div>
-          <div class="card"><div class="top"><div class="ico">⚡</div><div class="idx">/ 06</div></div><h3>Admin Actions</h3><p>Scale, restart, rollout undo, exec, port-forward, view logs, cordon/uncordon/drain nodes and delete with confirmation.</p></div>
-          <div class="card"><div class="top"><div class="ico">◇</div><div class="idx">/ 07</div></div><h3>API Catalog</h3><p>Discover every API type the cluster serves — including CRDs — browse objects across namespaces and edit them as YAML.</p></div>
-          <div class="card"><div class="top"><div class="ico">⌘</div><div class="idx">/ 08</div></div><h3>Command Palette</h3><p>Double Shift or ⌘K / Ctrl+K fuzzy-filters screens, actions, namespaces and contexts — all from the keyboard.</p></div>
-          <div class="card"><div class="top"><div class="ico">◐</div><div class="idx">/ 09</div></div><h3>Themes &amp; Settings</h3><p>Seventeen live-switchable themes — seven light and ten dark, including eye-comfort options like Parchment, Sage Mist, Twilight Slate and Cinder — plus translucent sidebar, system namespace visibility, auto-refresh and telemetry controls, persisted to settings.json.</p></div>
-          <div class="card"><div class="top"><div class="ico">◷</div><div class="idx">/ 10</div></div><h3>Local Incident DVR</h3><p>Zero-agent rolling flight recorder in per-context SQLite WAL. Scrub back up to 2 hours through reconstructed Pods, Nodes, Events and 5s CPU/RAM/GPU/cost telemetry at 30Hz; incident markers, sleep gaps, redacted snapshot export and a mandatory read-only Time-Travel lock.</p></div>
-          <div class="card"><div class="top"><div class="ico">$</div><div class="idx">/ 11</div></div><h3>Instant Live FinOps</h3><p>Press ⌘$ for a Cost Lens with cluster burn/waste pill, inline Rate/Burn/Waste columns, embedded offline cloud+GPU pricing catalog, breakdown popover with 2h DVR P95 right-sizing hints, orphaned PVC detection and honest Unpriced state for local/on-prem.</p></div>
-        </div>
-      </div>
-    </section>
+<section class="proof band">
+  <div class="container proof-grid">
+    <div class="proof-item"><strong>Zero agents</strong><span>Nothing to install, upgrade or secure inside your clusters.</span></div>
+    <div class="proof-item"><strong>2 hours by default</strong><span>Rewind cluster state, events and telemetry with the local Incident DVR.</span></div>
+    <div class="proof-item"><strong>One keystroke</strong><span>Press Cmd+$ or Ctrl+$ to see live hourly and monthly cost across the cluster.</span></div>
+    <div class="proof-item"><strong>26 kinds, any CRD</strong><span>Built-in resources plus a dynamic API Catalog for every type the cluster serves.</span></div>
+  </div>
+</section>
 
-    <section class="section alt" id="plates">
-      <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">02</span><span class="line"></span>Plates</div>
-          <h2>Screenshots</h2>
-          <p>A tour of the current UI — dark by default with six additional themes in Settings.</p>
-        </div>
-        <div class="plates">
-          <figure class="plate wide">
-            <a href="assets/screenshots/dashboard.jpg"><img src="assets/screenshots/dashboard.jpg" alt="KubeSpark cluster overview dashboard with health gauges and usage trend"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 01</span><span><strong>Cluster Overview</strong> — health gauges, Cluster Usage Trend, recent events and live cluster counts</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/dashboard-metrics.jpg"><img src="assets/screenshots/dashboard-metrics.jpg" alt="Application Health, Top Pods and Node Usage"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 02</span><span><strong>Application Health</strong> — Prometheus, Loki / OTel and direct pod metrics with Top Pods / Node Usage</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/pod-detail.jpg"><img src="assets/screenshots/pod-detail.jpg" alt="Pod detail inspector"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 03</span><span><strong>Inspector</strong> — Summary, YAML, Logs and Telemetry tabs with contextual actions</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/pod-logs.jpg"><img src="assets/screenshots/pod-logs.jpg" alt="Pod log viewer with Follow"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 04</span><span><strong>Pod Logs</strong> — container selector, live Follow toggle and full log view</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/manifest-editor-completions.jpg"><img src="assets/screenshots/manifest-editor-completions.jpg" alt="Manifest editor with Kubernetes completions"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 05</span><span><strong>Manifest Editor</strong> — syntax-highlighted YAML with Kubernetes-aware completions</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/api-catalog.jpg"><img src="assets/screenshots/api-catalog.jpg" alt="API Catalog"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 06</span><span><strong>API Catalog</strong> — discover API types including CRDs and browse objects</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/command-palette.jpg"><img src="assets/screenshots/command-palette.jpg" alt="Command palette"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 07</span><span><strong>Command Palette</strong> — Double Shift or ⌘K to jump to screens, actions, namespaces and contexts</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/settings.jpg"><img src="assets/screenshots/settings.jpg" alt="Settings panel"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 08</span><span><strong>Settings</strong> — themes, sidebar, Kubernetes and observability preferences</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/pods-context.jpg"><img src="assets/screenshots/pods-context.jpg" alt="Resource row context menu"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 09</span><span><strong>Row context menu</strong> — inspect, logs, exec, port-forward, scale, Edit YAML and delete from any row</span></figcaption>
-          </figure>
-          <figure class="plate wide">
-            <a href="assets/screenshots/dvr-replay.jpg"><img src="assets/screenshots/dvr-replay.jpg" alt="Incident DVR Time-Travel replay"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 10</span><span><strong>Incident DVR</strong> — time-travel replay with reconstructed state and incident timeline</span></figcaption>
-          </figure>
-          <figure class="plate">
-            <a href="assets/screenshots/finops.jpg"><img src="assets/screenshots/finops.jpg" alt="FinOps Cost Lens summary drawer"></a>
-            <figcaption class="cap"><span class="plate-no">Plate 11</span><span><strong>FinOps Cost Lens</strong> — cluster burn, waste, top namespaces and workloads</span></figcaption>
-          </figure>
-        </div>
-        <p style="margin-top:26px"><a class="btn btn-dark" href="features.html#gallery">See all 29 plates →</a></p>
-      </div>
-    </section>
-
-    <section class="section" id="start">
-      <div class="container">
-        <div class="section-head">
-          <div class="sec-kicker"><span class="n">03</span><span class="line"></span>Quick start</div>
-          <h2>Up and running in seconds.</h2>
-          <p>Bring your existing kubeconfig. KubeSpark builds a complete native bundle with icon and metadata and launches it with one command.</p>
-        </div>
-        <div class="terminal-window">
-          <div class="bar"><span class="r"></span><span class="y"></span><span class="g"></span><span class="title">kubespark — build &amp; run</span></div>
-          <pre><code class="cmd">git clone https://github.com/AnuragAmbuj/kubespark.git &amp;&amp; cd kubespark
-
-# macOS   → dist/macos/&lt;mode&gt;/KubeSpark.app
-./run-app-mac.sh release
-
-# Linux   → dist/linux/&lt;mode&gt;/KubeSpark
-./run-app-linux.sh release
-
-# Windows → dist\windows\&lt;mode&gt;\KubeSpark\KubeSpark.exe
-.\run-app-windows.ps1 release</code></pre>
-        </div>
-        <div class="steps">
-          <div class="step"><div class="n">Step 01</div><h3>Read the manual</h3><p>The installation guide covers system libraries and platform packaging.</p><a href="installation.html">Installation →</a></div>
-          <div class="step"><div class="n">Step 02</div><h3>Tune it</h3><p>Themes, kubeconfig contexts, settings file and keyboard shortcuts.</p><a href="configuration.html">Configuration →</a></div>
-          <div class="step"><div class="n">Step 03</div><h3>Look inside</h3><p>Tech stack, module layout, data flow and the build pipeline.</p><a href="architecture.html">Architecture →</a></div>
-        </div>
-      </div>
-    </section>
-  </main>
-  <footer class="site-footer">
-    <div class="inner">
-      <div class="footer-word">KUBESPARK</div>
-      <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
-          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
-          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
-          <a href="features.html">FEATURES</a>
-          <a href="installation.html">INSTALL</a>
-        </div>
-      </div>
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Why teams choose KubeSpark</span>
+      <h2>Four capabilities you will not find in a typical Kubernetes dashboard.</h2>
+      <p>Most clients show you the present. KubeSpark also helps you understand the recent past, the real cost of every workload, and the specialised systems that run AI and modern cloud-native platforms.</p>
     </div>
-  </footer>
+
+    <article class="feature-split">
+      <div class="feature-copy">
+        <span class="feature-number">01</span>
+        <h3>Local Incident DVR and time-travel replay</h3>
+        <p>When a pod OOMKills, gets evicted or disappears after a rollout, live state is already gone. KubeSpark continuously records cluster state, events and five-second CPU, memory, GPU and cost samples to a private local flight recorder for each cluster context.</p>
+        <p>Scrub the bottom timeline back up to 24 hours, jump between warning and critical incident markers, and watch deleted pods and workloads reappear exactly as they were. Every open table and inspector follows the playhead, sparklines show the same moment, and every mutating action is locked while you inspect history.</p>
+        <ul class="check-list">
+          <li>Two-hour rolling window by default; choose 30 minutes, 2 hours, 6 hours or 24 hours.</li>
+          <li>OOMKilled, Evicted, CrashLoopBackOff, FailedScheduling and NodeNotReady markers are highlighted.</li>
+          <li>Secret objects and container environment values are never written to the recorder.</li>
+          <li>Sleep and network gaps are marked clearly instead of pretending state stayed unchanged.</li>
+          <li>Export a redacted Markdown snapshot of any moment for an incident report or handover.</li>
+        </ul>
+        <a class="text-link" href="features.html#dvr">Read the Incident DVR guide</a>
+      </div>
+      <figure class="app-frame small-frame">
+        <img src="assets/screenshots/dvr-replay.jpg" alt="KubeSpark Time-Travel mode showing reconstructed pods and incident timeline">
+        <figcaption>Time-Travel Mode reconstructs the cluster at the playhead and locks all mutating actions.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature-split reverse">
+      <div class="feature-copy">
+        <span class="feature-number">02</span>
+        <h3>Instant FinOps with a live cost lens</h3>
+        <p>Press Cmd+$ on macOS or Ctrl+$ on Linux and Windows to turn the whole application into a financial view of your cluster. No OpenCost, no Kubecost, no cloud billing export and no cluster-side collector are required.</p>
+        <p>See hourly and monthly burn for nodes, pods, namespaces and workloads, along with efficiency and waste. GPU pods get their own GPU burn and idle GPU waste view. Click any cost to open a breakdown of reserved cost, active cost, waste and the CPU, memory, GPU and storage split; right-sizing hints use the last two hours of local DVR samples, not a single noisy snapshot.</p>
+        <ul class="check-list">
+          <li>Embedded offline pricing for AWS, GCP, Azure and leading GPU clouds, with optional weekly catalog refresh.</li>
+          <li>Understands spot pricing, enterprise discounts, MIG slices, time-slicing and GCP attached GPUs.</li>
+          <li>Highlights idle GPU waste and the five most expensive namespaces and highest-waste workloads.</li>
+          <li>Finds orphaned bound PVCs and shows unscheduled node capacity so spend reconciles to 100%.</li>
+          <li>Local, Kind and bare-metal clusters stay honestly Unpriced until you add custom rates or use a simulation preset.</li>
+        </ul>
+        <a class="text-link" href="features.html#finops">Read the Cost Lens guide</a>
+      </div>
+      <figure class="app-frame small-frame">
+        <img src="assets/screenshots/finops.jpg" alt="KubeSpark FinOps Cost Lens drawer showing cluster burn and top cost workloads">
+        <figcaption>The FinOps drawer summarises burn, waste, top namespaces and highest-waste workloads.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature-split">
+      <div class="feature-copy">
+        <span class="feature-number">03</span>
+        <h3>GPU, AI and training operations built in</h3>
+        <p>Generic Kubernetes clients treat a GPU as just another integer in a YAML file. KubeSpark understands accelerators, inference servers and distributed training as first-class workloads, and only shows these views when the cluster actually exposes the right capabilities.</p>
+        <ul class="check-list">
+          <li><strong>Accelerators</strong> &mdash; NVIDIA, AMD, Intel and Habana GPUs, MIG slices, time-slicing, DRA claims and pending claim diagnosis, DCGM utilisation, VRAM and idle GPU detection.</li>
+          <li><strong>Inference</strong> &mdash; automatic detection of vLLM, SGLang, Triton, TGI and Ollama plus common inference CRDs, live KV-cache and request metrics, model startup progress and a one-click smoke test with streaming latency.</li>
+          <li><strong>Training</strong> &mdash; Kueue queue quotas and admission reasons, Volcano queues, grouped PyTorchJob, TrainJob, Ray, JobSet and Indexed Jobs, and a split rank-log viewer for debugging failures across many workers.</li>
+        </ul>
+        <a class="text-link" href="features.html#ai-gpu">Explore AI and GPU operations</a>
+      </div>
+      <div class="feature-aside cards-aside">
+        <div class="mini-card"><strong>Accelerators</strong><span>GPU allocation, DRA, DCGM telemetry, idle waste and MIG/time-slicing.</span></div>
+        <div class="mini-card"><strong>Inference</strong><span>Engine discovery, KV-cache, startup progress, smoke tests and latency.</span></div>
+        <div class="mini-card"><strong>Training</strong><span>Kueue and Volcano queues, grouped jobs and multi-worker rank logs.</span></div>
+      </div>
+    </article>
+
+    <article class="feature-split reverse">
+      <div class="feature-copy">
+        <span class="feature-number">04</span>
+        <h3>Cloud-native platforms without switching tools</h3>
+        <p>Modern platform teams run far more than pods and deployments. KubeSpark brings databases, streaming, GitOps, virtual machines and network flow inspection into the same fast desktop workspace, still with zero in-cluster agents.</p>
+        <ul class="check-list">
+          <li><strong>Data and streaming</strong> &mdash; CloudNativePG clusters and backups, Strimzi Kafka, topics and ISR health, plus Valkey and Redis role detection with safe backup and reload actions.</li>
+          <li><strong>GitOps</strong> &mdash; ArgoCD and Flux ownership badges, a clear drift warning in YAML and manifest views, and confirmed reconcile or hard refresh actions.</li>
+          <li><strong>KubeVirt</strong> &mdash; virtual machine inventory, lifecycle actions, serial console stream and a local VNC bridge.</li>
+          <li><strong>Cilium Hubble</strong> &mdash; live network flows for any pod in an inspector tab with a dropped-only filter.</li>
+        </ul>
+        <a class="text-link" href="features.html#cloud-native">Explore cloud-native extensions</a>
+      </div>
+      <div class="feature-aside cards-aside">
+        <div class="mini-card"><strong>Databases and streaming</strong><span>CNPG, Strimzi Kafka, Valkey and Redis health and roles.</span></div>
+        <div class="mini-card"><strong>GitOps</strong><span>ArgoCD and Flux ownership, drift protection and reconcile actions.</span></div>
+        <div class="mini-card"><strong>VMs and network flows</strong><span>KubeVirt console and VNC, plus Cilium Hubble flow inspection.</span></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Day-to-day operations</span>
+      <h2>Everything you need to inspect, understand and fix a cluster.</h2>
+      <p>KubeSpark stays fast whether you are checking a single pod or scanning a thousand. The essentials are polished, keyboard-friendly and one shortcut away.</p>
+    </div>
+    <div class="card-grid">
+      <article class="card"><h3>Cluster overview</h3><p>Ready nodes, running pods, namespaces and recent events at a glance, with health gauges for readiness, stability, CPU and memory, live usage trends and top pods and nodes from metrics-server.</p></article>
+      <article class="card"><h3>Complete resource browser</h3><p>26 built-in resource kinds grouped cleanly, instant filtering, resizable and movable columns, sortable tables, inline CPU and memory sparklines, OOM-risk and missing-request alerts, and a row action menu.</p></article>
+      <article class="card"><h3>Inspector and live logs</h3><p>Open any resource for summary details, YAML, container logs with live follow, and scoped telemetry. The inspector stays in sync as the cluster changes.</p></article>
+      <article class="card"><h3>Safe resource actions</h3><p>Scale, restart, rollback, exec, port-forward, cordon, drain and delete with clear confirmations, server-side dry-run where supported, and a global read-only mode.</p></article>
+      <article class="card"><h3>Manifest editor and API Catalog</h3><p>Create and edit YAML with syntax highlighting, line numbers, smart indentation and Kubernetes-aware completions. The API Catalog discovers every type the cluster serves, including CRDs.</p></article>
+      <article class="card"><h3>Any cluster, any cloud</h3><p>Switch contexts and namespaces instantly, see provider badges for EKS, GKE, AKS and other clouds, and import clusters using your existing kubeconfig or installed cloud CLI.</p></article>
+      <article class="card"><h3>Command palette and shortcuts</h3><p>Double Shift or Cmd/Ctrl+K finds screens, actions, namespaces and contexts. Arrow keys move through tables and the palette; Esc always gets you back.</p></article>
+      <article class="card"><h3>Connected observability</h3><p>Automatic Prometheus and Loki discovery, service request rate, error rate and p95 latency, OpenTelemetry-style events, and direct pod metrics from annotated pods.</p></article>
+      <article class="card"><h3>Seventeen built-in themes</h3><p>Seven light and ten dark palettes, including eye-comfort options such as Parchment, Sage Mist, Twilight Slate and Cinder, with a translucent sidebar and a calm, consistent design system.</p></article>
+    </div>
+    <div class="section-action"><a class="btn btn-secondary" href="features.html">See the full feature reference</a></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">A look inside</span>
+      <h2>Designed to feel like a focused desktop tool.</h2>
+      <p>No browser tabs, no noisy dashboards. Every screen is built for scanning, acting and getting back to your work.</p>
+    </div>
+    <div class="screenshot-grid">
+      <figure class="shot wide"><img src="assets/screenshots/dashboard-metrics.jpg" alt="Cluster health and observability on the KubeSpark dashboard"><figcaption>Health, usage trends and application telemetry on one calm overview.</figcaption></figure>
+      <figure class="shot"><img src="assets/screenshots/pods.jpg" alt="Pod resource table with sparklines and alerts"><figcaption>Pods with live CPU and memory sparklines and request alerts.</figcaption></figure>
+      <figure class="shot"><img src="assets/screenshots/pod-detail.jpg" alt="Pod inspector with summary, YAML, logs and telemetry tabs"><figcaption>Inspector with summary, YAML, logs and scoped telemetry.</figcaption></figure>
+      <figure class="shot"><img src="assets/screenshots/manifest-editor-completions.jpg" alt="YAML manifest editor with Kubernetes completions"><figcaption>Kubernetes-aware YAML editing with completions.</figcaption></figure>
+      <figure class="shot"><img src="assets/screenshots/finops-breakdown.jpg" alt="FinOps cost breakdown popover with right-sizing hint"><figcaption>Cost breakdown with reserved, active, waste and a two-hour right-sizing hint.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Built for the people on call</span>
+      <h2>One client for platform, AI infrastructure and application teams.</h2>
+    </div>
+    <div class="audience-grid">
+      <article class="audience-card"><h3>SRE and platform teams</h3><p>Replay outages after the fact, see which nodes and namespaces actually consume budget, find orphaned storage, inspect queues and check GitOps ownership before changing anything.</p></article>
+      <article class="audience-card"><h3>AI and GPU infrastructure</h3><p>Track GPU allocation and DRA claims, spot idle accelerators, watch inference health and KV-cache, smoke-test a model server, and debug distributed training failures across worker ranks.</p></article>
+      <article class="audience-card"><h3>Application developers</h3><p>Browse and filter resources quickly, follow logs without touching a terminal, edit YAML with completions, exec into a container or forward a port, and see the cost of your own workloads.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container trust-grid">
+    <div>
+      <span class="eyebrow">Safe by design</span>
+      <h2>Powerful actions, guarded by defaults you can trust.</h2>
+      <p class="lead-small">KubeSpark is a desktop client, not a controller. It only does what your kubeconfig already allows, and it asks before anything changes.</p>
+    </div>
+    <div class="trust-list">
+      <div><strong>Read-only mode</strong><span>One switch locks every mutating action across the entire application.</span></div>
+      <div><strong>Dry-run first, then confirm</strong><span>New API mutations are validated with a server-side dry-run and summarised before live execution.</span></div>
+      <div><strong>Protected recording</strong><span>The Incident DVR never stores Secrets or container environment values, and snapshots are redacted before export.</span></div>
+      <div><strong>Local by default</strong><span>Your cluster state, cost data and settings stay on your machine. Nothing about your cluster is sent to a service.</span></div>
+      <div><strong>Capability-aware</strong><span>Optional modules appear only when the cluster supports them and fade quietly when RBAC or CRDs are absent.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt final-cta">
+  <div class="container final-cta-inner">
+    <div>
+      <span class="eyebrow">Get KubeSpark</span>
+      <h2>Bring your kubeconfig. Leave your cluster clean.</h2>
+      <p>Download a release for macOS or Linux, or build from source on macOS, Linux or Windows. KubeSpark is open source under the MIT license.</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href="installation.html#downloads">View downloads</a>
+      <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">View source on GitHub</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="KubeSpark icon"><span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span></a>
+      <p>A fast, native Kubernetes desktop client with local time-travel, live cost visibility and GPU/AI workflows. Zero agents in your cluster.</p>
+    </div>
+    <div class="footer-col"><h3>Product</h3><a href="features.html">Features</a><a href="features.html#dvr">Incident DVR</a><a href="features.html#finops">FinOps Cost Lens</a><a href="features.html#ai-gpu">AI and GPU</a><a href="features.html#cloud-native">Cloud-native platforms</a></div>
+    <div class="footer-col"><h3>Get started</h3><a href="installation.html">Installation</a><a href="configuration.html">Configuration</a><a href="architecture.html">Architecture and design</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="footer-col"><h3>Project</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. Built as an open-source desktop application.</span>
+    <nav class="lang-switch" aria-label="Language">
+    <a href="index.html" hreflang="en" lang="en" aria-current="true">English</a>
+    <a href="hi/index.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="kn/index.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

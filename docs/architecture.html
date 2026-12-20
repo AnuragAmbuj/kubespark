@@ -3,214 +3,168 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Architecture — KubeSpark</title>
-  <meta name="description" content="KubeSpark architecture: GPUI rendering, kube-rs data layer, module layout, design system and build pipeline.">
+  <title>Architecture and design — KubeSpark</title>
+  <meta name="description" content="KubeSpark&#x27;s local-first zero-agent architecture, safety and privacy model, design system, performance discipline and platform support.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="alternate" hreflang="en" href="architecture.html"><link rel="alternate" hreflang="hi" href="hi/architecture.html"><link rel="alternate" hreflang="kn" href="kn/architecture.html">
 </head>
 <body>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon.png" alt="KubeSpark icon">
-        <span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="KubeSpark home">
+        <img src="assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
       </a>
-      <nav class="nav">
-        <a href="index.html">Index</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
         <a href="features.html">Features</a>
         <a href="installation.html">Install</a>
-        <a href="configuration.html">Config</a>
-        <a href="architecture.html" class="active">Architecture</a>
-        <a class="ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="configuration.html">Configuration</a>
+        <a href="architecture.html" class="active" aria-current="page">Architecture</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
-  <div class="ticker" aria-hidden="true">
-    <div class="track">
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
-      <span>KUBERNETES CLIENT</span><span class="spark">✦</span>
-      <span>26 RESOURCE KINDS</span><span class="spark">✦</span>
-      <span>17 THEMES</span><span class="spark">✦</span>
-      <span>MACOS · LINUX · WINDOWS</span><span class="spark">✦</span>
-      <span>CRDs SUPPORTED</span><span class="spark">✦</span>
-      <span>⌘K COMMAND PALETTE</span><span class="spark">✦</span>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">Design and architecture</span>
+  <h1>A local-first desktop client with a zero-agent data plane.</h1>
+  <p class="lead">KubeSpark is designed around one idea: the most useful Kubernetes tool is the one that works with the cluster you already have, keeps your data on your machine, and gets out of your way.</p>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">On this page</div>
+<a href="#principles">Design principles</a>
+<a href="#system">System overview</a>
+<a href="#data-flow">How information moves</a>
+<a href="#modules">Product areas</a>
+<a href="#safety">Privacy and safety model</a>
+<a href="#performance">Performance and resource discipline</a>
+<a href="#design-system">Design system</a>
+<a href="#distribution">Distribution and platform support</a>
+</aside>
+<div class="doc-content">
+
+<section id="principles">
+  <h2>Design principles</h2>
+  <ul class="check-list">
+    <li><strong>Zero agents in the cluster.</strong> KubeSpark never deploys a controller, DaemonSet, Helm release, operator or collector. Everything runs from your workstation through your existing kubeconfig.</li>
+    <li><strong>Local-first by default.</strong> Cluster history, cost calculations, settings and exports stay on your computer. There is no KubeSpark account and no cluster telemetry service.</li>
+    <li><strong>Capability-aware interfaces.</strong> Optional modules are discovered from the cluster API and access checks. If a CRD, exporter or permission is missing, the related view or column simply does not appear.</li>
+    <li><strong>Safe by default.</strong> Mutating actions are explicit, confirmable and guarded by read-only mode, dry-run validation and Time-Travel protection.</li>
+    <li><strong>Fast at real cluster scale.</strong> The UI stays responsive while background work handles API calls, watches, metric parsing and local recording.</li>
+    <li><strong>Calm, legible design.</strong> Clear hierarchy, consistent spacing, keyboard navigation and seventeen themes, including light, dark, high-contrast and eye-comfort palettes.</li>
+  </ul>
+</section>
+<section id="system">
+  <h2>System overview</h2>
+  <p>KubeSpark is a native desktop application. It connects directly to the Kubernetes API using your kubeconfig, keeps a local workspace on your machine, and opens temporary connections only when a feature needs them.</p>
+  <div class="flow-diagram" role="img" aria-label="KubeSpark connects directly to the Kubernetes API and keeps local DVR, pricing, settings and exports on the desktop">
+    <div class="flow-box"><span>Desktop workspace</span><strong>KubeSpark UI</strong><small>Overview, tables, inspector, DVR timeline, Cost Lens, AI views</small></div>
+    <div class="flow-arrow">direct API connection</div>
+    <div class="flow-box"><span>Your kubeconfig</span><strong>Kubernetes API</strong><small>Watches, lists, events, metrics-server, Pod/Service metrics proxy</small></div>
+    <div class="flow-local">
+      <div class="flow-box small"><span>On your machine</span><strong>Incident DVR</strong><small>Local flight recorder and exports</small></div>
+      <div class="flow-box small"><span>On your machine</span><strong>FinOps pricing</strong><small>Embedded catalog and cost engine</small></div>
+      <div class="flow-box small"><span>On your machine</span><strong>Preferences</strong><small>Themes, layout, safety settings</small></div>
     </div>
   </div>
-  <main class="page">
-    <div class="container">
-      <div class="page-header">
-        <span class="tag orange">Under the hood</span>
-        <h1>Architecture</h1>
-        <p>How KubeSpark is put together: GPUI rendering, the kube-rs data layer, module layout and the build pipeline.</p>
-      </div>
-      <div class="doc-layout">
-        <aside class="toc">
-          <div class="toc-title">On this page</div>
-          <a href="#stack">Tech stack</a>
-          <a href="#layout">Repository layout</a>
-          <a href="#data-flow">Data flow</a>
-          <a href="#modules">Modules</a>
-          <a href="#design">Design system</a>
-          <a href="#build">Build &amp; packaging</a>
-          <a href="#testing">Testing</a>
-        </aside>
-        <div class="doc-content">
-          <h2 id="stack">Tech stack</h2>
-          <table>
-            <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
-            <tbody>
-              <tr><td>UI framework</td><td>GPUI via <code>gpui-kit = "1.0.0"</code> (package alias for <code>gpui</code>)</td></tr>
-              <tr><td>Components</td><td><code>gpui-component = "1.0.0"</code> — inputs, code editor, buttons, title bar, theme integration</td></tr>
-              <tr><td>Editor syntax &amp; completions</td><td><code>gpui-kit</code> <code>syntect</code> feature for YAML highlighting; local schema-driven completion provider (<code>lsp-types</code>)</td></tr>
-              <tr><td>Kubernetes API</td><td><code>kube</code> / <code>k8s-openapi</code> (kube-rs) for typed resources, dynamic API discovery and watches</td></tr>
-              <tr><td>Async runtime</td><td>Tokio multi-thread runtime running alongside GPUI's event loop</td></tr>
-              <tr><td>Serialization</td><td><code>serde</code>, <code>serde_json</code>, <code>serde_yaml</code></td></tr>
-              <tr><td>Icons</td><td>Embedded SVG assets (<code>rust-embed</code>) loaded as GPUI vector icons</td></tr>
-              <tr><td>Images</td><td><code>image</code> (PNG feature) for the window/app icon</td></tr>
-              <tr><td>Windows resources</td><td><code>winres</code> (build dependency) for the <code>.ico</code> and version metadata</td></tr>
-            </tbody>
-          </table>
-
-          <h2 id="layout">Repository layout</h2>
-          <pre><code>.
-├── src/
-│   ├── main.rs                  # GPUI bootstrap, window options, actions, keybindings
-│   ├── lib.rs                   # module exports and shared actions
-│   ├── app.rs                   # root app entity: state, overlays, titlebar, actions
-│   ├── theme.rs                 # ThemeColors, ThemeExt, component-theme sync
-│   ├── ui/
-│   │   ├── sidebar.rs           # scrolling navigation, context picker, collapse rail
-│   │   ├── dashboard.rs         # counts, health gauges, usage trend, application health, metrics charts
-│   │   ├── resource_list.rs     # resource table + filter input
-│   │   ├── detail_view.rs       # Summary / YAML / Logs / Telemetry inspector + actions
-│   │   ├── logs.rs              # pod log viewer with container selector and follow
-│   │   ├── yaml_completion.rs   # YAML language completion engine + provider
-│   │   ├── yaml_schema.rs       # Kubernetes field and enum completion tables
-│   │   ├── glass.rs             # translucent surface styling
-│   │   ├── components.rs        # shared widgets
-│   │   └── icons.rs             # embedded SVG icon set
-│   ├── core/
-│   │   ├── capabilities.rs      # CRD/API discovery, 403/404 degradation, capability flags
-│   │   ├── metrics_proxy.rs     # API-proxy /metrics scraper with 6-semaphore, 3s timeout, circuit breaker
-│   │   ├── port_forward.rs      # ephemeral 127.0.0.1 port-forward guard with idle TTL
-│   │   ├── ring_buffer.rs       # 60-sample time-series ring and counter rate math
-│   │   └── dvr/                 # Incident DVR: SQLite WAL writer thread, reader pool, schema, redaction, pruner
-│   ├── modules/
-│   │   ├── gpu/                 # GPU/MIG/time-slicing discovery, DRA join, DCGM metrics, idle detector
-│   │   ├── inference/           # engine/CRD detection, telemetry, startup tracker, SSE smoke test
-│   │   ├── training/            # Kueue/Volcano queues, job grouping, rank logs
-│   │   ├── extensions/          # CNPG/Strimzi/Valkey, ArgoCD/Flux, KubeVirt, Hubble gRPC
-│   │   ├── finops/              # pricing catalog, node/MIG/spot resolution, cost attribution engine, collector
-│   │   └── snapshot.rs          # capability-gated background collectors and replay snapshots
-│   ├── kubernetes/
-│   │   ├── client.rs            # kube-rs connection, listing, watch, logs, observability snapshot
-│   │   ├── admin.rs             # apply/delete/scale/exec/port-forward/drain/discovery/metrics
-│   │   └── resources.rs         # resource abstraction
-│   ├── observability/
-│   │   ├── prometheus.rs        # Prometheus discovery, RED metric queries, pod /metrics scrape
-│   │   ├── loki.rs              # Loki discovery and OpenTelemetry-style event normalization
-│   │   └── mod.rs               # combined observability snapshot
-│   └── settings/
-│       ├── config.rs            # settings structs, Theme enum, defaults
-│       ├── manager.rs           # JSON persistence (dirs::config_dir)
-│       └── ui.rs                # settings panel
-├── tests/
-│   └── integration_live_cluster.rs  # opt-in live cluster tests
-├── assets/
-│   ├── app-icon/                # SVG sources, AppIcon.icns, kubespark.ico, PNGs
-│   ├── icons/                   # UI SVG icons
-│   ├── pricing_catalog.json.zst # embedded FinOps list-price catalog (~1.3 KB)
-│   └── screenshots/             # README screenshots
-├── docs/                        # this GitHub Pages site
-├── packaging/linux/             # com.kubespark.KubeSpark.desktop
-├── scripts/generate-app-icons.sh
-├── run-app-mac.sh / run-app-linux.sh / run-app-windows.ps1 / .cmd
-├── build.rs                     # Windows icon + metadata embedding
-├── Cargo.toml
-└── design-system/MASTER.md      # design tokens and rules</code></pre>
-
-          <h2 id="data-flow">Data flow</h2>
-          <ol>
-            <li><code>main.rs</code> enters a Tokio runtime, initializes GPUI Kit, syncs the component theme and opens a 1400×900 window (minimum 800×600) with the custom title bar and app icon.</li>
-            <li><code>KubeSparkApp</code> creates a <code>KubeClient</code> (kube-rs) and spawns async tasks on the Tokio runtime for listing, metrics and watches; results return to the GPUI entity via channels and trigger re-render.</li>
-            <li>Listing supports every built-in <code>ResourceKind</code> plus dynamic discovery: the API Catalog asks the cluster for its API groups/resources (including CRDs) and lists arbitrary objects through dynamic API calls.</li>
-            <li>Mutations (apply YAML, scale, delete, exec, port-forward, node drain, rollout undo) go through <code>KubernetesAdmin</code> in <code>admin.rs</code>. Errors are mapped to user-facing messages shown inline in dialogs.</li>
-            <li>Watch mode streams cluster changes; the app debounces refreshes so lists stay current while auto-refresh also runs on the configured interval. A separate observability watcher refreshes Application Health and inspector Telemetry on its own configured interval.</li>
-            <li>Settings live in an <code>Arc&lt;RwLock&lt;AppSettings&gt;&gt;</code> managed by <code>SettingsManager</code>; updates persist atomically to JSON and sync the component theme.</li>
-            <li><strong>Incident DVR</strong> runs on the Tokio runtime: per-context kube-rs watchers record Pod/Node/Deployment/ReplicaSet/StatefulSet/DaemonSet/HPA versions and Events into a bounded crossbeam channel; a dedicated writer thread batches SQLite transactions every 1s/250 items while a read-only pool serves 30Hz temporal queries. Secret/env value redaction happens before hashing; a 15s gap detector closes open intervals; a 60s pruner enforces retention and the disk cap.</li>
-            <li><strong>FinOps</strong> runs entirely locally: kube-rs lists Nodes/Pods/PVCs + metrics-server/DCGM telemetry on the Tokio runtime, <code>FinOpsEngine</code> resolves node rates from the embedded zstd catalog (provider/region/instance/spot/MIG/time-slice rules), attributes Reserved/Active/Waste/idle GPU/PVC/slack cost, and updates shared DVR cost/GPU maps without blocking the GPUI thread.</li>
-          </ol>
-
-          <h2 id="modules">Modules</h2>
-          <h3>Kubernetes layer</h3>
-          <ul>
-            <li><code>KubeClient</code> — kubeconfig contexts, namespaces, cluster overview, resource listing, pod logs (fetch and follow), delete, restart, watch.</li>
-            <li><code>KubernetesAdmin</code> — manifest application (multi-document, per-document validation), dynamic resource list/delete, YAML round-tripping for editing, workload scaling, node cordon/drain, rollout undo, exec, pod/service port-forward, metrics top pods/nodes, API discovery, quantity parsing/formatting.</li>
-          </ul>
-          <h3>Observability layer</h3>
-          <ul>
-            <li><code>observability::prometheus</code> — discovers Prometheus Services (or uses <code>observability.prometheus_url</code>), queries request rate / error rate / p95 latency by service for Application Health, and scrapes <code>/metrics</code> from annotated pods through the Kubernetes API proxy.</li>
-            <li><code>observability::loki</code> — discovers Loki Services (or uses <code>observability.loki_url</code>) and normalizes recent log records into an OpenTelemetry-style event feed with service, severity, pod and trace metadata.</li>
-            <li><code>observability::mod</code> — combines both with direct pod scrape summaries into one snapshot consumed by the dashboard and the inspector Telemetry tab.</li>
-          </ul>
-          <h3>UI layer</h3>
-          <ul>
-            <li><code>KubeSparkApp</code> — central state machine: active view, selection, namespace, context, overlays (API Catalog, Create Resources, Scale, Exec, Port Forward, Delete confirmation, command palette, full log viewer, Settings), title bar and toolbar.</li>
-            <li>Views — dashboard with health gauges, usage charts and Application Health; resource list; four-tab inspector (Summary / YAML / Logs / Telemetry); log viewer; settings panel; all themed through <code>ThemeExt::colors()</code> and <code>GlassExt</code>.</li>
-            <li>YAML editing — schema-driven completion engine (<code>yaml_completion.rs</code> + <code>yaml_schema.rs</code>) wired into the gpui-component editor with syntect highlighting, line numbers, folding and smart indentation.</li>
-          </ul>
-
-          <h2 id="design">Design system</h2>
-          <p><code>design-system/MASTER.md</code> defines the visual language:</p>
-          <ul>
-            <li><strong>Palette</strong> — dark OLED slate: app <code>#0F172A</code>, panel <code>#1E293B</code>, element <code>#334155</code>, border <code>#475569</code>; green accent <code>#22C55E</code>.</li>
-            <li><strong>Typography</strong> — UI: SF Pro Display / Inter stack; code &amp; YAML: JetBrains Mono stack.</li>
-            <li><strong>Spacing &amp; shape</strong> — 4px spacing grid, 8px radii, 44px title bar with centered macOS traffic lights, 28px nav rows, 20px content insets.</li>
-            <li><strong>Icons</strong> — Lucide-style outline SVG set in <code>assets/icons/</code>, tinted per state.</li>
-          </ul>
-
-          <h2 id="build">Build &amp; packaging</h2>
-          <ul>
-            <li><strong>macOS</strong> — <code>run-app-mac.sh</code> builds via Cargo, creates <code>KubeSpark.app</code> with <code>Info.plist</code> (<code>CFBundleIdentifier com.kubespark.KubeSpark</code>, <code>LSApplicationCategoryType public.app-category.developer-tools</code>, <code>NSHighResolutionCapable</code>), copies <code>AppIcon.icns</code>, and ad-hoc signs the bundle.</li>
-            <li><strong>Linux</strong> — <code>run-app-linux.sh</code> stages the binary alongside a desktop entry and hicolor/scalable icons; <code>APP_ID</code> matches the desktop <code>StartupWMClass</code> and Wayland app id.</li>
-            <li><strong>Windows</strong> — <code>build.rs</code> embeds <code>kubespark.ico</code> and metadata through <code>winres</code>; <code>run-app-windows.ps1</code> copies the binary and icon into a staged folder.</li>
-            <li><strong>Icons</strong> — <code>scripts/generate-app-icons.sh</code> rasterizes the SVGs with <code>rsvg-convert</code>, builds the <code>.icns</code> with <code>iconutil</code>, and assembles the multi-size <code>.ico</code> with Python.</li>
-            <li><strong>GPUI driver</strong> — the optional <code>driver</code> Cargo feature enables scripted UI verification (<code>GPUI_KIT_DRIVER=stdin cargo run --features driver</code>).</li>
-          </ul>
-
-          <h2 id="testing">Testing</h2>
-          <ul>
-            <li><strong>Unit tests</strong> — 58 library tests covering manifest parsing/identity validation, YAML completion parsing and suggestions, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (<code>cargo test --lib</code>).</li>
-            <li><strong>Live-cluster tests</strong> — <code>tests/integration_live_cluster.rs</code> runs against the current kubeconfig when <code>KUBESPARK_LIVE_TESTS=1</code>; tests run single-threaded (8 integration tests).</li>
-            <li><strong>Static checks</strong> — <code>cargo fmt --check</code> and <code>cargo clippy --all-targets</code> are clean.</li>
-            <li><strong>Scripted UI checks</strong> — the GPUI driver exercises scrolling, divider drag/resize persistence, filtering, namespace picker, palette keyboard navigation, manifest validation, scale/exec/port-forward modals, catalog browsing, settings/theme sync and sidebar collapse.</li>
-          </ul>
-        </div>
-      </div>
+  <p>Some workflows need a temporary tunnel. Smoke tests, serial consoles, VNC bridges and Hubble flow streaming open an ephemeral local port-forward for the duration of that workflow and close it when you leave the screen. No long-lived forwarding daemon remains.</p>
+</section>
+<section id="data-flow">
+  <h2>How information moves</h2>
+  <ol class="steps">
+    <li><strong>Connect.</strong> KubeSpark reads your kubeconfig, connects to the selected context and discovers the API groups, resources and optional capabilities the cluster exposes.</li>
+    <li><strong>Observe.</strong> Resource watchers and cluster event streams keep lists current. Metrics-server and optional telemetry backends supply CPU, memory and service health.</li>
+    <li><strong>Record locally.</strong> The Incident DVR stores meaningful state changes, events and periodic telemetry samples on your machine so you can replay the recent past.</li>
+    <li><strong>Resolve context.</strong> The workspace resolves GPU allocation, inference engines, training queues, databases, GitOps owners, virtual machines and network flows only when the relevant capability is available.</li>
+    <li><strong>Act safely.</strong> Every change is prepared with a clear summary. Where supported, a server-side dry-run validates the request before you confirm the live action.</li>
+  </ol>
+</section>
+<section id="modules">
+  <h2>Product areas</h2>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Core workspace</h3><p>Cluster overview, 26 built-in resource kinds, dynamic API Catalog, inspector, logs, manifest editor and safe resource actions.</p></article>
+    <article class="card"><h3>Local Incident DVR</h3><p>Per-context flight recorder, temporal replay, incident markers, sleep-gap awareness, retention and disk-cap controls, redacted snapshots and a read-only replay lock.</p></article>
+    <article class="card"><h3>FinOps Cost Lens</h3><p>Embedded pricing catalog, provider and capacity resolution, node and pod cost attribution, idle GPU waste, right-sizing hints, orphaned PVC detection and the FinOps drawer.</p></article>
+    <article class="card"><h3>AI and GPU operations</h3><p>Accelerators and DRA, DCGM telemetry, idle GPU detection, inference server discovery, model smoke tests, training queues and rank logs.</p></article>
+    <article class="card"><h3>Cloud-native extensions</h3><p>CloudNativePG, Strimzi Kafka, Valkey and Redis, ArgoCD and Flux, KubeVirt virtual machines and Cilium Hubble network flows.</p></article>
+    <article class="card"><h3>Safety and preferences</h3><p>Read-only mode, dry-run confirmations, Time-Travel lock, secret redaction, capability degradation, themes, layout persistence and configurable refresh.</p></article>
+  </div>
+</section>
+<section id="safety">
+  <h2>Privacy and safety model</h2>
+  <p>KubeSpark is designed to be trustworthy in production environments where every extra credential or data flow matters.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Concern</th><th>How KubeSpark handles it</th></tr></thead>
+    <tbody>
+      <tr><td>Cluster footprint</td><td>No workloads, CRDs, Helm charts or agents are installed. All access uses the kubeconfig you already have and respects its RBAC.</td></tr>
+      <tr><td>Local data</td><td>History, pricing overrides, settings and exports stay on your machine. The optional weekly pricing catalog check is static and sends no cluster data.</td></tr>
+      <tr><td>Sensitive data</td><td>The DVR skips Secret objects entirely and strips container environment values before storing anything. Exports are redacted.</td></tr>
+      <tr><td>Accidental changes</td><td>Read-only mode blocks all mutations; Time-Travel replay blocks all mutations; new API actions run a dry-run first and show a summary before confirmation.</td></tr>
+      <tr><td>Missing permissions or CRDs</td><td>Optional views and columns hide quietly. KubeSpark does not loop on forbidden requests or fill the interface with broken panels.</td></tr>
+      <tr><td>Temporary connections</td><td>Port-forwards bind to localhost, live only for the feature session and are cleaned up when you close the view.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="performance">
+  <h2>Performance and resource discipline</h2>
+  <ul class="check-list">
+    <li>Kubernetes and HTTP work runs away from the interface thread, so browsing stays responsive during refreshes and large lists.</li>
+    <li>Charts, ring buffers, log viewers, rank logs and network flow lists are bounded to predictable sizes.</li>
+    <li>Timeline scrubbing is throttled and stale queries are discarded, so dragging never queues old work.</li>
+    <li>Metric scrapes use a bounded concurrency pool, short timeouts and automatic backoff when a target is unavailable.</li>
+    <li>Background GPU monitoring is optional and off by default so you decide when the extra refresh runs.</li>
+    <li>The DVR prunes by retention and a per-context disk budget, automatically pausing with a clear status message if storage fails.</li>
+  </ul>
+</section>
+<section id="design-system">
+  <h2>Design system</h2>
+  <p>The KubeSpark interface is built as a small, consistent design system rather than a collection of one-off screens.</p>
+  <div class="principle-grid">
+    <div><strong>Layout</strong><span>A 44px native title bar, resizable sidebar, main workspace and a 400px inspector keep navigation predictable. The sidebar collapses to a compact icon rail with bold, family-tinted icons.</span></div>
+    <div><strong>Typography</strong><span>A clean interface font for data-dense screens and a monospace stack for YAML, code and logs keep numbers and manifests easy to read.</span></div>
+    <div><strong>Colour and themes</strong><span>Seventeen palettes: seven light and ten dark, including Parchment, Sage Mist, Twilight Slate and Cinder for long sessions, plus high-contrast options and Ember Contrast.</span></div>
+    <div><strong>Components</strong><span>Reusable tables, badges, pills, tooltips, dialogs and YAML editor surfaces follow shared spacing, radius and focus rules across every view.</span></div>
+    <div><strong>Accessibility</strong><span>Keyboard navigation for tables, palette and dialogs; visible focus states; descriptive tooltips; status is never communicated by colour alone.</span></div>
+    <div><strong>Feedback</strong><span>Empty states explain what is missing and why. Errors stay inline and specific. Loading states are calm and never trap the user.</span></div>
+  </div>
+  <p>See the <a href="features.html#themes">themes and settings</a> section for the full theme list and customization options.</p>
+</section>
+<section id="distribution">
+  <h2>Distribution and platform support</h2>
+  <ul class="check-list">
+    <li><strong>macOS</strong> &mdash; native application bundle with menu-bar integration, dock icon and a standard window with centered native traffic lights. Apple silicon and Intel builds are published on GitHub Releases.</li>
+    <li><strong>Linux</strong> &mdash; standalone desktop application with a .desktop entry and hicolor icons, published for x86_64 and arm64 on GitHub Releases using Vulkan rendering.</li>
+    <li><strong>Windows</strong> &mdash; a native build path is included in the repository with embedded icon and version metadata; Windows builds can be produced from source.</li>
+  </ul>
+  <p>KubeSpark is released under the MIT license. The same product behavior, safety model and design language apply on every platform.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><img src="assets/icon.png" alt="KubeSpark icon"><span class="word">Kube<span>Spark</span><small>Kubernetes client</small></span></a>
+      <p>A fast, native Kubernetes desktop client with local time-travel, live cost visibility and GPU/AI workflows. Zero agents in your cluster.</p>
     </div>
-  </main>
-  <footer class="site-footer">
-    <div class="inner">
-      <div class="footer-word">KUBESPARK</div>
-      <div class="footer-row">
-        <div>© 2026 KUBESPARK · MIT LICENSE · BUILT IN RUST WITH GPUI · MADE BY <a href="https://anuragambuj.com" target="_blank" rel="noopener">ANURAG AMBUJ</a></div>
-        <div class="footer-links">
-          <a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">SOURCE</a>
-          <a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">ISSUES</a>
-          <a href="https://www.linkedin.com/in/anurag-ambuj-75b773b6/" target="_blank" rel="noopener">LINKEDIN</a>
-          <a href="features.html">FEATURES</a>
-          <a href="installation.html">INSTALL</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+    <div class="footer-col"><h3>Product</h3><a href="features.html">Features</a><a href="features.html#dvr">Incident DVR</a><a href="features.html#finops">FinOps Cost Lens</a><a href="features.html#ai-gpu">AI and GPU</a><a href="features.html#cloud-native">Cloud-native platforms</a></div>
+    <div class="footer-col"><h3>Get started</h3><a href="installation.html">Installation</a><a href="configuration.html">Configuration</a><a href="architecture.html">Architecture and design</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">Releases</a></div>
+    <div class="footer-col"><h3>Project</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. Built as an open-source desktop application.</span>
+    <nav class="lang-switch" aria-label="Language">
+    <a href="architecture.html" hreflang="en" lang="en" aria-current="true">English</a>
+    <a href="hi/architecture.html" hreflang="hi" lang="hi">हिन्दी</a>
+    <a href="kn/architecture.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

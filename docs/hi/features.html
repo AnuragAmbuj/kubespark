@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>विशेषताएँ — KubeSpark</title>
+  <meta name="description" content="KubeSpark की हर सुविधा विस्तार से: क्लस्टर अवलोकन, संसाधन ब्राउज़र, Incident DVR, FinOps Cost Lens, GPU, इन्फ़रेंस, ट्रेनिंग, डेटाबेस, GitOps, KubeVirt, Cilium Hubble और बहुत कुछ।">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="alternate" hreflang="en" href="../features.html"><link rel="alternate" hreflang="hi" href="features.html"><link rel="alternate" hreflang="kn" href="../kn/features.html">
+</head>
+<body>
+  <a class="skip-link" href="#main">मुख्य सामग्री पर जाएँ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../index.html" aria-label="KubeSpark home">
+        <img src="../assets/icon.png" alt="">
+        <span class="word">Kube<span class="spark">Spark</span></span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">अवलोकन</a>
+        <a href="../features.html" class="active" aria-current="page">विशेषताएँ</a>
+        <a href="../installation.html">इंस्टॉल</a>
+        <a href="../configuration.html">कॉन्फ़िगरेशन</a>
+        <a href="../architecture.html">आर्किटेक्चर</a>
+        <a class="nav-ext" href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="container"><div class="page-header">
+  <span class="eyebrow">संपूर्ण फ़ीचर संदर्भ</span>
+  <h1>हर फ़ीचर, टीम के हर व्यक्ति के लिए समझाया गया।</h1>
+  <p class="lead">यह गाइड KubeSpark के हर हिस्से को सरल भाषा में समझाती है: यह क्या करता है, इसे कब उपयोग करना चाहिए, यह क्या अलग बनाता है, और क्या केवल तब दिखाई देता है जब आपका क्लस्टर उसका समर्थन करता है। बुनियादी बातों से आगे की Kubernetes पृष्ठभूमि की अपेक्षा नहीं की गई है।</p>
+  <div class="feature-jump">
+    <a href="#dvr">Incident DVR</a>
+    <a href="#finops">FinOps Cost Lens</a>
+    <a href="#ai-gpu">GPU, inference और training</a>
+    <a href="#cloud-native">डेटाबेस, GitOps, VMs और फ़्लोज़</a>
+  </div>
+</div></div>
+<div class="container doc-layout">
+<aside class="toc"><div class="toc-title">इस पृष्ठ पर</div>
+<a href="#overview">क्लस्टर अवलोकन और स्वास्थ्य</a>
+<a href="#resources">संसाधन ब्राउज़र और तालिकाएँ</a>
+<a href="#inspector">इंस्पेक्टर, YAML, लॉग्स और टेलीमेट्री</a>
+<a href="#actions">संसाधन क्रियाएँ और रोज़मर्रा के ऑपरेशन</a>
+<a href="#manifests">मैनिफ़ेस्ट एडिटर और API Catalog</a>
+<a href="#palette">कमांड पैलेट, सर्च और कीबोर्ड फ़्लो</a>
+<a href="#contexts">कॉन्टेक्स्ट, नेमस्पेस और क्लाउड क्लस्टर</a>
+<a href="#observability">कनेक्टेड ऑब्ज़र्वेबिलिटी</a>
+<a href="#dvr">स्थानीय इंसिडेंट DVR और टाइम-ट्रैवल स्क्रबिंग</a>
+<a href="#finops">तत्काल लाइव FinOps और Cost Lens</a>
+<a href="#ai-gpu">GPU, inference और training संचालन</a>
+<a href="#cloud-native">डेटाबेस, स्ट्रीमिंग, GitOps, वर्चुअल मशीनें और नेटवर्क फ़्लो</a>
+<a href="#safety">रीड-ओनली मोड, dry-run और पुष्टियाँ</a>
+<a href="#themes">थीम्स, सेटिंग्स और पर्सनलाइज़ेशन</a>
+</aside>
+<div class="doc-content">
+
+<section id="overview">
+  <h2>क्लस्टर अवलोकन और स्वास्थ्य</h2>
+  <p>Cluster Overview सक्रिय संदर्भ के लिए होम स्क्रीन है। यह तीन सवालों के जवाब जल्दी देता है: क्या क्लस्टर स्वस्थ है, अभी क्या बदल रहा है, और उपयोग किस ओर जा रहा है?</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>सारांश कार्ड</h3><p>चयनित संदर्भ के लिए तैयार नोड्स, चल रहे पॉड्स, नेमस्पेस की संख्या और हाल की घटनाएँ। फ़िल्टर दोबारा टाइप किए बिना संबंधित संसाधन प्रकार पर क्लिक करके जाएँ।</p></article>
+    <article class="card"><h3>स्वास्थ्य गेज</h3><p>छह डोनट गेज पॉड तैयारी, नोड तैयारी, कंटेनर तैयारी, स्थिर पॉड्स, क्लस्टर CPU उपयोग और क्लस्टर मेमोरी उपयोग को आवंटन योग्य क्षमता के मुकाबले दिखाते हैं, ताकि समस्याएँ तुरंत उभरकर दिखें।</p></article>
+    <article class="card"><h3>उपयोग रुझान</h3><p>एक एरिया चार्ट हाल के रिफ़्रेश के दौरान CPU और मेमोरी प्रतिशत को प्लॉट करता है। यह दो सैंपल के बाद खींचना शुरू करता है और भ्रामक तत्काल उछाल से बचता है।</p></article>
+    <article class="card"><h3>शीर्ष पॉड्स और नोड उपयोग</h3><p>लाइव metrics-server डेटा सबसे व्यस्त पॉड्स और नोड्स को आसान हॉवर विवरण और फ़ॉर्मेट किए गए मानों के साथ रैंक करता है, साथ ही हर पंक्ति के लिए CPU और मेमोरी चार्ट भी।</p></article>
+    <article class="card"><h3>हाल की घटनाएँ</h3><p>नवीनतम-पहले क्लस्टर इवेंट्स लाइव स्ट्रीम होते हैं, जिनमें कारण, ऑब्जेक्ट, नेमस्पेस और आयु होती है। घटनाओं को बाद में रीप्ले के लिए Incident DVR द्वारा भी रिकॉर्ड किया जाता है।</p></article>
+    <article class="card"><h3>एप्लिकेशन स्वास्थ्य</h3><p>जब Prometheus, Loki या एनोटेटेड पॉड मेट्रिक्स उपलब्ध होते हैं, तो अवलोकन उन्हें उसी स्क्रीन से जोड़ता है: अनुरोध दर, त्रुटि दर, p95 विलंबता, हाल की OpenTelemetry-शैली की घटनाएँ और सीधे मीट्रिक स्क्रैप सारांश।</p></article>
+  </div>
+  <p>ऑटो-रिफ़्रेश को Off, 5, 15, 30 या 60 सेकंड पर सेट किया जा सकता है। जब metrics-server अनुपस्थित होता है, तो अवलोकन पुराने या मनगढ़ंत आँकड़े दिखाने के बजाय बताता है कि क्या गायब है।</p>
+</section>
+<section id="resources">
+  <h2>संसाधन ब्राउज़र और तालिकाएँ</h2>
+  <p>KubeSpark में 26 अंतर्निहित Kubernetes संसाधन प्रकार शामिल हैं, जो परिचित अनुभागों में समूहित हैं, साथ ही क्लस्टर द्वारा परोसी जाने वाली बाकी हर चीज़ के लिए एक गतिशील API Catalog है, जिसमें कस्टम संसाधन भी शामिल हैं।</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>समूह</th><th>अंतर्निहित संसाधन प्रकार</th></tr></thead>
+    <tbody>
+      <tr><td>वर्कलोड्स</td><td>Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HorizontalPodAutoscalers, PodDisruptionBudgets</td></tr>
+      <tr><td>नेटवर्क</td><td>Services, Ingresses, NetworkPolicies</td></tr>
+      <tr><td>कॉन्फ़िग और स्टोरेज</td><td>ConfigMaps, Secrets, PersistentVolumes, PersistentVolumeClaims, StorageClasses</td></tr>
+      <tr><td>एक्सेस नियंत्रण</td><td>ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings</td></tr>
+      <tr><td>क्लस्टर</td><td>Namespaces, Nodes, Events, CustomResourceDefinitions</td></tr>
+    </tbody>
+  </table></div>
+  <h3>तालिकाओं को क्या अलग बनाता है</h3>
+  <ul class="check-list">
+    <li><strong>तत्काल फ़िल्टरिंग</strong> नाम, नेमस्पेस या स्थिति से, और संसाधन प्रकार बदलते समय एक-क्लिक में साफ़ करने की सुविधा।</li>
+    <li>Pods और Nodes के लिए <strong>इनलाइन CPU और मेमोरी स्पार्कलाइन</strong>, जो metrics-server इतिहास से बनाई जाती हैं, और वर्तमान उपयोग, request, limit और प्रतिशत के लिए टूलटिप्स के साथ।</li>
+    <li>जब मेमोरी कंटेनर की limit के 90 प्रतिशत तक पहुँचती है तो <strong>OOM जोखिम अलर्ट</strong>, और जब CPU या मेमोरी requests गायब हों तो <strong>No req</strong> अलर्ट।</li>
+    <li><strong>स्मार्ट कॉलम</strong> जो क्लस्टर के अनुसार ढलते हैं: GPU कॉलम केवल तब दिखाई देते हैं जब GPU नोड्स या पॉड्स मौजूद हों; लागत कॉलम केवल तब दिखाई देते हैं जब Cost Lens सक्षम हो।</li>
+    <li><strong>कीबोर्ड नेविगेशन</strong> एरो कीज़, Home, End, PageUp और PageDown के साथ; इंस्पेक्टर चयनित पंक्ति का अनुसरण करता है, और Esc चयन साफ़ करता है।</li>
+    <li>सॉर्ट कॉलम, सॉर्ट दिशा, कॉलम चौड़ाई और कॉलम क्रम के लिए <strong>स्थायी लेआउट</strong>। Name बाईं ओर पिन रहता है और Age दाईं ओर पिन रहता है।</li>
+    <li><strong>स्टेटस पिल्स और फ़ैमिली-टिंटेड आइकन</strong>, ताकि वर्कलोड, नेटवर्क, स्टोरेज, एक्सेस और क्लस्टर ऑब्जेक्ट्स को एक नज़र में पहचानना आसान हो।</li>
+  </ul>
+  <p>किसी भी पंक्ति पर राइट-क्लिक करके Inspect, View Pod Logs, Restart Rollout, Exec, Port Forward, Scale, Rollback, Cordon, Drain, Edit YAML और Delete जैसी संदर्भ क्रियाएँ करें। एक्शन मेनू read-only और Time-Travel मोड का पालन करता है।</p>
+</section>
+<section id="inspector">
+  <h2>इंस्पेक्टर, YAML, लॉग्स और टेलीमेट्री</h2>
+  <p>किसी संसाधन को चुनने पर दाईं ओर एक इंस्पेक्टर खुलता है जो लाइव क्लस्टर अपडेट के साथ सिंक रहता है। इसमें अलग-अलग कार्यों के लिए केंद्रित टैब होते हैं।</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>सारांश</h3><p>स्थिति, आयु, नेमस्पेस, रीस्टार्ट, लेबल और मुख्य फ़ील्ड एक संक्षिप्त मेटाडेटा दृश्य में। स्पष्ट हॉवर टूलटिप्स वाली केवल-सिंबल क्रियाओं की एक पंक्ति चयनित संसाधन प्रकार के अनुसार ढलती है।</p></article>
+    <article class="card"><h3>YAML</h3><p>पठनीय YAML के रूप में पूरा लाइव ऑब्जेक्ट। GitOps-प्रबंधित संसाधनों के लिए, YAML दृश्य स्वामित्व बैज और एक ड्रिफ़्ट चेतावनी भी दिखाता है जब लाइव ऑब्जेक्ट अपने घोषित स्रोत से भिन्न हो।</p></article>
+    <article class="card"><h3>लॉग्स</h3><p>किसी भी पॉड के लिए कंटेनर लॉग्स, कंटेनर चयनकर्ता, लाइव टेलिंग के लिए Follow टॉगल, लंबे आउटपुट के लिए फ़ुल-साइज़ लॉग दृश्य और मेमोरी में कितना रखा जाता है इस पर सुरक्षित सीमाओं के साथ।</p></article>
+    <article class="card"><h3>टेलीमेट्री</h3><p>चयनित संसाधन तक सीमित Service RED मेट्रिक्स, सीधे पॉड स्क्रैप और OpenTelemetry-शैली की घटनाएँ, Prometheus, Loki/OTel और Direct Metrics के स्रोत संकेतकों के साथ।</p></article>
+  </div>
+  <p>Cilium Hubble उपलब्ध होने पर Pods एक <strong>Flows</strong> टैब भी दिखाते हैं। तब किसी पॉड का निरीक्षण करने पर उसके लाइव नेटवर्क फ़्लोज़ समय, दिशा, स्रोत, गंतव्य, प्रोटोकॉल और पोर्ट, L7 विवरण, निर्णय और ड्रॉप कारण के साथ दिखते हैं।</p>
+</section>
+<section id="actions">
+  <h2>संसाधन क्रियाएँ और रोज़मर्रा के ऑपरेशन</h2>
+  <p>KubeSpark आपको केवल देखने नहीं, बल्कि कार्य करने में मदद करता है। हर क्रिया उस संसाधन से शुरू होती है जिसका आप निरीक्षण कर रहे हैं या जिस पर राइट-क्लिक किया है।</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>क्रिया</th><th>यह क्या करता है</th></tr></thead>
+    <tbody>
+      <tr><td>Scale</td><td>Deployments, StatefulSets, ReplicaSets और अन्य स्केलेबल वर्कलोड्स के लिए रेप्लिका संख्या बदलता है, मान्यता और पुष्टि के साथ।</td></tr>
+      <tr><td>Restart rollout</td><td>Deployments, StatefulSets और DaemonSets के लिए रोलिंग रीस्टार्ट ट्रिगर करता है।</td></tr>
+      <tr><td>Rollback revision</td><td>Deployment को पिछले रोलआउट रिवीज़न पर वापस ले जाता है।</td></tr>
+      <tr><td>Edit YAML</td><td>लाइव ऑब्जेक्ट के लिए मैनिफ़ेस्ट एडिटर खोलता है और API के माध्यम से बदलाव लागू करता है।</td></tr>
+      <tr><td>Exec command</td><td>चल रहे पॉड कंटेनर के अंदर कमांड चलाता है और stdout और stderr को परिणाम पैनल में दिखाता है।</td></tr>
+      <tr><td>Port forward</td><td>डायलॉग के उपयोग के दौरान Kubernetes API server के ज़रिए एक अस्थायी स्थानीय पोर्ट को पॉड या सर्विस से बाइंड करता है।</td></tr>
+      <tr><td>View pod logs</td><td>कंटेनर चयन और वैकल्पिक लाइव फ़ॉलो के साथ लॉग वर्कस्पेस खोलता है।</td></tr>
+      <tr><td>Cordon and uncordon</td><td>नोड को अनशेड्यूलेबल चिह्नित करता है या उसे शेड्यूलिंग में वापस लाता है।</td></tr>
+      <tr><td>Drain node</td><td>पॉड्स को सुरक्षित रूप से निकालता है और निकाले गए पॉड्स, छोड़े गए वर्कलोड्स और किसी भी विफलता की रिपोर्ट करता है।</td></tr>
+      <tr><td>Delete resource</td><td>स्पष्ट पुष्टि के बाद संसाधन हटाता है, जिसमें मल्टी-डॉक्यूमेंट मैनिफ़ेस्ट डिलीशन भी शामिल है।</td></tr>
+    </tbody>
+  </table></div>
+  <p class="callout">हर म्यूटेटिंग क्रिया Read-only mode और Time-Travel Mode का पालन करती है। नए API म्यूटेशन भी server-side dry-run से मान्य किए जाते हैं जहाँ endpoint इसका समर्थन करता है, और कुछ भी बदलने से पहले पुष्टि एक सरल भाषा में सारांश दिखाती है।</p>
+</section>
+<section id="manifests">
+  <h2>मैनिफ़ेस्ट एडिटर और API Catalog</h2>
+  <p><strong>+ Create</strong> से संसाधन बनाएँ या किसी मौजूदा ऑब्जेक्ट को उसके इंस्पेक्टर या पंक्ति मेनू से संपादित करें। एडिटर सामान्य टेक्स्ट के बजाय Kubernetes YAML के लिए बनाया गया है।</p>
+  <ul class="check-list">
+    <li><strong>सिंटैक्स हाइलाइटिंग और लाइन नंबर</strong>, कोड फ़ोल्डिंग और ऑटो-क्लोज़िंग पेयर के साथ।</li>
+    <li>मैपिंग, ब्लॉक स्केलर और सीक्वेंस आइटम के लिए <strong>स्मार्ट इंडेंटेशन</strong>, ताकि पेस्ट किए गए मैनिफ़ेस्ट पठनीय रहें।</li>
+    <li>रूट और नेस्टेड कीज़, संगत kinds, अनुशंसित API versions, Service types, Secret types, restart policies और probe schemes जैसे enum मान, और access modes, RBAC verbs तथा Linux capabilities जैसे list मानों के लिए <strong>Kubernetes-सचेत पूर्णताएँ</strong>।</li>
+    <li><strong>मल्टी-डॉक्यूमेंट मैनिफ़ेस्ट</strong> विभाजित, मान्य और एक-एक करके लागू किए जाते हैं, और API server त्रुटियाँ उनकी सही जगह पर इनलाइन दिखाई जाती हैं।</li>
+    <li><strong>Cmd/Ctrl+Enter से लागू करें</strong>; Ctrl+Space किसी भी कर्सर स्थान पर पूर्णताएँ फिर से खोलता है; Esc पहले पूर्णताएँ बंद करता है, फिर एडिटर।</li>
+  </ul>
+  <p><strong>API Catalog</strong> क्लस्टर द्वारा परोसी जाने वाली हर API प्रकार खोजता है, जिसमें CustomResourceDefinitions भी शामिल हैं। प्रकार ब्राउज़ करें, उन्हें फ़िल्टर करें, नेमस्पेसों में ऑब्जेक्ट्स तक ड्रिल करें, और किसी भी ऑब्जेक्ट को उसी YAML एडिटर में खोलें। कस्टम संसाधन तब भी प्रथम-श्रेणी के नागरिक बन जाते हैं जब वे अंतर्निहित साइडबार में न हों।</p>
+</section>
+<section id="palette">
+  <h2>कमांड पैलेट, सर्च और कीबोर्ड फ़्लो</h2>
+  <p>कमांड पैलेट खोलने के लिए Shift को दो बार टैप करें, या macOS पर Cmd+K तथा Linux और Windows पर Ctrl+K दबाएँ। यह पूरे एप्लिकेशन के लिए एक ही सर्च बॉक्स है।</p>
+  <ul class="check-list">
+    <li>किसी भी अंतर्निहित संसाधन प्रकार, डैशबोर्ड, API कैटलॉग, सेटिंग्स या कनेक्ट क्लस्टर पर सीधे जाएँ।</li>
+    <li>मेन्यू में ढूँढे बिना नेमस्पेस या कॉन्टेक्स्ट बदलें।</li>
+    <li>फ़ज़ी मैचिंग नाम, कीवर्ड या लेबल से प्रविष्टियाँ ढूँढती है; Up और Down से आगे-पीछे जाएँ, Enter से खोलें, Esc से बंद करें।</li>
+    <li>टेबल फ़िल्टर संसाधन सूचियों के ऊपर हमेशा दिखाई देता है और नाम, नेमस्पेस तथा स्थिति को तुरंत खोजता है।</li>
+    <li>हर डायलॉग और ओवरले Esc का समर्थन करता है; मैनिफ़ेस्ट लागू करने के लिए Cmd/Ctrl+Enter का उपयोग होता है; DVR और Cost Lens के वैश्विक शॉर्टकट हैं।</li>
+  </ul>
+</section>
+<section id="contexts">
+  <h2>कॉन्टेक्स्ट, नेमस्पेस और क्लाउड क्लस्टर</h2>
+  <p>KubeSpark आपके मौजूदा kubeconfig का उपयोग करता है और आपसे कभी भी क्रेडेंशियल कहीं अपलोड करने के लिए नहीं कहता। साइडबार में कॉन्टेक्स्ट पिकर हर कॉन्टेक्स्ट को सूचीबद्ध करता है और एक संक्षिप्त प्रोवाइडर बैज दिखाता है।</p>
+  <ul class="check-list">
+    <li><strong>प्रोवाइडर जागरूकता</strong> &mdash; बैज और टूलटिप Amazon EKS, Google GKE, Azure AKS, DigitalOcean DOKS, Oracle OCI, स्थानीय Kubernetes और अन्य प्रोवाइडर में अंतर करते हैं।</li>
+    <li><strong>कनेक्ट क्लस्टर</strong> &mdash; इंस्टॉल किए गए AWS, Google Cloud या Azure CLI के माध्यम से क्लस्टर सूचीबद्ध करता है, या कोई भी kubeconfig पथ (~ विस्तार के साथ) खोलकर सीधे कनेक्ट करता है।</li>
+    <li><strong>Kubeconfig पथ और डिफ़ॉल्ट कॉन्टेक्स्ट</strong> को लॉन्च के बीच याद रखा जा सकता है।</li>
+    <li>साइडबार के ऊपर <strong>नेमस्पेस पिकर</strong> एक नेमस्पेस या All Namespaces के बीच स्विच करता है। सिस्टम नेमस्पेस छिपाए जा सकते हैं।</li>
+    <li><strong>प्रत्येक कॉन्टेक्स्ट के लिए अलग स्थिति</strong>, जिसमें हर क्लस्टर कॉन्टेक्स्ट के लिए अलग स्थानीय DVR इतिहास शामिल है।</li>
+  </ul>
+</section>
+<section id="observability">
+  <h2>कनेक्टेड ऑब्ज़र्वेबिलिटी</h2>
+  <p>KubeSpark Prometheus या Loki के बिना भी काम करता है, लेकिन जब वे मौजूद होते हैं तो Kubernetes API के माध्यम से उन्हें स्वचालित रूप से खोजता और उपयोग करता है। KubeSpark कोई exporter या sidecar इंस्टॉल नहीं करता।</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Prometheus RED मेट्रिक्स</h3><p>Prometheus Service को खोजता है और Application Health तथा Telemetry टैब में चयनित संसाधन के लिए सेवा के अनुसार request rate, error rate और p95 latency दिखाता है।</p></article>
+    <article class="card"><h3>Loki और OpenTelemetry इवेंट</h3><p>Loki को खोजता है और हालिया लॉग रिकॉर्ड को सेवा, severity, pod और trace मेटाडेटा के साथ OpenTelemetry-शैली की इवेंट फ़ीड में सामान्यीकृत करता है।</p></article>
+    <article class="card"><h3>सीधे pod मेट्रिक्स</h3><p>मानक Prometheus scrape annotation से एनोटेट किए गए pods को Kubernetes API metrics proxy के माध्यम से scrape करता है और targets तथा सफल samples का सारांश देता है।</p></article>
+    <article class="card"><h3>Metrics-server</h3><p>CPU और memory गेज, उपयोग रुझान, प्रति-पंक्ति sparklines तथा Top Pods और Node Usage चार्ट को सक्षम बनाता है।</p></article>
+  </div>
+  <p>जब खोज संभव न हो तो सेटिंग्स में स्पष्ट Prometheus या Loki URL कॉन्फ़िगर किए जा सकते हैं। यदि कोई बैकएंड नहीं मिलता, तो डैशबोर्ड बताता है कि कितने स्रोत कनेक्ट हैं और क्या सक्षम करना है।</p>
+</section>
+<section id="dvr">
+  <p class="unique-tag">केवल KubeSpark में</p>
+  <h2>स्थानीय इंसिडेंट DVR और टाइम-ट्रैवल स्क्रबिंग</h2>
+  <p>Kubernetes वर्तमान स्थिति बताने में बहुत अच्छा है और पाँच मिनट पहले क्या हुआ था, यह बताने में बहुत खराब। Incident DVR प्रत्येक क्लस्टर कॉन्टेक्स्ट के लिए एक निरंतर स्थानीय फ़्लाइट रिकॉर्डर है, जो आपके कंप्यूटर पर रहता है और इसके लिए क्लस्टर-साइड घटकों की आवश्यकता नहीं होती।</p>
+  <h3>क्या रिकॉर्ड किया जाता है</h3>
+  <ul class="check-list">
+    <li>Pods, Nodes, Deployments, ReplicaSets, StatefulSets, DaemonSets और HorizontalPodAutoscalers के लाइफ़साइकिल संस्करण, केवल तब संग्रहीत किए जाते हैं जब अर्थपूर्ण फ़ील्ड बदलते हैं।</li>
+    <li>सभी Kubernetes Event ऑब्जेक्ट, Normal, Warning या Critical के रूप में टैग किए गए।</li>
+    <li>प्रत्येक Pod और Node के लिए पाँच सेकंड के टेलीमेट्री सैंपल: CPU millicores, memory bytes, GPU उपयोग, VRAM और अनुमानित प्रति घंटा लागत।</li>
+    <li>रिकॉर्डिंग में अंतराल तब दर्ज होते हैं जब लैपटॉप स्लीप होता है या क्लस्टर कनेक्शन पंद्रह सेकंड से अधिक समय तक टूट जाता है।</li>
+  </ul>
+  <h3>गोपनीयता और शोर नियंत्रण</h3>
+  <ul class="check-list">
+    <li>Secret ऑब्जेक्ट कभी रिकॉर्ड नहीं किए जाते।</li>
+    <li>कंटेनर environment मान हटा दिए जाते हैं; केवल keys और value references रहते हैं।</li>
+    <li>राज्य बदला है या नहीं, यह तय करते समय managed fields, resource version और condition heartbeat timestamps जैसे शोर वाले मेटाडेटा को अनदेखा किया जाता है।</li>
+    <li>रिटेंशन 30 मिनट, 2 घंटे, 6 घंटे या 24 घंटे पर कॉन्फ़िगर किया जा सकता है, डिफ़ॉल्ट 2 घंटे है।</li>
+    <li>प्रति-कॉन्टेक्स्ट डिस्क कैप (64 MB, 250 MB या 1 GB, डिफ़ॉल्ट 250 MB) सबसे पुराने रिकॉर्ड की छँटाई शुरू करती है।</li>
+    <li>यदि डिस्क लेखन विफल होता है, तो रिकॉर्डिंग स्वचालित रूप से रुक जाती है और ब्राउज़िंग बाधित करने के बजाय स्पष्ट डिस्क-त्रुटि pill दिखाती है।</li>
+  </ul>
+  <h3>टाइमलाइन बार</h3>
+  <p>विंडो के निचले भाग में संकुचन योग्य बार रीप्ले के लिए नियंत्रण केंद्र है।</p>
+  <ul class="check-list">
+    <li>क्लस्टर का अनुसरण करते समय हरा <strong>LIVE pill</strong>, जो कैप्चर किए गए समय और आप कितने पीछे हैं इसके साथ एम्बर <strong>REPLAY</strong> pill में बदल जाता है।</li>
+    <li>वर्तमान कॉन्टेक्स्ट के लिए रिकॉर्डिंग <strong>Pause और Resume</strong> करें और एक क्लिक में इतिहास <strong>Clear</strong> करें।</li>
+    <li>सबसे पुराने रिकॉर्ड किए गए क्षण से अब तक का <strong>टाइमलाइन ट्रैक</strong>, जिसमें धारीदार धूसर स्लीप अंतराल, एम्बर Warning टिक्स और OOMKilled, Evicted, CrashLoopBackOff, FailedScheduling तथा NodeNotReady के लिए लंबे लाल Critical टिक्स होते हैं।</li>
+    <li>सारांश के लिए किसी टिक पर होवर करें; प्लेहेड को घटना से पाँच सेकंड पहले स्नैप करने के लिए उस पर क्लिक करें।</li>
+    <li><strong>Prev और Next</strong> घटना मार्करों के बीच कूदते हैं; <strong>Return to Live</strong> लाइव स्थिति फिर शुरू करता है; <strong>Export Snapshot</strong> वर्तमान प्लेहेड के लिए रिडैक्टेड Markdown लिखता है।</li>
+    <li>ट्रैक पर कहीं भी ड्रैग या क्लिक करें, या दस-सेकंड के चरणों के लिए <code>[</code> और <code>]</code> दबाएँ तथा एक मिनट के चरणों के लिए Shift के साथ ब्रैकेट दबाएँ।</li>
+  </ul>
+  <h3>टाइम-ट्रैवल मोड में क्या होता है</h3>
+  <ul class="check-list">
+    <li>मुख्य व्यूपोर्ट को हल्का दो-पिक्सेल एम्बर बॉर्डर मिलता है और शीर्षक में रीप्ले समय शामिल होता है, ताकि ऐतिहासिक स्थिति को लाइव स्थिति से कभी न भ्रमित किया जाए।</li>
+    <li>Pod, Node, Deployment, ReplicaSet, StatefulSet, DaemonSet, HPA और Event टेबल प्लेहेड पर क्लस्टर का पुनर्निर्माण करती हैं, जिनमें ऐसे संसाधन भी शामिल हैं जो बाद में हटा दिए गए हैं।</li>
+    <li>इंस्पेक्टर ऐतिहासिक संसाधन का अनुसरण करता है। Accelerators और Inference रिकॉर्ड किए गए Pods और Nodes को ऐतिहासिक स्नैपशॉट के रूप में रीप्ले करते हैं।</li>
+    <li>Sparklines टाइमलाइन पर चयनित क्षण में एक ऊर्ध्वाधर एम्बर प्लेहेड दिखाती हैं; इतिहास रीप्ले तीस फ़्रेम प्रति सेकंड तक सीमित है और पुरानी क्वेरी रद्द कर दी जाती हैं।</li>
+    <li>हर परिवर्तन करने वाली क्रिया, साथ ही Exec, Port-Forward, Edit YAML और Create, इस संदेश के साथ अवरुद्ध है: Time-Travel Mode में केवल-पठनीय। कार्रवाई करने के लिए 'Return to Live' पर क्लिक करें।</li>
+    <li>लाइव इनफ़ॉर्मर रेंडरिंग तुरंत फिर शुरू करने के लिए Esc या Cmd+L दबाएँ, या Return to Live पर क्लिक करें।</li>
+  </ul>
+  <figure class="doc-shot"><img src="../assets/screenshots/dvr-replay.jpg" alt="KubeSpark टाइम-ट्रैवल मोड pod स्थिति को रीप्ले करता हुआ"><figcaption>एम्बर व्यूपोर्ट बॉर्डर, पुनर्निर्मित pods, रीप्ले pill और छिपी केवल-पठनीय क्रियाओं के साथ टाइम-ट्रैवल मोड।</figcaption></figure>
+</section>
+<section id="finops">
+  <p class="unique-tag">KubeSpark के लिए विशिष्ट</p>
+  <h2>तत्काल लाइव FinOps और Cost Lens</h2>
+  <p>अधिकांश Kubernetes उपयोगकर्ता YAML में CPU, memory और महँगे GPU requests देखते हैं, लेकिन डॉलर प्रभाव कभी नहीं देखते। FinOps Cost Lens पूरे एप्लिकेशन को एक कीस्ट्रोक में लाइव लागत दृश्य में बदल देता है, बिना OpenCost, Kubecost या क्लाउड बिलिंग exports के।</p>
+  <h3>इसे चालू करना</h3>
+  <p>macOS पर <code>Cmd+$</code> दबाएँ या Linux और Windows पर <code>Ctrl+$</code> दबाएँ, या toolbar में डॉलर बटन पर क्लिक करें। एक header pill तुरंत प्रति घंटा और प्रति माह cluster burn, अनुमानित waste और waste प्रतिशत दिखाता है। FinOps Summary Drawer खोलने के लिए pill पर क्लिक करें।</p>
+  <h3>Cost Lens क्या जोड़ता है</h3>
+  <ul class="check-list">
+    <li><strong>Nodes तालिका</strong> &mdash; प्रति घंटा दर, pricing tier (On-Demand, Spot, Custom या Unpriced) और efficiency प्रतिशत। Efficiency 60 प्रतिशत या उससे अधिक पर हरी, 30 से 59 प्रतिशत के बीच एम्बर, और 30 प्रतिशत से नीचे लाल होती है।</li>
+    <li><strong>Pods, Namespaces और Workload तालिकाएँ</strong> &mdash; प्रति घंटा और प्रति माह डॉलर में burn, साथ ही मासिक waste।</li>
+    <li><strong>Accelerators और Inference</strong> &mdash; दृश्य के शीर्ष पर GPU Burn और Idle GPU Waste पट्टी।</li>
+    <li><strong>Header सारांश</strong> &mdash; cluster burn, अनुमानित waste, node spend, pod reservations, active usage, unscheduled slack, idle GPU waste और priced बनाम unpriced node गणनाएँ।</li>
+  </ul>
+  <h3>लागतों की गणना कैसे होती है</h3>
+  <p>Pricing model deterministic और local है। यह एक embedded offline pricing catalog से शुरू होता है, जिसमें AWS EC2, Google Compute Engine, Azure virtual machines और CoreWeave, Lambda, Nebius और RunPod जैसे GPU clouds शामिल हैं।</p>
+  <ol class="steps">
+    <li><strong>नोड की पहचान करें</strong> उसके provider, instance type और region labels से, region गायब होने पर उसे default करते हुए।</li>
+    <li><strong>Capacity type पहचानें</strong> Karpenter, EKS, GKE preemptible/spot और Azure scale-set priority के standard spot labels का उपयोग करके। यदि spot price सूचीबद्ध नहीं है, तो यह on-demand के 35 प्रतिशत पर fallback करता है।</li>
+    <li><strong>प्रति घंटा दर निर्धारित करें।</strong> GCP नोड non-A2/A3/G2 base machines के लिए attached accelerator SKU rates जोड़ते हैं। इसके बाद per-cluster enterprise discount लागू होता है।</li>
+    <li><strong>नोड लागत को unit prices में विभाजित करें।</strong> CPU-only नोड 65 प्रतिशत CPU और 35 प्रतिशत memory उपयोग करते हैं। GPU नोड 80 प्रतिशत GPU, 14 प्रतिशत CPU और 6 प्रतिशत memory उपयोग करते हैं। MIG slices को compute slice count से weighted किया जाता है (1g एक GPU का सातवाँ हिस्सा है, 7g तक); time-sliced GPUs लागत को replicas में बाँटते हैं।</li>
+    <li><strong>Pod लागत attribute करें।</strong> Reserved cost requests का उपयोग करती है; यदि CPU या memory requests गायब हैं, तो live usage को substitute किया जाता है ताकि कोई pod कभी मुफ़्त न दिखे। Active cost live CPU, memory और GPU utilisation का उपयोग करती है। Waste reserved और active cost के बीच का positive अंतर है, साथ में Idle GPU floor भी।</li>
+    <li><strong>Storage जोड़ें और reconcile करें।</strong> Mounted PVCs एक configurable दर पर storage cost जोड़ते हैं। किसी भी pod द्वारा mount न किए गए bound PVCs orphaned storage के रूप में रिपोर्ट किए जाते हैं। Unallocated node capacity cluster unscheduled slack के रूप में दिखाई जाती है ताकि total node spend 100 प्रतिशत पर reconcile हो।</li>
+    <li><strong>मासिक लागत project करें</strong> प्रति माह 730 घंटे का उपयोग करके।</li>
+  </ol>
+  <h3>ईमानदार लोकल प्राइसिंग</h3>
+  <p>Kind, Minikube, bare-metal और अपरिचित instance types को कभी भी मनगढ़ंत AWS prices नहीं दिए जाते। वे <strong>Unpriced (Local/On-Prem)</strong> दिखाते हैं, साथ में Pricing Config का लिंक। आप प्रति vCPU-hour, GiB-hour, GPU-hour और GPU model के लिए custom fallback rates दर्ज कर सकते हैं, या local testing के लिए <strong>Simulate AWS us-east-1</strong> preset का उपयोग कर सकते हैं।</p>
+  <h3>लागत ब्रेकडाउन पॉपओवर</h3>
+  <p>किसी भी cost cell पर क्लिक करके compact breakdown खोलें, जिसमें reserved cost, active cost, waste, idle GPU waste और CPU, memory, GPU और PVC storage में विभाजन हो। Right-sizing hints local DVR से पिछले दो घंटों के samples query करते हैं और peak तथा p95 usage दिखाते हैं, उदाहरण के लिए: <em>अनुरोधित 0.25 vCPU, Peak 0.01 vCPU (2h DVR), P95 0.01 vCPU. 0.25 vCPU पर right-sizing करने से प्रति माह लगभग $10 की बचत होती है।</em></p>
+  <h3>FinOps Summary Drawer</h3>
+  <ul class="check-list">
+    <li>क्षैतिज बार के साथ शीर्ष पाँच सबसे महँगे namespaces।</li>
+    <li>मासिक waste के अनुसार क्रमबद्ध शीर्ष पाँच सबसे अधिक waste वाले workloads, प्रत्येक में workload पर one-click Jump।</li>
+    <li>Orphaned bound PVCs, जो capacity और मासिक storage cost दिखाते हैं।</li>
+    <li>Pricing Config और Refresh बटन।</li>
+    <li>Catalog update तिथि, सक्रिय discount प्रतिशत और 730-घंटे की मासिक परंपरा।</li>
+  </ul>
+  <h3>जब metrics गायब हों</h3>
+  <p>metrics-server या DCGM Exporter के बिना, requests पर आधारित reserved cost फिर भी सटीक होती है। Active cost और waste एक डैश दिखाते हैं, साथ में metrics-server या DCGM install करने का स्पष्टीकरण; KubeSpark कभी usage data मनगढ़ंत नहीं बनाता। जब भी cluster reachable हो, DVR हर पाँच-सेकंड sample के साथ अनुमानित प्रति घंटा लागत फिर भी रिकॉर्ड करता है।</p>
+  <h3>वैकल्पिक catalog refresh</h3>
+  <p>हर सात दिन में एक बार, KubeSpark updates के लिए एक static public list-price catalog जाँच सकता है। इसे Settings में disabled किया जा सकता है। जाँच के दौरान कोई cluster data कभी नहीं भेजा जाता, और network उपलब्ध न होने पर हमेशा embedded offline catalog का उपयोग किया जाता है।</p>
+  <figure class="doc-shot"><img src="../assets/screenshots/finops.jpg" alt="KubeSpark FinOps Cost Lens सारांश ड्रॉअर"><figcaption>FinOps Summary Drawer, जिसमें cluster burn, waste, unscheduled slack, शीर्ष namespaces और सबसे अधिक waste वाले workloads हैं।</figcaption></figure>
+  <figure class="doc-shot"><img src="../assets/screenshots/finops-breakdown.jpg" alt="KubeSpark लागत ब्रेकडाउन पॉपओवर"><figcaption>Cost breakdown popover, जिसमें reserved, active, waste और दो घंटे का DVR right-sizing hint है।</figcaption></figure>
+</section>
+<section id="ai-gpu">
+  <p class="unique-tag">आधुनिक AI infrastructure के लिए निर्मित</p>
+  <h2>GPU, inference और training संचालन</h2>
+  <p>ये views capability-gated हैं: Accelerators और Inference डिफ़ॉल्ट रूप से उपलब्ध हैं और CPU-only clusters पर सहायक empty states दिखाते हैं। Training, data, GitOps, VM और Hubble capabilities तब प्रकट होती हैं जब cluster matching custom resources या services expose करता है। RBAC द्वारा access deny होने पर हर optional module चुपचाप degrade हो जाता है।</p>
+  <h3 id="accelerators">Accelerators और DRA</h3>
+  <p>Accelerators workspace में तीन tabs हैं: Nodes and Topology, Idle Waste और DRA Claims।</p>
+  <ul class="check-list">
+    <li><strong>Discovery</strong> node labels और extended resources से NVIDIA, AMD, Intel और Habana accelerators, MIG profiles और <code>nvidia.com/gpu.replicas</code> time-slicing labels का समर्थन करती है।</li>
+    <li><strong>DRA support</strong> v1, v1beta2 और v1beta1 DeviceClass, ResourceSlice और ResourceClaim objects को resolve करता है, claims को slices और pods से join करता है, और reserved-for जानकारी तथा events का उपयोग करके pending claims का निदान करता है।</li>
+    <li><strong>DCGM telemetry</strong> एक DCGM Exporter pod खोजती है, short timeouts, concurrency cap और backoff के साथ Kubernetes API proxy के माध्यम से उसके metrics scrape करती है, और GPU utilisation, VRAM, temperature और power को nodes और pods पर join करती है।</li>
+    <li><strong>Idle GPU detector</strong> उन pods को flag करता है जिनके GPUs डिफ़ॉल्ट रूप से 15 मिनट तक 5 प्रतिशत से नीचे utilisation पर रहते हैं। दोनों thresholds configurable हैं और background checking वैकल्पिक है।</li>
+    <li><strong>GPU columns</strong> केवल तब Pod और Node तालिकाओं में जोड़े जाते हैं जब GPU data मौजूद हो, जिससे CPU-only clusters साफ़ रहते हैं।</li>
+  </ul>
+  <h3 id="inference">Inference संचालन</h3>
+  <p>Inference view container images, arguments और environment variables से सामान्य model servers खोजता है, साथ ही LeaderWorkerSet, InferencePool, InferenceModel, InferenceObjective, KServe और Ray जैसे CRD-based workloads भी।</p>
+  <ul class="check-list">
+    <li><strong>Engines</strong> स्वचालित रूप से detected: vLLM, SGLang, Triton, TGI और Ollama. Model name, API port, metrics port और tensor/pipeline parallelism जहाँ मौजूद हों वहाँ extracted किए जाते हैं।</li>
+    <li><strong>Live telemetry</strong> KV-cache प्रतिशत, running और waiting requests, token throughput और request throughput को metric variants के आर-पार normalize करती है, और sparklines के लिए bounded history रखती है।</li>
+    <li><strong>Startup tracking</strong> init-container progress logs (download प्रतिशत और progress bars), mounted PVCs और image pull events पढ़ती है ताकि धीमे model starts समझ में आ सकें।</li>
+    <li><strong>Smoke Test</strong> एक अस्थायी local port-forward खोलता है, <code>/v1/models</code> के माध्यम से models list करता है, और या तो time-to-first-token और time-per-output-token metrics के साथ streaming Chat Completions request चलाता है या Embeddings request। drawer बंद करने पर port-forward tear down हो जाता है।</li>
+  </ul>
+  <h3 id="training">Training संचालन</h3>
+  <p>Training view queues और distributed jobs को एक ही स्थान पर लाता है।</p>
+  <ul class="check-list">
+    <li><strong>Kueue</strong> ClusterQueues, LocalQueues और Workloads के लिए quota bars, जिनमें verbatim QuotaReserved reasons और pending jobs के लिए admission checks शामिल हैं।</li>
+    <li><strong>Volcano</strong> queue और PodGroup स्थिति।</li>
+    <li><strong>Logical job grouping</strong> PyTorchJob, TrainJob, RayJob और RayCluster, JobSet और Indexed Jobs के लिए, rank-0 या head pod पहचान, GPU totals और replica elaboration के साथ।</li>
+    <li><strong>Rank Logs</strong> split view rank-0 logs को pin करता है और प्राथमिकता वाले failing worker logs में से अधिकतम सोलह को multiplex करता है, साथ में error-filter toggle और प्रति pane 10,000-line की सीमा।</li>
+  </ul>
+</section>
+<section id="cloud-native">
+  <h2>डेटाबेस, स्ट्रीमिंग, GitOps, वर्चुअल मशीनें और नेटवर्क फ़्लो</h2>
+  <p>प्लेटफ़ॉर्म टीमें पॉड्स से कहीं अधिक चलाती हैं। KubeSpark में लोकप्रिय क्लाउड-नेटिव प्रोजेक्ट्स के लिए केंद्रित व्यू शामिल हैं। AI मॉड्यूल की तरह, ये केवल तब दिखते हैं जब क्लस्टर क्षमता मौजूद हो।</p>
+  <h3 id="databases">डेटा और स्ट्रीमिंग</h3>
+  <ul class="check-list">
+    <li><strong>CloudNativePG</strong> &mdash; क्लस्टर और बैकअप स्वास्थ्य, प्राइमरी और रेप्लिका रोल बैज, और dry-run वैलिडेशन के साथ पुष्टि-आधारित On-demand Backup तथा Reload Config क्रियाएँ।</li>
+    <li><strong>Strimzi Kafka</strong> &mdash; Kafka, NodePool और Topic की तैयारी, कंट्रोलर और ब्रोकर रोल, और टॉपिक्स के लिए ISR स्वास्थ्य।</li>
+    <li><strong>Valkey and Redis</strong> &mdash; डेटाबेस पॉड्स का पता लगाता है और क्लस्टर स्वास्थ्य के साथ प्राइमरी व रेप्लिका रोल दिखाता है।</li>
+  </ul>
+  <h3 id="gitops">ArgoCD और Flux के साथ GitOps</h3>
+  <ul class="check-list">
+    <li>इंस्पेक्टर में ओनरशिप बैज उन संसाधनों की पहचान करते हैं जो ArgoCD tracking IDs या instance labels और Flux Kustomization या HelmRelease labels द्वारा प्रबंधित हैं।</li>
+    <li>YAML टैब और मैनिफ़ेस्ट एडिटर एक स्थायी Drift Guard बैनर दिखाते हैं जब लाइव ऑब्जेक्ट अपने घोषित GitOps स्रोत से भिन्न होता है।</li>
+    <li>पुष्टि किए गए Flux reconcile और ArgoCD hard refresh क्रियाएँ सीधे ड्रिफ्ट बैनर से उपलब्ध हैं, read-only और dry-run सुरक्षा का सम्मान करते हुए।</li>
+  </ul>
+  <h3 id="kubevirt">KubeVirt वर्चुअल मशीनें</h3>
+  <ul class="check-list">
+    <li>संयुक्त वर्चुअल मशीन और इंस्टेंस इन्वेंटरी, जिसमें प्रिंट करने योग्य स्थिति, vCPU, मेमोरी, नोड, IP पता और गेस्ट ऑपरेटिंग सिस्टम शामिल हैं।</li>
+    <li>पुष्टि-आधारित लाइफ़साइकिल क्रियाएँ: start, stop, restart, pause, unpause और live migrate।</li>
+    <li>अस्थायी WebSocket कनेक्शन पर सीरियल कंसोल स्ट्रीम और Open in System VNC Viewer क्रिया के साथ एक लोकल VNC ब्रिज।</li>
+  </ul>
+  <h3 id="hubble">Cilium Hubble नेटवर्क फ़्लो</h3>
+  <ul class="check-list">
+    <li>Cilium मौजूद होने पर Hubble Relay Service का पता लगाता है और अस्थायी लोकल पोर्ट-फ़ॉरवर्ड के माध्यम से लाइव फ़्लो स्ट्रीम करता है।</li>
+    <li>पॉड इंस्पेक्टर का <strong>Flows</strong> टैब समय, दिशा, स्रोत, गंतव्य, प्रोटोकॉल और पोर्ट, L7 विवरण, verdict और drop reason दिखाता है।</li>
+    <li>5,000 हाल के फ़्लो तक रखता है और क्लाइंट-साइड Dropped-only फ़िल्टर शामिल है। टैब छोड़ने पर स्ट्रीम रुक जाती है और पोर्ट-फ़ॉरवर्ड बंद हो जाता है।</li>
+  </ul>
+</section>
+<section id="safety">
+  <h2>रीड-ओनली मोड, dry-run और पुष्टियाँ</h2>
+  <p>KubeSpark क्लस्टर परिवर्तनों के प्रति जानबूझकर सतर्क है।</p>
+  <ul class="check-list">
+    <li><strong>रीड-ओनली मोड</strong> Settings में पूरे एप्लिकेशन में हर म्यूटेशन को लॉक करता है, delete और scale से लेकर exec, port-forward और manifest apply तक।</li>
+    <li><strong>Time-Travel लॉक</strong> हर उस क्रिया को अवरुद्ध करता है जो इतिहास रीप्ले करते समय लाइव स्थिति बदल सकती है।</li>
+    <li><strong>पहले dry-run</strong>: नए API म्यूटेशन सर्वर के विरुद्ध dry-run के साथ चलते हैं जहाँ समर्थित हो, और लाइव अनुरोध से पहले मानव-पठनीय पुष्टि में परिणाम दिखाते हैं।</li>
+    <li><strong>स्पष्ट पुष्टियाँ</strong> विनाशकारी क्रियाओं के लिए, क्या बदलेगा इसके सारांश और API द्वारा अनुरोध अस्वीकार होने पर इनलाइन त्रुटि रिपोर्टिंग के साथ।</li>
+    <li><strong>न्यूनतम आश्चर्य</strong>: मैनिफ़ेस्ट डिलीशन जैसी द्वितीयक पुष्टियाँ अलग हैं और गलती से ट्रिगर नहीं हो सकतीं।</li>
+  </ul>
+</section>
+<section id="themes">
+  <h2>थीम्स, सेटिंग्स और पर्सनलाइज़ेशन</h2>
+  <p>KubeSpark सत्रह सावधानी से ट्यून की गई थीम्स के साथ आता है: सात लाइट और दस डार्क, साथ ही विशेष रूप से बनाए गए कम्फ़र्ट और हाई-कॉन्ट्रास्ट पैलेट। Settings से लाइव स्विच करें या टूलबार थीम बटन से साइकल करें।</p>
+  <div class="theme-grid">
+    <div><strong>Dark</strong><span>डिफ़ॉल्ट स्लेट और हरा एक्सेंट</span></div>
+    <div><strong>Tokyo Night</strong><span>गहरा नेवी नीले एक्सेंट के साथ</span></div>
+    <div><strong>Catppuccin Mocha</strong><span>सॉफ़्ट मॉव डार्क</span></div>
+    <div><strong>Dracula</strong><span>बैंगनी-रंगीन डार्क</span></div>
+    <div><strong>Nord</strong><span>आर्कटिक नीला-स्लेटी</span></div>
+    <div><strong>Twilight Slate</strong><span>सॉफ़्ट नीला-स्लेटी कम्फ़र्ट डार्क</span></div>
+    <div><strong>Cinder</strong><span>गर्म चारकोल एम्बर के साथ</span></div>
+    <div><strong>High Contrast</strong><span>अधिकतम पठनीयता, पीला एक्सेंट</span></div>
+    <div><strong>High Contrast Blue</strong><span>नेवी-ब्लैक आकाशीय एक्सेंट के साथ</span></div>
+    <div><strong>Ember Contrast</strong><span>गर्म हाई-कॉन्ट्रास्ट डार्क</span></div>
+    <div><strong>Light</strong><span>एलाबास्टर लाइट हरे एक्सेंट के साथ</span></div>
+    <div><strong>Parchment</strong><span>गर्म कागज़ कम्फ़र्ट लाइट</span></div>
+    <div><strong>Sage Mist</strong><span>डीसैचुरेटेड हरा-स्लेटी लाइट</span></div>
+    <div><strong>Catppuccin Latte</strong><span>सॉफ़्ट गर्म लाइट मॉव के साथ</span></div>
+    <div><strong>Solarized Light</strong><span>गर्म क्रीम और टील</span></div>
+    <div><strong>GitHub Light</strong><span>क्रिस्प सफ़ेद और Primer नीला</span></div>
+    <div><strong>High Contrast Light</strong><span>शुद्ध सफ़ेद इलेक्ट्रिक नीले के साथ</span></div>
+  </div>
+  <p>Settings साइडबार की पारदर्शिता और आइकन, साइडबार की चौड़ाई, सिस्टम नेमस्पेस, ऑटो-रिफ़्रेश अंतराल, टेलीमेट्री डिस्कवरी और स्क्रैपिंग, टेलीमेट्री रिफ़्रेश, DVR सक्षम/रिटेंशन/डिस्क कैप, FinOps छूट/कैटलॉग रिफ़्रेश/फ़ॉलबैक दरें, एडिटर प्राथमिकताएँ और विंडो व्यवहार को भी नियंत्रित करती हैं। सब कुछ स्वचालित रूप से सहेजा जाता है, और Reset to Defaults हर प्राथमिकता को पुनर्स्थापित करता है।</p>
+  <p>डिज़ाइन में एक संकुचनशील 52-पिक्सेल आइकन रेल, केंद्रित macOS ट्रैफ़िक लाइट्स वाला 44-पिक्सेल नेटिव टाइटल बार, एक स्थायी कनेक्शन और क्रिया फ़ुटर, केवल-प्रतीक नियंत्रणों पर वर्णनात्मक टूलटिप्स और पूरे एप्लिकेशन में कीबोर्ड एक्सेस शामिल हैं।</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="KubeSpark आइकन"><span class="word">Kube<span>Spark</span><small>Kubernetes क्लाइंट</small></span></a>
+      <p>लोकल टाइम-ट्रैवल, लाइव लागत दृश्यता और GPU/AI वर्कफ़्लो के साथ एक तेज़, नेटिव Kubernetes डेस्कटॉप क्लाइंट। आपके क्लस्टर में शून्य एजेंट।</p>
+    </div>
+    <div class="footer-col"><h3>उत्पाद</h3><a href="../features.html">फ़ीचर्स</a><a href="../features.html#dvr">Incident DVR</a><a href="../features.html#finops">FinOps Cost Lens</a><a href="../features.html#ai-gpu">AI और GPU</a><a href="../features.html#cloud-native">क्लाउड-नेटिव प्लेटफ़ॉर्म</a></div>
+    <div class="footer-col"><h3>शुरुआत करें</h3><a href="../installation.html">इंस्टॉलेशन</a><a href="../configuration.html">कॉन्फ़िगरेशन</a><a href="../architecture.html">आर्किटेक्चर और डिज़ाइन</a><a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">रिलीज़</a></div>
+    <div class="footer-col"><h3>प्रोजेक्ट</h3><a href="https://github.com/AnuragAmbuj/kubespark" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/AnuragAmbuj/kubespark/issues" target="_blank" rel="noopener">इश्यूज़</a><a href="https://github.com/AnuragAmbuj/kubespark/blob/master/LICENSE" target="_blank" rel="noopener">MIT लाइसेंस</a></div>
+  </div>
+  <div class="container footer-bottom">
+    <span>&copy; 2026 KubeSpark. एक ओपन-सोर्स डेस्कटॉप एप्लिकेशन के रूप में बनाया गया।</span>
+    <nav class="lang-switch" aria-label="भाषा">
+    <a href="../features.html" hreflang="en" lang="en">English</a>
+    <a href="features.html" hreflang="hi" lang="hi" aria-current="true">हिन्दी</a>
+    <a href="../kn/features.html" hreflang="kn" lang="kn">ಕನ್ನಡ</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
