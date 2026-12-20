@@ -158,6 +158,14 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Cilium Hubble**: `hubble-relay` discovery, vendored `observer.Observer/GetFlows` proto/prost definitions, gRPC streaming over an ephemeral port-forward; Pod inspector **Flows** tab with time/direction/source/destination/proto-port/L7/verdict/drop-reason columns, 5,000-flow buffer and client-side DROPPED filter; leaving the tab cancels the stream and drops the forward.
 - **Read-only lock** in Settings > Kubernetes blocks mutating actions; existing mutating paths guard at execution, new API mutations run server-side dry-run and present an action summary confirmation before live execution.
 
+### Local Incident DVR & Instant Live FinOps
+- **DVR storage** — per-context SQLite WAL at `{app_data_dir}/kubespark/dvr/{sha256(context)[0..16]}.sqlite` with `resource_versions` temporal intervals, `dvr_events`, `metric_samples` and `recording_gaps`; single dedicated writer thread fed by a bounded 2048-item channel batching 250 items or 1000ms into one transaction; separate read-only pool; noise stripping (managedFields/resourceVersion/lastHeartbeatTime), Secret omission and env value redaction before xxHash64 dedupe and zstd compression; 15s gap detector closes open versions; 60s pruner evicts by retention and disk cap with WAL checkpoint/VACUUM.
+- **DVR bar** — 36px collapsible bottom bar: green LIVE pill / amber REPLAY timestamp-offset pill, Pause/Resume, Clear, DVR Paused (Disk Error) status, canvas timeline with hatched sleep gaps, amber Warning ticks and tall red Critical ticks (hover summary, click snaps to tick−5s), Prev/Next incident, Return to Live, redacted Markdown Export Snapshot, and collapse toggle. Scrubbing is throttled to 30Hz with monotonic sequence cancellation; playhead is drawn on the track and as an amber cursor on table sparklines.
+- **Time-Travel Mode** — 2px amber viewport border, `· REPLAY HH:MM:SS` title suffix, reconstructed Pods/Nodes/Deployments/StatefulSets/DaemonSets/ReplicaSets/HPAs/Events tables (including deleted resources) and inspector, replay snapshot for Accelerators/Inference resources, and a global read-only safety lock with the exact tooltip `Read-only in Time-Travel Mode. Click 'Return to Live' to act.` (row context menu mutating actions are hidden; backend guards cover every mutation, Exec, Port-Forward, Edit YAML and Create).
+- **FinOps Cost Lens** — `⌘$` or toolbar `$` toggle; header burn pill; dynamic DataTable columns: Nodes (Rate, Pricing Tier, Efficiency) and Pods/Namespaces/Workloads (Burn, Waste); GPU Burn/Idle GPU Waste strip in Accelerators/Inference; clickable cost cells open the Reserved/Active/Waste breakdown popover with CPU/RAM/GPU/PVC split, idle GPU waste and 2-hour DVR Peak/P95 right-sizing hint; header pill opens the FinOps Summary Drawer (cluster stats, Top 5 namespaces bars, Top 5 waste workloads with Jump, Orphaned Bound PVCs, Pricing Config, Refresh).
+- **Pricing engine** — embedded zstd catalog with AWS/GCP/Azure/GPU-cloud entries; provider detection via providerID/labels; spot label detection; GCP attached GPU rate addition; 35% spot fallback; per-cluster discount; CPU-only 0.65/0.35 and GPU 0.80/0.14/0.06 component split; MIG slice 1/7 weights; time-slicing replicas; requests-based Reserved cost, live-usage Active cost, Waste with idle GPU floor; no-requests live fallback; 730h monthly projection; PVC storage + orphaned bound PVC detection; unallocated node slack reconciliation; bare-metal/Kind Unpriced state with custom fallback unit-rate steppers and AWS simulation preset.
+- **Settings sections** — Incident DVR (enable, retention 30m/2h/6h/24h, disk cap 64MB/250MB/1GB) and FinOps & Pricing (weekly catalog refresh, EDP discount presets, fallback CPU/RAM/GPU/PVC rates, presets) with live save and immediate watcher reload.
+
 ### Detail Panel (Inspector)
 - Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**
 - **Summary**: Metadata K/V, status badge, age, restarts (pods), compact symbol action row (each with a hover tooltip naming the action and what it does)
@@ -186,7 +194,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - `↑/↓` navigate, `↵` run, `Esc` close
 
 ### Settings Panel (`⌘,` / `Ctrl+,`)
-- Tabs: Appearance, Kubernetes, Observability, Editor, Window
+- Single scrollable panel with Theme, Sidebar & Window, Kubernetes, Observability, Incident DVR and FinOps & Pricing sections
 - Live theme switching (17 themes, including seven light palettes and eye-comfort options), glassmorphism toggles/sliders
 - Auto-refresh interval, watch mode, system namespaces, and a read-only Kubeconfig & Context summary with a hint to Connect Cluster
 - Prometheus/Loki auto-discovery + explicit URL overrides

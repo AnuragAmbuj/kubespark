@@ -60,6 +60,8 @@
           <a href="#metrics">Inline Metrics Sparklines</a>
           <a href="#browser">Resource Browser</a>
           <a href="#platform">AI, GPU &amp; Platform Modules</a>
+          <a href="#dvr">Incident DVR &amp; Time-Travel</a>
+          <a href="#finops">FinOps $ Cost Lens</a>
           <a href="#inspector">Inspector &amp; Logs</a>
           <a href="#actions">Admin Operations</a>
           <a href="#manifests">Manifest Editing</a>
@@ -138,6 +140,35 @@
           </ul>
           <p><strong>Read-only mode</strong> in Settings blocks mutating actions. New API mutations run server-side <code>?dryRun=All</code> first and present a human-readable summary in the confirmation modal before the live request.</p>
 
+          <h2 id="dvr">Local Incident DVR &amp; Time-Travel</h2>
+          <p>KubeSpark keeps a rolling local flight recorder for every cluster context — no DaemonSets, no cluster-side storage, no external backend. A dedicated writer thread persists resource lifecycle versions (Pods, Nodes, Deployments, ReplicaSets, StatefulSets, DaemonSets, HPAs), all Kubernetes Events and 5-second CPU/RAM/GPU/cost telemetry into an embedded SQLite WAL database at <code>{app_data_dir}/kubespark/dvr/{sha256(context)[0..16]}.sqlite</code> with <code>PRAGMA journal_mode=WAL</code>, <code>synchronous=NORMAL</code>, <code>temp_store=MEMORY</code> and a 16MB cache.</p>
+          <ul>
+            <li><strong>Redaction by construction</strong> — v1/Secret objects are never recorded; container <code>env[].value</code> literals are stripped while keeping keys and <code>valueFrom</code>. <code>managedFields</code>, <code>resourceVersion</code> and <code>conditions[].lastHeartbeatTime</code> are stripped before xxHash64 dedupe, so only meaningful state changes create new compact zstd-compressed versions.</li>
+            <li><strong>Temporal validity intervals</strong> — rows carry <code>[valid_from_ms, valid_to_ms)</code> instead of fragile delta chains. Scrubbing to <em>T</em> reconstructs the cluster exactly as it was, including pods that were OOMKilled and deleted minutes before you opened your laptop.</li>
+            <li><strong>Retention, disk budget and sleep gaps</strong> — default 2-hour window (30m / 2h / 6h / 24h) and 250 MB per-context cap; a 60-second pruner evicts expired/oldest records and checkpoints the WAL. Wall-clock jumps over 15 seconds (laptop sleep or disconnect) create hatched <code>recording_gaps</code> and close open versions rather than claiming stale state.</li>
+            <li><strong>DVR Timeline Bar</strong> — a 36px collapsible bar at the bottom shows LIVE green / amber REPLAY time-offset pills, Pause/Resume, Clear, hatched gray gaps, amber Warning ticks and tall red Critical ticks (OOMKilled, Evicted, CrashLoopBackOff, FailedScheduling, NodeNotReady). Hover a tick for its summary or click it to snap five seconds before the incident.</li>
+            <li><strong>Scrubbing</strong> — click or drag anywhere on the track (30Hz throttled with stale-query cancellation), press <code>[</code> / <code>]</code> for 10s steps (Shift for 1m), or use <kbd>◀ Prev</kbd> / <kbd>Next ▶</kbd>. Entering replay adds a 2px amber viewport border, a <code>· REPLAY HH:MM:SS</code> title suffix and a playhead on the timeline and row sparklines.</li>
+            <li><strong>Read-only safety lock</strong> — Time-Travel Mode disables Delete, Restart, Scale, Edit YAML, Exec, Port-Forward, Create and every other mutating action with the exact tooltip <em>Read-only in Time-Travel Mode. Click 'Return to Live' to act.</em> Return to Live with <kbd>Return to Live</kbd>, <code>Esc</code> or <code>⌘L</code>.</li>
+            <li><strong>Export Snapshot</strong> — writes the redacted state at the playhead as Markdown to <code>dvr/exports/snapshot-&lt;UTC&gt;.md</code>. Disk write errors auto-pause the recorder and show a single amber <em>DVR Paused (Disk Error)</em> pill without interrupting live browsing.</li>
+          </ul>
+          <img class="doc-shot" src="assets/screenshots/dvr-replay.jpg" alt="Time-Travel replay showing the amber REPLAY border, pod table reconstructed at the playhead and DVR timeline">
+          <p class="cap">Time-Travel Mode — Pods and Events reconstructed at the playhead, two-decimal amber viewport border, REPLAY pill with offset, and read-only actions hidden</p>
+
+          <h2 id="finops">Instant Live FinOps — $ Cost Lens</h2>
+          <p>Press <code>⌘$</code> (or click the <code>$</code> toolbar button) to overlay real-time hourly and monthly cost across KubeSpark with zero cluster-side agents. Pricing is resolved locally from a compressed embedded catalog (<code>assets/pricing_catalog.json.zst</code>, under the 300 KB budget) covering AWS EC2, GCP Compute Engine, Azure VMs and CoreWeave, Lambda, Nebius and RunPod GPU rates, with an optional weekly static-manifest refresh that never sends cluster data outbound.</p>
+          <ul>
+            <li><strong>Header burn pill</strong> — <em>Cluster Burn: $/hr (~$/mo) | Est. Waste: $/mo (%)</em>; click it to open the FinOps Summary Drawer with cluster spend stats, Top 5 Most Expensive Namespaces bars, Top 5 Highest-Waste Workloads with one-click <strong>Jump</strong>, Orphaned Bound PVCs, Pricing Config and Refresh.</li>
+            <li><strong>Inline cost columns</strong> — Nodes gain <em>Rate</em>, <em>Pricing Tier</em> (On-Demand / Spot / Custom / Unpriced) and <em>Efficiency %</em> (green ≥60%, amber 30–59%, red &lt;30%); Pods, Namespaces and workload tables gain <em>Burn ($/hr | $/mo)</em> and <em>Waste ($/mo)</em>. Accelerators and Inference show a GPU Burn / Idle GPU Waste strip.</li>
+            <li><strong>Deterministic attribution</strong> — provider and instance detection from <code>providerID</code> and labels, spot detection across Karpenter/EKS/GKE/Azure labels, GCP attached GPU SKU addition, 35% spot fallback, per-cluster EDP discount, CPU-only 65/35 and GPU 80/14/6 component split, MIG <code>1g…7g</code> slice weights, time-slicing <code>nvidia.com/gpu.replicas</code>, requests-based Reserved cost, live-usage Active cost, Waste with an Idle GPU floor, no-requests live fallback, 730 hrs/month projection, PVC storage cost, orphaned bound PVC detection and unscheduled node slack so cluster spend reconciles 100%.</li>
+            <li><strong>Breakdown popover</strong> — click any <code>$</code> cell to inspect Reserved / Active / Waste, CPU + RAM + GPU + PVC split and Idle GPU waste. Right-sizing hints query the DVR's local 2-hour <code>metric_samples</code> for Peak/P95 usage, for example <em>Requested 0.25 vCPU, Peak 0.01 vCPU (2h DVR), P95 0.01 vCPU. Right-sizing to 0.25 vCPU…</em></li>
+            <li><strong>Honest local pricing</strong> — Kind, Minikube and on-prem bare-metal nodes are never given invented AWS prices. They show <strong>Unpriced (Local/On-Prem)</strong> with a one-click <strong>Simulate AWS us-east-1 rates</strong> preset or custom fallback $/vCPU-hr, $/GiB-hr, $/GPU-hr and PVC storage rates in Settings → FinOps &amp; Pricing.</li>
+            <li><strong>Missing metrics</strong> — without metrics-server or DCGM Exporter, Reserved cost still computes exactly from requests; Active/Waste show <code>—</code> with a hint to install metrics-server / DCGM.</li>
+          </ul>
+          <img class="doc-shot" src="assets/screenshots/finops.jpg" alt="FinOps Cost Lens header burn pill and summary drawer with namespace bars and waste workloads">
+          <p class="cap">FinOps Summary Drawer — cluster burn, waste, unscheduled slack, top namespaces, highest-waste workloads and pricing config</p>
+          <img class="doc-shot" src="assets/screenshots/finops-breakdown.jpg" alt="Cost breakdown popover over the Pods table showing reserved, active, waste split and DVR right-sizing hint">
+          <p class="cap">Cost breakdown popover — reserved/active/waste, CPU/RAM/GPU/PVC split, unpriced state and DVR-backed P95 right-sizing hint</p>
+
           <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
           <p>Selecting any row opens a right-hand inspector with four tabs:</p>
           <ul>
@@ -213,8 +244,10 @@
           <ul>
             <li><strong>Theme</strong> — all seventeen palettes (seven light, ten dark) with live preview swatches.</li>
             <li><strong>Sidebar &amp; Window</strong> — Translucent Sidebar (macOS vibrancy-style glass) and Sidebar Icons toggles.</li>
-            <li><strong>Kubernetes</strong> — Show System Namespaces and Auto-Refresh Interval (<em>Off / 5s / 15s / 30s / 60s</em>).</li>
+            <li><strong>Kubernetes</strong> — Show System Namespaces, Read-only mode, Background GPU idle watcher and Auto-Refresh Interval (<em>Off / 5s / 15s / 30s / 60s</em>).</li>
             <li><strong>Observability</strong> — Discover Telemetry Backends, Direct Pod Metrics, Telemetry Refresh (<em>Off / 5s / 10s / 30s / 60s</em>) and backend override status.</li>
+            <li><strong>Incident DVR</strong> — enable/disable local recording, retention window (<em>30m / 2h / 6h / 24h</em>) and per-context disk cap (<em>64 MB / 250 MB / 1 GB</em>).</li>
+            <li><strong>FinOps &amp; Pricing</strong> — weekly catalog refresh, global EDP discount presets (0–30%), fallback CPU/RAM/GPU/PVC unit-rate steppers, Simulate AWS us-east-1 and Clear custom presets, plus catalog update status.</li>
           </ul>
           <p>Changes save automatically. Editor and window preferences (font families and sizes, syntax highlighting, line numbers, word wrap, tab size, validation, window state, traffic light visibility, transparent titlebar and more) live in <code>settings.json</code>; see <a href="configuration.html#schema">Configuration</a> for the full schema.</p>
           <ul>
@@ -228,6 +261,8 @@
           <p class="cap">Settings — themes, sidebar options, Kubernetes preferences and observability controls</p>
           <img class="doc-shot" src="assets/screenshots/settings-observability.jpg" alt="Settings Observability section">
           <p class="cap">Observability section with discovery, direct pod metrics and telemetry refresh controls</p>
+          <img class="doc-shot" src="assets/screenshots/settings-dvr-finops.jpg" alt="Settings Incident DVR and FinOps pricing sections">
+          <p class="cap">Incident DVR and FinOps &amp; Pricing settings — retention, disk cap, catalog refresh, EDP discount and fallback unit rates</p>
           <img class="doc-shot" src="assets/screenshots/collapsed.jpg" alt="Collapsed sidebar rail">
           <p class="cap">The sidebar collapses into a compact icon rail; every resource kind keeps its bold, family-tinted icon</p>
 
@@ -332,6 +367,22 @@
             <figure class="plate">
               <a href="assets/screenshots/pods-context.jpg"><img src="assets/screenshots/pods-context.jpg" alt="Resource row context menu"></a>
               <figcaption class="cap"><span class="plate-no">Plate 25</span><span><strong>Row context menu</strong> — inspect, logs, exec, port-forward, Edit YAML and delete from any row</span></figcaption>
+            </figure>
+            <figure class="plate wide">
+              <a href="assets/screenshots/dvr-replay.jpg"><img src="assets/screenshots/dvr-replay.jpg" alt="Incident DVR Time-Travel replay"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 26</span><span><strong>Incident DVR</strong> — time-travel replay with reconstructed pod state, incident timeline and read-only lock</span></figcaption>
+            </figure>
+            <figure class="plate wide">
+              <a href="assets/screenshots/finops.jpg"><img src="assets/screenshots/finops.jpg" alt="FinOps Cost Lens Summary Drawer"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 27</span><span><strong>FinOps Summary Drawer</strong> — cluster burn, waste, slack, top namespaces and highest-waste workloads</span></figcaption>
+            </figure>
+            <figure class="plate wide">
+              <a href="assets/screenshots/finops-breakdown.jpg"><img src="assets/screenshots/finops-breakdown.jpg" alt="FinOps cost breakdown popover"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 28</span><span><strong>Cost breakdown</strong> — reserved/active/waste, CPU/RAM/GPU/PVC split and DVR P95 right-sizing hint</span></figcaption>
+            </figure>
+            <figure class="plate wide">
+              <a href="assets/screenshots/settings-dvr-finops.jpg"><img src="assets/screenshots/settings-dvr-finops.jpg" alt="Incident DVR and FinOps settings"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 29</span><span><strong>DVR &amp; FinOps settings</strong> — retention, disk cap, EDP discount, custom fallback rates and presets</span></figcaption>
             </figure>
           </div>
         </div>

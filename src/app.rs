@@ -1,4 +1,5 @@
 use crate::core::capabilities::{CapabilityRegistry, ClusterCapabilities};
+use crate::core::dvr::{now_ms, DvrEvent, DvrHandle, DvrReader, DvrStatus, MetricSample};
 use crate::modules::extensions::databases::{
     cnpg_backup_manifest, cnpg_reload_patch, CnpgClusterInfo,
 };
@@ -12,14 +13,18 @@ use crate::modules::extensions::kubevirt::{
     connect_serial_console, start_vnc_bridge, vm_action_request, VirtualMachineInfo, VmAction,
     VncBridgeGuard,
 };
+use crate::modules::finops::{
+    collect_finops_snapshot, FinOpsEngine, FinOpsSnapshot, PodCost, PricingCatalog, WorkloadCost,
+};
+use crate::modules::gpu::waste::{IdleGpuDetector, WasteConfig};
 use crate::modules::inference::detector::InferenceWorkload;
 use crate::modules::inference::smoke_test::{
     open_smoke_session, run_chat_smoke_test, run_embeddings_smoke_test, SmokeTestResult,
     SmokeTestSession,
 };
 use crate::modules::snapshot::{
-    collect_gpu_table_snapshot, fetch_gitops_index, ExtensionCollector, ExtensionSnapshot,
-    ExtensionViewKind, GpuTableSnapshot,
+    collect_gpu_table_snapshot, fetch_gitops_index, replay_extension_snapshot, ExtensionCollector,
+    ExtensionSnapshot, ExtensionViewKind, GpuTableSnapshot,
 };
 use crate::modules::training::grouping::TrainingJobGroup;
 use crate::modules::training::rank_logs::{
@@ -51,11 +56,12 @@ use crate::observability::ObservabilitySnapshot;
 use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
-use crate::settings::{ResourceTableSort, SortDirection};
+use crate::settings::{DvrSettings, ResourceTableSort, SortDirection};
 use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
 use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
 use crate::ui::dashboard::{UsageSample, MAX_USAGE_SAMPLES};
 use crate::ui::detail_view::AdminAction;
+use crate::ui::dvr_bar::{DvrBarActions, DvrBarView};
 use crate::ui::resource_list::{
     push_row_sample, AdminCallback, NodeRowMetrics, PodRowMetrics, ResourceCallback, ResourceKey,
     ResourceRowMetrics, ResourceTableActions, ResourceTableDelegate, RowSample, SortChangeHandler,
@@ -70,6 +76,8 @@ pub const TITLEBAR_HEIGHT: Pixels = px(44.0);
 /// macOS traffic-light inset that vertically centers the 14px native buttons
 /// inside the 44px title bar: (44 - 14) / 2 = 15.
 pub const TRAFFIC_LIGHT_Y: Pixels = px(15.0);
+
+type DvrGpuMap = Arc<std::sync::RwLock<std::collections::HashMap<String, (f64, Option<i64>)>>>;
 
 pub struct KubeSparkApp {
     kube_client: Arc<KubeClient>,
@@ -146,6 +154,33 @@ pub struct KubeSparkApp {
     smoke_prompt_input: Entity<InputState>,
     background_gpu_task: Option<Task<()>>,
     gpu_table_snapshot: GpuTableSnapshot,
+    // Local Incident DVR state
+    dvr: Option<DvrHandle>,
+    dvr_reader: Option<DvrReader>,
+    dvr_tasks: Vec<Task<()>>,
+    dvr_timeline_task: Option<Task<()>>,
+    dvr_oldest_ms: Option<i64>,
+    dvr_newest_ms: Option<i64>,
+    dvr_incidents: Vec<DvrEvent>,
+    dvr_gaps: Vec<(i64, i64)>,
+    dvr_time_travel_ms: Option<i64>,
+    dvr_replay_resources: Vec<ResourceItem>,
+    dvr_replay_extension: Option<ExtensionSnapshot>,
+    dvr_scrub_seq: u64,
+    dvr_last_scrub_at: Option<std::time::Instant>,
+    dvr_bar_collapsed: bool,
+    dvr_export_message: Option<(String, bool)>,
+    dvr_gpu_map: DvrGpuMap,
+    dvr_config: Option<DvrSettings>,
+    // Instant Live FinOps ($ Cost Lens)
+    finops_enabled: bool,
+    finops_snapshot: Arc<FinOpsSnapshot>,
+    finops_loading: bool,
+    finops_error: Option<String>,
+    finops_show_drawer: bool,
+    finops_breakdown: Option<FinOpsBreakdown>,
+    finops_task: Option<Task<()>>,
+    finops_idle_detector: Arc<std::sync::Mutex<IdleGpuDetector>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -425,6 +460,23 @@ struct SerialConsolePanel {
     task: Option<Task<()>>,
 }
 
+#[derive(Clone)]
+struct FinOpsBreakdown {
+    title: String,
+    subtitle: String,
+    reserved_hr: f64,
+    active_hr: Option<f64>,
+    waste_hr: Option<f64>,
+    idle_gpu_waste_hr: f64,
+    cpu_hr: f64,
+    ram_hr: f64,
+    gpu_hr: f64,
+    pvc_hr: f64,
+    unpriced: bool,
+    hint: String,
+    hint_detail: String,
+}
+
 struct VncBridgePanel {
     id: u64,
     vm_name: String,
@@ -544,6 +596,7 @@ impl KubeSparkApp {
                         app.start_observability_watcher(cx);
                         app.start_capability_discovery(cx);
                         app.ensure_background_gpu_watcher(cx);
+                        app.start_dvr(cx);
                         cx.notify();
                     });
                 }
@@ -578,6 +631,52 @@ impl KubeSparkApp {
         App::on_action(&mut *cx, move |_: &crate::Quit, cx| {
             let _ = weak_actions.update(cx, |app, cx| {
                 app.cleanup_on_quit(cx);
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleCostLens, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.toggle_cost_lens(cx);
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::DvrBack10, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if !app.show_settings && matches!(app.overlay, Overlay::None) {
+                    app.step_dvr(-10_000, cx);
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::DvrForward10, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if !app.show_settings && matches!(app.overlay, Overlay::None) {
+                    app.step_dvr(10_000, cx);
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::DvrBack60, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if !app.show_settings && matches!(app.overlay, Overlay::None) {
+                    app.step_dvr(-60_000, cx);
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::DvrForward60, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if !app.show_settings && matches!(app.overlay, Overlay::None) {
+                    app.step_dvr(60_000, cx);
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::DvrReturnLive, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.is_time_traveling() && matches!(app.overlay, Overlay::None) {
+                    app.return_to_live(cx);
+                }
             });
         });
 
@@ -768,12 +867,21 @@ impl KubeSparkApp {
                 });
             })
         };
+        let on_cost: ResourceCallback = {
+            let weak = cx.entity().downgrade();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.open_finops_breakdown_for_resource(&resource, cx);
+                });
+            })
+        };
         let table_actions = ResourceTableActions {
             on_inspect,
             on_view_logs,
             on_restart,
             on_delete,
             on_admin,
+            on_cost,
         };
         let table_settings = settings_manager.get_settings().resources_table;
         let sort_settings = settings_manager.clone();
@@ -901,6 +1009,33 @@ impl KubeSparkApp {
             smoke_prompt_input,
             background_gpu_task: None,
             gpu_table_snapshot: GpuTableSnapshot::default(),
+            dvr: None,
+            dvr_reader: None,
+            dvr_tasks: Vec::new(),
+            dvr_timeline_task: None,
+            dvr_oldest_ms: None,
+            dvr_newest_ms: None,
+            dvr_incidents: Vec::new(),
+            dvr_gaps: Vec::new(),
+            dvr_time_travel_ms: None,
+            dvr_replay_resources: Vec::new(),
+            dvr_replay_extension: None,
+            dvr_scrub_seq: 0,
+            dvr_last_scrub_at: None,
+            dvr_bar_collapsed: false,
+            dvr_export_message: None,
+            dvr_gpu_map: Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
+            dvr_config: None,
+            finops_enabled: false,
+            finops_snapshot: Arc::new(FinOpsSnapshot::default()),
+            finops_loading: false,
+            finops_error: None,
+            finops_show_drawer: false,
+            finops_breakdown: None,
+            finops_task: None,
+            finops_idle_detector: Arc::new(std::sync::Mutex::new(IdleGpuDetector::new(
+                WasteConfig::default(),
+            ))),
         }
     }
 
@@ -921,6 +1056,8 @@ impl KubeSparkApp {
         self.extension_view_task = None;
         self.hubble_flow_task = None;
         self.background_gpu_task = None;
+        self.stop_dvr();
+        self.finops_task = None;
 
         info!("Application cleanup complete, quitting...");
     }
@@ -994,7 +1131,12 @@ impl KubeSparkApp {
         }
         self.close_detail(cx);
         self.sync_resource_table(cx);
+        self.stop_dvr();
         self.stop_watchers();
+        self.finops_task = None;
+        self.finops_breakdown = None;
+        self.finops_loading = false;
+        self.finops_snapshot = Arc::new(FinOpsSnapshot::default());
         for session in self.port_forwards.drain(..) {
             session.stop();
         }
@@ -1082,6 +1224,10 @@ impl KubeSparkApp {
                             }
                             app.start_observability_watcher(cx);
                             app.start_capability_discovery(cx);
+                            app.start_dvr(cx);
+                            if app.finops_enabled {
+                                app.start_finops_watcher(cx);
+                            }
                             app.refresh(cx);
                             cx.notify();
                         });
@@ -1350,6 +1496,1092 @@ impl KubeSparkApp {
         });
     }
 
+    fn toggle_cost_lens(&mut self, cx: &mut Context<Self>) {
+        self.finops_enabled = !self.finops_enabled;
+        if self.finops_enabled {
+            self.start_finops_watcher(cx);
+        } else {
+            self.finops_task = None;
+            self.finops_loading = false;
+            self.finops_error = None;
+            self.finops_breakdown = None;
+        }
+        self.sync_resource_table(cx);
+        cx.notify();
+    }
+
+    fn start_finops_watcher(&mut self, cx: &mut Context<Self>) {
+        self.finops_task = None;
+        if !self.finops_enabled {
+            return;
+        }
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let settings = self.settings_manager.get_settings();
+        let finops_settings = settings.finops.clone();
+        let settings_manager = self.settings_manager.clone();
+        let idle = self.finops_idle_detector.clone();
+        let weak = cx.entity().downgrade();
+        self.finops_loading = true;
+        self.finops_error = None;
+        let task = cx.spawn(async move |_this, cx| {
+            let mut engine = FinOpsEngine::new(PricingCatalog::load_embedded(), finops_settings.clone());
+            let mut last_catalog_attempt: Option<std::time::Instant> = None;
+            loop {
+                // Optional once-per-7-days list-price refresh. Never sends any
+                // cluster data outbound; falls back silently to the embedded
+                // catalog when offline.
+                let current = settings_manager.get_settings().finops;
+                let week_ms = 7 * 24 * 60 * 60 * 1000i64;
+                let due = current.catalog_refresh_enabled
+                    && now_ms().saturating_sub(current.catalog_last_checked_ms) >= week_ms;
+                let retry_ok = last_catalog_attempt
+                    .map(|attempt| attempt.elapsed() >= std::time::Duration::from_secs(3600))
+                    .unwrap_or(true);
+                if due && retry_ok {
+                    last_catalog_attempt = Some(std::time::Instant::now());
+                    if let Ok(refreshed) = crate::modules::finops::refresh_catalog_from_manager(
+                        "https://raw.githubusercontent.com/anuragambuj/kubespark/master/assets/pricing_catalog.json",
+                        std::time::Duration::from_secs(4),
+                    )
+                    .await
+                    {
+                        if !refreshed.entries.is_empty() {
+                            engine = FinOpsEngine::new(refreshed, current.clone());
+                            let checked = now_ms();
+                            let _ = settings_manager.update_settings(move |settings| {
+                                settings.finops.catalog_last_checked_ms = checked;
+                            });
+                        }
+                    }
+                }
+                let result = collect_finops_snapshot(&client, &engine, idle.clone()).await;
+                let still_current = weak
+                    .update(cx, |app, cx| {
+                        if app.context_generation != generation || !app.finops_enabled {
+                            return false;
+                        }
+                        app.finops_loading = false;
+                        match result {
+                            Ok(snapshot) => {
+                                app.finops_error = None;
+                                app.apply_finops_snapshot(snapshot, cx);
+                            }
+                            Err(error) => {
+                                app.finops_error = Some(error);
+                                cx.notify();
+                            }
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !still_current {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            }
+        });
+        self.finops_task = Some(task);
+    }
+
+    fn apply_finops_snapshot(&mut self, snapshot: FinOpsSnapshot, cx: &mut Context<Self>) {
+        if let Ok(mut gpu) = self.dvr_gpu_map.write() {
+            gpu.clear();
+            for node in &snapshot.nodes {
+                if let Some(util) = node.gpu_util_pct {
+                    gpu.insert(node.node_name.clone(), (util, None));
+                }
+            }
+            for pod in &snapshot.pods {
+                if let Some(util) = pod.gpu_util_pct {
+                    gpu.insert(pod.key(), (util, None));
+                }
+            }
+        }
+        self.finops_snapshot = Arc::new(snapshot);
+        if let Some(breakdown) = self.finops_breakdown.clone() {
+            // Keep the open popover's numbers fresh without discarding a DVR
+            // P95 right-sizing hint that already resolved for this subject.
+            let subject = breakdown.title.clone();
+            if let Some(rest) = subject.strip_prefix("Pod · ") {
+                if let Some((ns, name)) = rest.split_once('/') {
+                    if let Some(pod) = self.finops_snapshot.pod_cost(ns, name).cloned() {
+                        let fresh = self.pod_breakdown(&pod, false);
+                        if let Some(open) = self.finops_breakdown.as_mut() {
+                            open.subtitle = fresh.subtitle;
+                            open.reserved_hr = fresh.reserved_hr;
+                            open.active_hr = fresh.active_hr;
+                            open.waste_hr = fresh.waste_hr;
+                            open.idle_gpu_waste_hr = fresh.idle_gpu_waste_hr;
+                            open.cpu_hr = fresh.cpu_hr;
+                            open.ram_hr = fresh.ram_hr;
+                            open.gpu_hr = fresh.gpu_hr;
+                            open.pvc_hr = fresh.pvc_hr;
+                            open.unpriced = fresh.unpriced;
+                            if !open.hint_detail.contains("DVR") {
+                                open.hint = fresh.hint;
+                                open.hint_detail = fresh.hint_detail;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.sync_resource_table(cx);
+        cx.notify();
+    }
+
+    fn pod_breakdown(&self, pod: &PodCost, include_dvr_hint: bool) -> FinOpsBreakdown {
+        let (hint, mut hint_detail) = if pod.unpriced {
+            (
+                "Unpriced (Local/On-Prem)".to_string(),
+                "Open Settings → FinOps to enter custom unit rates or apply a preset.".to_string(),
+            )
+        } else if pod.running && pod.active_hr.is_none() {
+            (
+                "Active metrics unavailable".to_string(),
+                "Install metrics-server / DCGM for waste calculation.".to_string(),
+            )
+        } else if pod.idle_gpu {
+            (
+                "Idle GPU — reclaim full GPU reservation".to_string(),
+                format!(
+                    "GPU util {:.0}% is below threshold. Idle GPU waste is $ {:.0}/mo.",
+                    pod.gpu_util_pct.unwrap_or(0.0),
+                    pod.idle_gpu_waste_hr * 730.0
+                ),
+            )
+        } else if pod.req_cpu_cores > 0.0 && pod.waste_hr.is_some() {
+            (
+                "Right-sizing candidate".to_string(),
+                format!(
+                    "Requested {:.2} vCPU / {:.1} GiB. Enable DVR history for 2-hour Peak/P95 right-sizing hints.",
+                    pod.req_cpu_cores, pod.req_ram_gib
+                ),
+            )
+        } else {
+            (
+                "Reserved cost based on requests".to_string(),
+                "No sustained waste detected in the live snapshot.".to_string(),
+            )
+        };
+        if include_dvr_hint {
+            hint_detail.push_str(" (Live 2h DVR P95 available.)");
+        }
+        FinOpsBreakdown {
+            title: format!("Pod · {}/{}", pod.namespace, pod.name),
+            subtitle: format!(
+                "Node {} · {}",
+                pod.node_name.as_deref().unwrap_or("unscheduled"),
+                pod.pricing_source.label()
+            ),
+            reserved_hr: pod.reserved_hr,
+            active_hr: pod.active_hr,
+            waste_hr: pod.waste_hr,
+            idle_gpu_waste_hr: pod.idle_gpu_waste_hr,
+            cpu_hr: pod.cpu_reserved_hr,
+            ram_hr: pod.ram_reserved_hr,
+            gpu_hr: pod.gpu_reserved_hr,
+            pvc_hr: pod.pvc_reserved_hr,
+            unpriced: pod.unpriced,
+            hint,
+            hint_detail,
+        }
+    }
+
+    fn open_pod_cost_breakdown(&mut self, namespace: &str, name: &str, cx: &mut Context<Self>) {
+        let Some(pod) = self.finops_snapshot.pod_cost(namespace, name).cloned() else {
+            return;
+        };
+        let breakdown = self.pod_breakdown(&pod, false);
+        self.finops_breakdown = Some(breakdown);
+        cx.notify();
+        let Some(reader) = self.dvr_reader.clone() else {
+            return;
+        };
+        let uid = pod.uid.clone();
+        let weak = cx.entity().downgrade();
+        let title = format!("Pod · {}/{}", pod.namespace, pod.name);
+        let namespace = namespace.to_string();
+        let name = name.to_string();
+        cx.spawn(async move |_this, cx| {
+            let now = now_ms();
+            let stats = tokio::task::spawn_blocking(move || {
+                reader.usage_stats(&uid, 2 * 60 * 60 * 1000, now)
+            })
+            .await;
+            let _ = weak.update(cx, |app, cx| {
+                let Ok(Ok(stats)) = stats else {
+                    return;
+                };
+                if stats.samples == 0 {
+                    return;
+                }
+                let Some(current) = app.finops_snapshot.pod_cost(&namespace, &name).cloned() else {
+                    return;
+                };
+                let Some(open) = app.finops_breakdown.as_mut() else {
+                    return;
+                };
+                if open.title != title {
+                    return;
+                }
+                let p_cpu = if current.req_cpu_cores > 0.0 {
+                    current.cpu_reserved_hr / current.req_cpu_cores
+                } else {
+                    0.0
+                };
+                if let Some(peak_cpu) = stats.peak_cpu_m {
+                    let peak_cores = peak_cpu as f64 / 1000.0;
+                    let p95_cores = stats.p95_cpu_m.unwrap_or(peak_cpu) as f64 / 1000.0;
+                    let right = ((p95_cores * 1.25 * 4.0).ceil() / 4.0).max(0.25);
+                    if current.req_cpu_cores > right && current.req_cpu_cores > 0.0 {
+                        let saving_mo = (current.req_cpu_cores - right) * p_cpu * 730.0;
+                        open.hint = "Right-sizing opportunity (2h DVR)".to_string();
+                        open.hint_detail = format!(
+                            "Requested {:.2} vCPU, Peak {:.2} vCPU (2h DVR), P95 {:.2} vCPU. Right-sizing to {:.2} vCPU saves ~$ {:.0}/mo.",
+                            current.req_cpu_cores, peak_cores, p95_cores, right, saving_mo
+                        );
+                    } else {
+                        open.hint = "Right-sized on 2h DVR P95".to_string();
+                        open.hint_detail = format!(
+                            "Requested {:.2} vCPU, Peak {:.2} vCPU, P95 {:.2} vCPU across {} samples.",
+                            current.req_cpu_cores, peak_cores, p95_cores, stats.samples
+                        );
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn open_node_cost_breakdown(&mut self, node_name: &str, cx: &mut Context<Self>) {
+        let Some(node) = self.finops_snapshot.node_cost(node_name).cloned() else {
+            return;
+        };
+        let (w_cpu, w_ram, w_gpu) = if node.alloc_gpu_units > 0.0 {
+            (0.14, 0.06, 0.80)
+        } else {
+            (0.65, 0.35, 0.0)
+        };
+        let reserved_frac = if node.net_rate_hr > 0.0 {
+            (node.reserved_pods_hr / node.net_rate_hr).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let hint = if node.unpriced {
+            "Unpriced (Local/On-Prem)"
+        } else if node.active_pods_hr.is_none() {
+            "Active metrics unavailable"
+        } else if node.efficiency_pct.unwrap_or(100.0) < 30.0 {
+            "Low node efficiency"
+        } else if node.efficiency_pct.unwrap_or(100.0) < 60.0 {
+            "Moderate node efficiency"
+        } else {
+            "Healthy node efficiency"
+        };
+        self.finops_breakdown = Some(FinOpsBreakdown {
+            title: format!("Node · {}", node.node_name),
+            subtitle: format!(
+                "{} {} · {} · {}",
+                node.provider.label(),
+                node.region,
+                node.instance_type.as_deref().unwrap_or("unknown instance"),
+                node.pricing_tier
+            ),
+            reserved_hr: node.reserved_pods_hr,
+            active_hr: node.active_pods_hr,
+            waste_hr: node
+                .active_pods_hr
+                .map(|active| (node.net_rate_hr - active).max(0.0)),
+            idle_gpu_waste_hr: 0.0,
+            cpu_hr: node.net_rate_hr * w_cpu * reserved_frac,
+            ram_hr: node.net_rate_hr * w_ram * reserved_frac,
+            gpu_hr: node.net_rate_hr * w_gpu * reserved_frac,
+            pvc_hr: 0.0,
+            unpriced: node.unpriced,
+            hint: hint.to_string(),
+            hint_detail: format!(
+                "Node rate $ {:.2}/hr (~$ {:.0}/mo); pod reservations $ {:.2}/hr; unscheduled slack $ {:.2}/hr. Efficiency {}.",
+                node.net_rate_hr,
+                node.net_rate_hr * 730.0,
+                node.reserved_pods_hr,
+                node.slack_hr,
+                node.efficiency_pct
+                    .map(|pct| format!("{pct:.0}%"))
+                    .unwrap_or_else(|| "—".to_string())
+            ),
+        });
+        cx.notify();
+    }
+
+    fn open_namespace_cost_breakdown(&mut self, namespace: &str, cx: &mut Context<Self>) {
+        let Some(cost) = self
+            .finops_snapshot
+            .namespaces
+            .iter()
+            .find(|entry| entry.namespace == namespace)
+            .cloned()
+        else {
+            return;
+        };
+        self.finops_breakdown = Some(FinOpsBreakdown {
+            title: format!("Namespace · {}", cost.namespace),
+            subtitle: format!("{} pods · 730 hrs/month", cost.pod_count),
+            reserved_hr: cost.reserved_hr,
+            active_hr: cost.active_hr,
+            waste_hr: cost.waste_hr,
+            idle_gpu_waste_hr: 0.0,
+            cpu_hr: cost.reserved_hr,
+            ram_hr: 0.0,
+            gpu_hr: 0.0,
+            pvc_hr: 0.0,
+            unpriced: false,
+            hint: "Namespace reserved cost".to_string(),
+            hint_detail: cost
+                .waste_hr
+                .map(|waste| format!("Estimated waste $ {:.0}/mo.", waste * 730.0))
+                .unwrap_or_else(|| {
+                    "Install metrics-server / DCGM for waste calculation.".to_string()
+                }),
+        });
+        cx.notify();
+    }
+
+    fn open_workload_cost_breakdown(
+        &mut self,
+        namespace: &str,
+        workload: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(cost) = self.lookup_workload_cost(namespace, workload) else {
+            return;
+        };
+        self.finops_breakdown = Some(FinOpsBreakdown {
+            title: format!("Workload · {namespace}/{workload}"),
+            subtitle: format!("{} pods · 730 hrs/month", cost.pod_names.len()),
+            reserved_hr: cost.reserved_hr,
+            active_hr: cost.active_hr,
+            waste_hr: cost.waste_hr,
+            idle_gpu_waste_hr: cost.idle_gpu_waste_hr,
+            cpu_hr: cost.reserved_hr,
+            ram_hr: 0.0,
+            gpu_hr: cost.idle_gpu_waste_hr,
+            pvc_hr: 0.0,
+            unpriced: false,
+            hint: if cost.idle_gpu_waste_hr > 0.0 {
+                "Idle GPU workload"
+            } else if cost.waste_hr.is_some() {
+                "Highest-waste candidate"
+            } else {
+                "Workload reserved cost"
+            }
+            .to_string(),
+            hint_detail: cost
+                .monthly_waste_usd
+                .map(|waste| format!("Estimated waste $ {waste:.0}/mo across request-based cost."))
+                .unwrap_or_else(|| {
+                    "Install metrics-server / DCGM for waste calculation.".to_string()
+                }),
+        });
+        cx.notify();
+    }
+
+    fn lookup_workload_cost(&self, namespace: &str, workload: &str) -> Option<WorkloadCost> {
+        if let Some(cost) = self
+            .finops_snapshot
+            .workloads
+            .iter()
+            .find(|entry| entry.namespace == namespace && entry.workload == workload)
+        {
+            return Some(cost.clone());
+        }
+        let matching: Vec<&WorkloadCost> =
+            self.finops_snapshot
+                .workloads
+                .iter()
+                .filter(|entry| {
+                    entry.namespace == namespace
+                        && (entry.workload == workload
+                            || entry.pod_names.iter().any(|pod| {
+                                pod == workload || pod.starts_with(&format!("{workload}-"))
+                            }))
+                })
+                .collect();
+        if matching.is_empty() {
+            return None;
+        }
+        let mut merged = WorkloadCost {
+            namespace: namespace.to_string(),
+            workload: workload.to_string(),
+            reserved_hr: 0.0,
+            active_hr: Some(0.0),
+            waste_hr: Some(0.0),
+            monthly_reserved_usd: 0.0,
+            monthly_waste_usd: Some(0.0),
+            idle_gpu_waste_hr: 0.0,
+            pod_names: Vec::new(),
+        };
+        for entry in matching {
+            merged.reserved_hr += entry.reserved_hr;
+            merged.monthly_reserved_usd += entry.monthly_reserved_usd;
+            merged.idle_gpu_waste_hr += entry.idle_gpu_waste_hr;
+            merged.pod_names.extend(entry.pod_names.clone());
+            merged.active_hr = match (merged.active_hr, entry.active_hr) {
+                (Some(a), Some(b)) => Some(a + b),
+                _ => None,
+            };
+            merged.waste_hr = match (merged.waste_hr, entry.waste_hr) {
+                (Some(a), Some(b)) => Some(a + b),
+                _ => None,
+            };
+        }
+        merged.monthly_waste_usd = merged.waste_hr.map(|waste| waste * 730.0);
+        Some(merged)
+    }
+
+    fn open_finops_breakdown_for_resource(
+        &mut self,
+        resource: &ResourceItem,
+        cx: &mut Context<Self>,
+    ) {
+        let namespace = resource.namespace.clone().unwrap_or_default();
+        match resource.kind {
+            ResourceKind::Pod => self.open_pod_cost_breakdown(&namespace, &resource.name, cx),
+            ResourceKind::Node => self.open_node_cost_breakdown(&resource.name, cx),
+            ResourceKind::Namespace => self.open_namespace_cost_breakdown(&resource.name, cx),
+            ResourceKind::Deployment
+            | ResourceKind::StatefulSet
+            | ResourceKind::DaemonSet
+            | ResourceKind::ReplicaSet
+            | ResourceKind::Job => {
+                if let Some(workload) = self.lookup_workload_cost(&namespace, &resource.name) {
+                    self.open_workload_cost_breakdown(&namespace, &workload.workload, cx);
+                } else {
+                    self.open_workload_cost_breakdown(&namespace, &resource.name, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn close_finops_breakdown(&mut self, cx: &mut Context<Self>) {
+        self.finops_breakdown = None;
+        cx.notify();
+    }
+
+    fn open_pricing_config(&mut self, cx: &mut Context<Self>) {
+        self.finops_show_drawer = false;
+        self.finops_breakdown = None;
+        self.show_settings = true;
+        cx.notify();
+    }
+
+    fn toggle_finops_drawer(&mut self, cx: &mut Context<Self>) {
+        self.finops_show_drawer = !self.finops_show_drawer;
+        if self.finops_show_drawer {
+            self.start_finops_watcher(cx);
+        }
+        cx.notify();
+    }
+
+    fn stop_dvr(&mut self) {
+        self.dvr_timeline_task = None;
+        self.dvr_tasks.clear();
+        if let Some(handle) = self.dvr.take() {
+            handle.shutdown();
+        }
+        self.dvr_reader = None;
+        self.dvr_time_travel_ms = None;
+        self.dvr_replay_resources.clear();
+        self.dvr_replay_extension = None;
+        self.dvr_oldest_ms = None;
+        self.dvr_newest_ms = None;
+        self.dvr_incidents.clear();
+        self.dvr_gaps.clear();
+        self.dvr_scrub_seq = self.dvr_scrub_seq.wrapping_add(1);
+        self.dvr_export_message = None;
+        self.dvr_config = None;
+    }
+
+    fn is_time_traveling(&self) -> bool {
+        self.dvr_time_travel_ms.is_some()
+    }
+
+    fn is_mutation_blocked(&self) -> bool {
+        self.is_read_only() || self.is_time_traveling()
+    }
+
+    fn mutation_block_reason(&self) -> Option<String> {
+        mutation_block_reason_for(self.is_time_traveling(), self.is_read_only())
+    }
+
+    fn dvr_retention_ms(&self) -> i64 {
+        self.settings_manager
+            .get_settings()
+            .dvr
+            .retention_minutes
+            .clamp(1, 24 * 60 * 7) as i64
+            * 60_000
+    }
+
+    fn dvr_display_bounds(&self) -> (i64, i64, i64) {
+        let now = now_ms();
+        let retention_ms = self.dvr_retention_ms();
+        let oldest = self
+            .dvr_oldest_ms
+            .map(|oldest| oldest.max(now - retention_ms))
+            .unwrap_or(now - retention_ms);
+        let newest = now;
+        (oldest, newest, now)
+    }
+
+    fn start_dvr(&mut self, cx: &mut Context<Self>) {
+        let context = self.current_context.clone();
+        if context.is_empty() || context == "Loading..." || context == "No Context" {
+            return;
+        }
+        self.stop_dvr();
+        let settings = self.settings_manager.get_settings().dvr;
+        match DvrHandle::open(&context, &settings) {
+            Ok(handle) => {
+                let reader = handle.reader().ok();
+                self.dvr_config = Some(settings);
+                self.dvr = Some(handle.clone());
+                self.dvr_reader = reader;
+                self.start_dvr_timeline_watcher(cx);
+                let kinds = [
+                    ResourceKind::Pod,
+                    ResourceKind::Node,
+                    ResourceKind::Deployment,
+                    ResourceKind::ReplicaSet,
+                    ResourceKind::StatefulSet,
+                    ResourceKind::DaemonSet,
+                    ResourceKind::HorizontalPodAutoscaler,
+                    ResourceKind::Event,
+                ];
+                for kind in kinds {
+                    self.spawn_dvr_kind_watch(kind, handle.clone(), cx);
+                }
+                self.spawn_dvr_metrics_task(handle, cx);
+                self.refresh_dvr_timeline_once(cx);
+            }
+            Err(error) => {
+                error!("Failed to open DVR database: {error:#}");
+                self.dvr = None;
+                self.dvr_reader = None;
+            }
+        }
+    }
+
+    fn spawn_dvr_kind_watch(
+        &mut self,
+        kind: ResourceKind,
+        handle: DvrHandle,
+        cx: &mut Context<Self>,
+    ) {
+        let client = self.kube_client.clone();
+        let task = cx.spawn(async move |_this, _cx| {
+            use futures::StreamExt;
+            'watch: loop {
+                match client.watch_resources(kind.clone(), None).await {
+                    Ok(mut stream) => {
+                        while let Some(event_result) = stream.next().await {
+                            let event = match event_result {
+                                Ok(event) => event,
+                                Err(error) => {
+                                    if is_permission_or_missing_error_text(&format!("{error:#}")) {
+                                        break 'watch;
+                                    }
+                                    error!("DVR watch error for {kind:?}: {error}");
+                                    break;
+                                }
+                            };
+                            match event {
+                                crate::kubernetes::WatchEvent::Added(item)
+                                | crate::kubernetes::WatchEvent::Modified(item) => {
+                                    if kind == ResourceKind::Event {
+                                        if let Some(event) =
+                                            DvrEvent::from_resource(&item, now_ms())
+                                        {
+                                            handle.record_event(event);
+                                        }
+                                    } else {
+                                        handle.record_resource(item);
+                                    }
+                                }
+                                crate::kubernetes::WatchEvent::Deleted(item) => {
+                                    if kind != ResourceKind::Event {
+                                        handle.record_deletion(item);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        if is_permission_or_missing_error_text(&format!("{error:#}")) {
+                            break 'watch;
+                        }
+                        error!("Failed to start DVR watcher for {kind:?}: {error}");
+                    }
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+        });
+        self.dvr_tasks.push(task);
+    }
+
+    fn spawn_dvr_metrics_task(&mut self, handle: DvrHandle, cx: &mut Context<Self>) {
+        let client = self.kube_client.clone();
+        let settings_manager = self.settings_manager.clone();
+        let gpu_map = self.dvr_gpu_map.clone();
+        let task = cx.spawn(async move |_this, _cx| loop {
+            handle.record_tick();
+            let Ok(kube) = client.get_client().await else {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                continue;
+            };
+            let pods = kube::Api::<k8s_openapi::api::core::v1::Pod>::all(kube.clone())
+                .list(&kube::api::ListParams::default())
+                .await
+                .map(|list| list.items)
+                .unwrap_or_default();
+            let nodes = kube::Api::<k8s_openapi::api::core::v1::Node>::all(kube.clone())
+                .list(&kube::api::ListParams::default())
+                .await
+                .map(|list| list.items)
+                .unwrap_or_default();
+            let pod_metrics = client.top_pods(None).await.unwrap_or_default();
+            let node_metrics = client.top_nodes().await.unwrap_or_default();
+            // Always estimate hourly cost for DVR samples, even when the Cost
+            // Lens overlay is closed.
+            let engine = FinOpsEngine::new(
+                PricingCatalog::load_embedded(),
+                settings_manager.get_settings().finops,
+            );
+            let snapshot = engine.compute(&nodes, &pods, &[], None);
+            let mut costs: std::collections::HashMap<String, i64> =
+                std::collections::HashMap::new();
+            for node in &snapshot.nodes {
+                costs.insert(
+                    node.node_name.clone(),
+                    (node.net_rate_hr * 100.0).round() as i64,
+                );
+            }
+            for pod in &snapshot.pods {
+                costs.insert(pod.key(), (pod.reserved_hr * 100.0).round() as i64);
+            }
+            let gpu = gpu_map.read().map(|map| map.clone()).unwrap_or_default();
+            let pod_uids: std::collections::HashMap<String, String> = pods
+                .iter()
+                .filter_map(|pod| {
+                    let uid = pod.metadata.uid.clone()?;
+                    let namespace = pod.metadata.namespace.clone().unwrap_or_default();
+                    let name = pod.metadata.name.clone()?;
+                    let key = if namespace.is_empty() {
+                        name
+                    } else {
+                        format!("{namespace}/{name}")
+                    };
+                    Some((key, uid))
+                })
+                .collect();
+            let node_uids: std::collections::HashMap<String, String> = nodes
+                .iter()
+                .filter_map(|node| {
+                    let uid = node.metadata.uid.clone()?;
+                    let name = node.metadata.name.clone()?;
+                    Some((name, uid))
+                })
+                .collect();
+            let now = now_ms();
+            let mut samples = Vec::new();
+            for metric in pod_metrics {
+                let key = metric.key();
+                let Some(uid) = pod_uids.get(&key).cloned() else {
+                    continue;
+                };
+                let gpu_entry = gpu.get(&key).copied();
+                samples.push(MetricSample {
+                    ts_ms: now,
+                    uid,
+                    cpu_m: Some(metric.cpu_millicores as i64),
+                    mem_bytes: Some(metric.memory_bytes as i64),
+                    gpu_util_pct: gpu_entry.map(|entry| entry.0),
+                    vram_bytes: gpu_entry.and_then(|entry| entry.1),
+                    cost_cents_hr: costs.get(&key).copied(),
+                });
+            }
+            for metric in node_metrics {
+                let Some(uid) = node_uids.get(&metric.name).cloned() else {
+                    continue;
+                };
+                let gpu_entry = gpu.get(&metric.name).copied();
+                samples.push(MetricSample {
+                    ts_ms: now,
+                    uid,
+                    cpu_m: Some(metric.cpu_millicores as i64),
+                    mem_bytes: Some(metric.memory_bytes as i64),
+                    gpu_util_pct: gpu_entry.map(|entry| entry.0),
+                    vram_bytes: gpu_entry.and_then(|entry| entry.1),
+                    cost_cents_hr: costs.get(&metric.name).copied(),
+                });
+            }
+            handle.record_metrics_at(samples);
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        });
+        self.dvr_tasks.push(task);
+    }
+
+    fn start_dvr_timeline_watcher(&mut self, cx: &mut Context<Self>) {
+        let generation = self.context_generation;
+        let reader = self.dvr_reader.clone();
+        let retention_ms = self.dvr_retention_ms();
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| loop {
+            tokio::time::sleep(std::time::Duration::from_millis(2000)).await;
+            let Some(reader) = reader.clone() else {
+                break;
+            };
+            let now = now_ms();
+            let query = async move {
+                tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+                    let bounds = reader.bounds()?;
+                    let oldest = bounds
+                        .oldest_ms
+                        .map(|oldest| oldest.max(now - retention_ms))
+                        .unwrap_or(now - retention_ms);
+                    let incidents = reader.events_between(oldest, now + 1000, 1)?;
+                    let gaps = reader.gaps_between(oldest, now + 1000)?;
+                    Ok((bounds, incidents, gaps))
+                })
+                .await
+            }
+            .await;
+            let still_current = weak
+                .update(cx, |app, cx| {
+                    if app.context_generation != generation {
+                        return false;
+                    }
+                    if let Ok(Ok((bounds, incidents, gaps))) = query {
+                        app.dvr_oldest_ms = bounds.oldest_ms;
+                        app.dvr_newest_ms = bounds.newest_ms.map(|newest| newest.max(now));
+                        app.dvr_incidents = incidents;
+                        app.dvr_gaps = gaps;
+                        cx.notify();
+                    }
+                    true
+                })
+                .unwrap_or(false);
+            if !still_current {
+                break;
+            }
+        });
+        self.dvr_timeline_task = Some(task);
+    }
+
+    fn refresh_dvr_timeline_once(&mut self, cx: &mut Context<Self>) {
+        let Some(reader) = self.dvr_reader.clone() else {
+            return;
+        };
+        let generation = self.context_generation;
+        let retention_ms = self.dvr_retention_ms();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let now = now_ms();
+            let query = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+                let bounds = reader.bounds()?;
+                let oldest = bounds
+                    .oldest_ms
+                    .map(|oldest| oldest.max(now - retention_ms))
+                    .unwrap_or(now - retention_ms);
+                let incidents = reader.events_between(oldest, now + 1000, 1)?;
+                let gaps = reader.gaps_between(oldest, now + 1000)?;
+                Ok((bounds, incidents, gaps))
+            })
+            .await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                if let Ok(Ok((bounds, incidents, gaps))) = query {
+                    app.dvr_oldest_ms = bounds.oldest_ms;
+                    app.dvr_newest_ms = bounds.newest_ms.map(|newest| newest.max(now));
+                    app.dvr_incidents = incidents;
+                    app.dvr_gaps = gaps;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn scrub_dvr_to(&mut self, ts_ms: i64, cx: &mut Context<Self>) {
+        let Some(reader) = self.dvr_reader.clone() else {
+            return;
+        };
+        if let Some(last) = self.dvr_last_scrub_at {
+            if last.elapsed() < std::time::Duration::from_millis(33) {
+                return;
+            }
+        }
+        self.dvr_last_scrub_at = Some(std::time::Instant::now());
+        let (oldest, newest, _now) = self.dvr_display_bounds();
+        let target = ts_ms.clamp(oldest, newest.max(oldest));
+        let replay_namespace = self.selected_namespace.clone();
+        self.dvr_time_travel_ms = Some(target);
+        if !matches!(self.overlay, Overlay::None) {
+            self.overlay = Overlay::None;
+        }
+        if !matches!(self.active_view, ActiveView::Logs(_)) {
+            self.stop_hubble_flows();
+        }
+        self.dvr_scrub_seq = self.dvr_scrub_seq.wrapping_add(1);
+        let seq = self.dvr_scrub_seq;
+        let generation = self.context_generation;
+        let weak = cx.entity().downgrade();
+        let event_start = target.saturating_sub(24 * 60 * 60 * 1000);
+        cx.spawn(async move |_this, cx| {
+            let result = tokio::task::spawn_blocking(
+                move || -> anyhow::Result<(Vec<ResourceItem>, ExtensionSnapshot)> {
+                    let mut items: Vec<ResourceItem> = reader
+                        .state_at(None, None, target)?
+                        .into_iter()
+                        .map(|stored| stored.item)
+                        .collect();
+                    let events = reader.events_between(event_start, target, 0)?;
+                    let replay =
+                        replay_extension_snapshot(None, &items, replay_namespace.as_deref());
+                    items.extend(events.into_iter().map(dvr_event_to_resource_item));
+                    Ok((items, replay))
+                },
+            )
+            .await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation || app.dvr_scrub_seq != seq {
+                    return;
+                }
+                if let Ok(Ok((items, replay))) = result {
+                    app.dvr_replay_extension = Some(replay);
+                    app.dvr_replay_resources = items;
+                    if let Some(selected) = app.selected_resource.clone() {
+                        let found = app
+                            .dvr_replay_resources
+                            .iter()
+                            .find(|candidate| {
+                                candidate.kind == selected.kind
+                                    && candidate.name == selected.name
+                                    && candidate.namespace == selected.namespace
+                            })
+                            .cloned();
+                        if let Some(found) = found {
+                            app.selected_resource = Some(found);
+                        } else {
+                            app.selected_resource = None;
+                            app.show_detail = false;
+                        }
+                    }
+                    app.sync_resource_table(cx);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        self.sync_resource_table(cx);
+        cx.notify();
+    }
+
+    fn return_to_live(&mut self, cx: &mut Context<Self>) {
+        if self.dvr_time_travel_ms.is_none() {
+            return;
+        }
+        self.dvr_time_travel_ms = None;
+        self.dvr_scrub_seq = self.dvr_scrub_seq.wrapping_add(1);
+        self.dvr_replay_resources.clear();
+        self.dvr_replay_extension = None;
+        if let Some(selected) = self.selected_resource.clone() {
+            let live = self
+                .resources
+                .iter()
+                .find(|candidate| {
+                    candidate.kind == selected.kind
+                        && candidate.name == selected.name
+                        && candidate.namespace == selected.namespace
+                })
+                .cloned();
+            self.selected_resource = live;
+        }
+        self.sync_resource_table(cx);
+        cx.notify();
+    }
+
+    fn step_dvr(&mut self, delta_ms: i64, cx: &mut Context<Self>) {
+        let (oldest, newest, _now) = self.dvr_display_bounds();
+        let current = self.dvr_time_travel_ms.unwrap_or(newest);
+        let target = (current + delta_ms).clamp(oldest, newest.max(oldest));
+        // Force the step past the 30Hz drag throttle.
+        self.dvr_last_scrub_at = None;
+        self.scrub_dvr_to(target, cx);
+    }
+
+    fn jump_dvr_incident(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let (oldest, newest, _now) = self.dvr_display_bounds();
+        let current = self.dvr_time_travel_ms.unwrap_or(newest);
+        let mut candidates: Vec<(i64, i64)> = self
+            .dvr_incidents
+            .iter()
+            .map(|event| (event.ts_ms.saturating_sub(5_000), event.ts_ms))
+            .collect();
+        candidates.sort_by_key(|(snap, _)| *snap);
+        let target = if forward {
+            candidates
+                .iter()
+                .map(|(snap, _)| *snap)
+                .find(|snap| *snap > current)
+                .unwrap_or(newest)
+        } else {
+            candidates
+                .iter()
+                .rev()
+                .map(|(snap, _)| *snap)
+                .find(|snap| *snap < current)
+                .unwrap_or(oldest)
+        };
+        self.dvr_last_scrub_at = None;
+        self.scrub_dvr_to(target, cx);
+    }
+
+    fn toggle_dvr_pause(&mut self, cx: &mut Context<Self>) {
+        if let Some(handle) = self.dvr.clone() {
+            let currently_paused = handle.status().paused;
+            handle.set_paused(!currently_paused);
+            cx.notify();
+        }
+    }
+
+    fn clear_dvr_history(&mut self, cx: &mut Context<Self>) {
+        let Some(handle) = self.dvr.clone() else {
+            return;
+        };
+        let result = handle.clear_history();
+        match result {
+            Ok(()) => {
+                self.dvr_export_message = Some(("DVR history cleared.".to_string(), false));
+                if self.dvr_time_travel_ms.is_some() {
+                    self.return_to_live(cx);
+                }
+                self.refresh_dvr_timeline_once(cx);
+            }
+            Err(error) => {
+                self.dvr_export_message =
+                    Some((format!("Could not clear DVR history: {error:#}"), true));
+            }
+        }
+        cx.notify();
+    }
+
+    fn export_dvr_snapshot(&mut self, cx: &mut Context<Self>) {
+        let (Some(reader), Some(handle)) = (self.dvr_reader.clone(), self.dvr.clone()) else {
+            return;
+        };
+        let target = self.dvr_time_travel_ms.unwrap_or_else(now_ms);
+        let context = self.current_context.clone();
+        let export_dir = handle
+            .path()
+            .parent()
+            .map(|parent| parent.join("exports"))
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = tokio::task::spawn_blocking(move || -> anyhow::Result<std::path::PathBuf> {
+                use std::fmt::Write as _;
+                let stored = reader.state_at(None, None, target)?;
+                let events = reader
+                    .events_between(target.saturating_sub(2 * 60 * 60 * 1000), target, 0)?;
+                std::fs::create_dir_all(&export_dir)?;
+                let timestamp = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(target)
+                    .map(|time| time.format("%Y%m%dT%H%M%SZ").to_string())
+                    .unwrap_or_else(|| target.to_string());
+                let path = export_dir.join(format!("snapshot-{timestamp}.md"));
+                let mut markdown = String::new();
+                let _ = writeln!(
+                    markdown,
+                    "# KubeSpark Incident DVR Snapshot\n\n- Context: {}\n- Captured state at: {} UTC ({} ms)\n- Resources: {}\n- Events in prior 2h: {}\n\n> Secrets and container environment values are excluded from DVR snapshots.\n",
+                    context,
+                    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(target)
+                        .map(|time| time.to_rfc3339())
+                        .unwrap_or_else(|| target.to_string()),
+                    target,
+                    stored.len(),
+                    events.len()
+                );
+                let mut by_kind: std::collections::BTreeMap<String, Vec<_>> =
+                    std::collections::BTreeMap::new();
+                for resource in stored {
+                    by_kind
+                        .entry(format!("{:?}", resource.item.kind))
+                        .or_default()
+                        .push(resource);
+                }
+                for (kind, resources) in by_kind {
+                    let _ = writeln!(markdown, "## {kind} ({})\n", resources.len());
+                    let _ = writeln!(markdown, "| Namespace | Name | Status |");
+                    let _ = writeln!(markdown, "| --- | --- | --- |");
+                    for resource in resources {
+                        let _ = writeln!(
+                            markdown,
+                            "| {} | {} | {} |",
+                            if resource.item.namespace.as_deref().unwrap_or("").is_empty() {
+                                "—"
+                            } else {
+                                resource.item.namespace.as_deref().unwrap_or("")
+                            },
+                            resource.item.name.replace('|', "\\|"),
+                            resource.item.status.replace('|', "\\|")
+                        );
+                    }
+                    markdown.push('\n');
+                }
+                if !events.is_empty() {
+                    let _ = writeln!(markdown, "## Incidents & Events\n");
+                    for event in events {
+                        let _ = writeln!(
+                            markdown,
+                            "- {} [{}/{}] {}/{} — **{}**: {}",
+                            chrono::DateTime::<chrono::Utc>::from_timestamp_millis(event.ts_ms)
+                                .map(|time| time.format("%H:%M:%S").to_string())
+                                .unwrap_or_default(),
+                            event.kind,
+                            event.namespace,
+                            event.name,
+                            event.reason,
+                            event.reason,
+                            event.message
+                        );
+                    }
+                }
+                std::fs::write(&path, markdown)?;
+                Ok(path)
+            })
+            .await;
+            let _ = weak.update(cx, |app, cx| {
+                app.dvr_export_message = Some(match result {
+                    Ok(Ok(path)) => (format!("Snapshot exported to {}", path.display()), false),
+                    Ok(Err(error)) => (format!("Could not export snapshot: {error:#}"), true),
+                    Err(error) => (format!("Could not export snapshot: {error}"), true),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn toggle_dvr_bar(&mut self, cx: &mut Context<Self>) {
+        self.dvr_bar_collapsed = !self.dvr_bar_collapsed;
+        cx.notify();
+    }
+
     fn stop_watchers(&mut self) {
         self.watch_streams.clear();
         self.log_follow_handles.clear();
@@ -1534,8 +2766,10 @@ impl KubeSparkApp {
                     }
                 }
                 // Keep the inspector in sync with the list so status, age and
-                // YAML reflect live cluster state.
-                if self.selected_resource.as_ref().is_some_and(matches) {
+                // YAML reflect live cluster state (unless inspecting history).
+                if self.dvr_time_travel_ms.is_none()
+                    && self.selected_resource.as_ref().is_some_and(matches)
+                {
                     self.selected_resource = Some(item);
                 }
             }
@@ -1731,13 +2965,16 @@ impl KubeSparkApp {
             _ => return,
         };
         let query = self.filter.read(cx).value().trim().to_lowercase();
-        let total = self
-            .resources
+        let source_resources: &[ResourceItem] = if self.is_time_traveling() {
+            &self.dvr_replay_resources
+        } else {
+            &self.resources
+        };
+        let total = source_resources
             .iter()
             .filter(|resource| resource.kind == kind)
             .count();
-        let mut filtered: Vec<ResourceItem> = self
-            .resources
+        let mut filtered: Vec<ResourceItem> = source_resources
             .iter()
             .filter(|resource| resource.kind == kind)
             .filter(|resource| {
@@ -1775,9 +3012,26 @@ impl KubeSparkApp {
         let is_loading = self.is_loading;
         let has_query = !query.is_empty();
         let gpu_snapshot = self.gpu_table_snapshot.clone();
+        let finops_enabled = self.finops_enabled;
+        let finops_snapshot = if finops_enabled {
+            Some(self.finops_snapshot.clone())
+        } else {
+            None
+        };
+        let mutation_blocked = self.is_mutation_blocked();
+        let replay_playhead = self.dvr_time_travel_ms.map(|target| {
+            let (oldest, newest, _) = self.dvr_display_bounds();
+            let span = (newest - oldest).max(1) as f32;
+            ((target - oldest) as f32 / span).clamp(0.0, 1.0)
+        });
         self.resource_table.update(cx, |state, cx| {
             state.delegate_mut().set_selected_key(selected_key.clone());
             state.delegate_mut().set_gpu_snapshot(gpu_snapshot);
+            state.delegate_mut().set_mutation_blocked(mutation_blocked);
+            state.delegate_mut().set_replay_playhead(replay_playhead);
+            state
+                .delegate_mut()
+                .set_finops(finops_snapshot, finops_enabled);
             let columns_changed = state.delegate_mut().sync_data(
                 Some(kind),
                 show_metric_columns,
@@ -1941,8 +3195,8 @@ impl KubeSparkApp {
     }
 
     fn read_only_guard(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.is_read_only() {
-            self.last_error = Some("Read-only mode enabled.".to_string());
+        if let Some(reason) = self.mutation_block_reason() {
+            self.last_error = Some(reason);
             cx.notify();
             true
         } else {
@@ -1970,6 +3224,7 @@ impl KubeSparkApp {
                 ) {
                     return;
                 }
+                update_gpu_map_from_dcgm(&snapshot.dcgm, &app.dvr_gpu_map);
                 app.gpu_table_snapshot = snapshot;
                 app.sync_resource_table(cx);
                 cx.notify();
@@ -2025,6 +3280,7 @@ impl KubeSparkApp {
                         {
                             return false;
                         }
+                        update_gpu_map_from_dcgm(&snapshot.accelerator.dcgm, &app.dvr_gpu_map);
                         if app.active_view.extension_kind() != Some(ExtensionViewKind::Accelerators)
                         {
                             let kind = app.extension_snapshot.kind;
@@ -2169,21 +3425,1014 @@ impl KubeSparkApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let actions = self.extension_actions(cx);
-        let snapshot = if self.extension_snapshot.kind == Some(kind) {
+        let replay_snapshot = if self.is_time_traveling() {
+            self.dvr_replay_extension.clone().map(|mut snapshot| {
+                snapshot.kind = Some(kind);
+                snapshot
+            })
+        } else {
+            None
+        };
+        let snapshot = if let Some(snapshot) = replay_snapshot.as_ref() {
+            Some(snapshot)
+        } else if self.extension_snapshot.kind == Some(kind) {
             Some(&self.extension_snapshot)
         } else {
             None
         };
-        render_extension_view(
+        let view = render_extension_view(
             kind,
             self.capability_registry.capabilities,
             self.extension_tab,
             snapshot,
             self.extension_snapshot_loading,
-            self.is_read_only(),
+            self.is_mutation_blocked(),
             colors,
             glass_style,
             &actions,
+        );
+        if !self.finops_enabled {
+            return view;
+        }
+        let gpu_burn_hr: f64 = self
+            .finops_snapshot
+            .pods
+            .iter()
+            .filter(|pod| pod.req_gpu_units > 0.0)
+            .map(|pod| pod.gpu_reserved_hr)
+            .sum();
+        let idle_gpu_monthly = self.finops_snapshot.cluster.total_idle_gpu_waste_hourly_usd * 730.0;
+        let strip = div()
+            .id("extension-finops-strip")
+            .h(px(30.0))
+            .px_4()
+            .flex()
+            .items_center()
+            .gap_4()
+            .bg(Hsla::from(colors.accent).alpha(0.08))
+            .border_b_1()
+            .border_color(colors.border_subtle)
+            .text_xs()
+            .cursor(CursorStyle::PointingHand)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_finops_drawer(cx);
+            }))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.accent)
+                    .child(format!("GPU Burn: $ {gpu_burn_hr:.2}/hr")),
+            )
+            .child(
+                div()
+                    .text_color(if idle_gpu_monthly > 0.0 {
+                        colors.status_error
+                    } else {
+                        colors.text_secondary
+                    })
+                    .child(format!("Idle GPU Waste: $ {idle_gpu_monthly:.0}/mo")),
+            )
+            .child(
+                div()
+                    .text_color(colors.text_muted)
+                    .child("Click any $ cell for breakdown · Cmd+$ toggles Cost Lens"),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .child(strip)
+            .child(div().flex_1().min_h_0().child(view))
+            .into_any_element()
+    }
+
+    fn apply_finops_preset(
+        &mut self,
+        discount_pct: Option<f32>,
+        aws_simulate: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let _ = self.settings_manager.update_settings(|settings| {
+            if let Some(discount) = discount_pct {
+                settings.finops.discount_pct = discount;
+            }
+            if aws_simulate {
+                // Approximate blended AWS us-east-1 unit rates for local/on-prem dev testing.
+                settings.finops.fallback_vcpu_hr = 0.048;
+                settings.finops.fallback_gib_hr = 0.012;
+                settings.finops.fallback_gpu_hr = 3.50;
+            }
+            if discount_pct == Some(-1.0) {
+                settings.finops.discount_pct = 0.0;
+                settings.finops.fallback_vcpu_hr = 0.0;
+                settings.finops.fallback_gib_hr = 0.0;
+                settings.finops.fallback_gpu_hr = 0.0;
+            }
+        });
+        if self.finops_enabled {
+            self.start_finops_watcher(cx);
+        }
+        cx.notify();
+    }
+
+    fn jump_to_workload(&mut self, namespace: &str, _workload: &str, cx: &mut Context<Self>) {
+        self.selected_namespace = Some(namespace.to_string());
+        self.finops_show_drawer = false;
+        self.finops_breakdown = None;
+        self.select_resource_kind(ResourceKind::Deployment, cx);
+        cx.notify();
+    }
+
+    fn render_finops_surfaces(
+        &self,
+        colors: &ThemeColors,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut surfaces = Vec::new();
+        if self.finops_breakdown.is_some() {
+            surfaces.push(self.render_finops_breakdown(colors, cx));
+        }
+        if self.finops_show_drawer {
+            surfaces.push(self.render_finops_drawer(colors, cx));
+        }
+        surfaces
+    }
+
+    fn render_finops_breakdown(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> AnyElement {
+        let Some(breakdown) = self.finops_breakdown.as_ref() else {
+            return div().into_any_element();
+        };
+        let weak = cx.entity().downgrade();
+        let close = {
+            let weak = weak.clone();
+            move |_: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| this.close_finops_breakdown(cx));
+            }
+        };
+        let pill = |label: &str, value: String, color: Rgba| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .flex_1()
+                .p_2()
+                .rounded_md()
+                .bg(colors.bg_element)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .child(label.to_string()),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(color)
+                        .child(value),
+                )
+        };
+        let row = |label: &str, value: String| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .text_xs()
+                .child(
+                    div()
+                        .text_color(colors.text_secondary)
+                        .child(label.to_string()),
+                )
+                .child(div().text_color(colors.text_primary).child(value))
+        };
+        let clean = |value: f64| if value.abs() < 0.0005 { 0.0 } else { value };
+        let idle_row = if breakdown.idle_gpu_waste_hr > 0.0 {
+            Some(row(
+                "Idle GPU waste",
+                format!(
+                    "${:.2}/hr | ${:.0}/mo",
+                    breakdown.idle_gpu_waste_hr,
+                    breakdown.idle_gpu_waste_hr * 730.0
+                ),
+            ))
+        } else {
+            None
+        };
+        div()
+            .id("finops-breakdown")
+            .absolute()
+            .top(px(84.0))
+            .right(px(24.0))
+            .w(px(372.0))
+            .p_4()
+            .rounded_lg()
+            .bg(colors.bg_panel)
+            .border_1()
+            .border_color(colors.border)
+            .shadow_lg()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_primary)
+                                    .child(breakdown.title.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(breakdown.subtitle.clone()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("finops-breakdown-close")
+                            .w(px(22.0))
+                            .h(px(22.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .cursor(CursorStyle::PointingHand)
+                            .text_color(colors.text_muted)
+                            .hover({
+                                let hover = colors.bg_element_hover;
+                                move |style| style.bg(hover)
+                            })
+                            .on_click(close)
+                            .child("✕"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(pill(
+                        "Reserved",
+                        format!("${:.2}/hr", clean(breakdown.reserved_hr)),
+                        colors.text_primary,
+                    ))
+                    .child(pill(
+                        "Active",
+                        breakdown
+                            .active_hr
+                            .map(|value| format!("${:.2}/hr", clean(value)))
+                            .unwrap_or_else(|| "—".to_string()),
+                        colors.text_primary,
+                    ))
+                    .child(pill(
+                        "Waste",
+                        breakdown
+                            .waste_hr
+                            .map(|value| format!("${:.0}/mo", value * 730.0))
+                            .unwrap_or_else(|| "—".to_string()),
+                        if breakdown.waste_hr.is_some_and(|waste| waste > 0.0) {
+                            colors.status_warning
+                        } else {
+                            colors.status_ok
+                        },
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .p_2()
+                    .rounded_md()
+                    .bg(colors.bg_element)
+                    .child(row("CPU", format!("${:.2}/hr", clean(breakdown.cpu_hr))))
+                    .child(row("RAM", format!("${:.2}/hr", clean(breakdown.ram_hr))))
+                    .child(row("GPU", format!("${:.2}/hr", clean(breakdown.gpu_hr))))
+                    .child(row(
+                        "PVC storage",
+                        format!("${:.2}/hr", clean(breakdown.pvc_hr)),
+                    ))
+                    .children(idle_row),
+            )
+            .when(breakdown.unpriced, |el| {
+                el.child(
+                    div()
+                        .p_2()
+                        .rounded_md()
+                        .bg(Hsla::from(colors.status_warning).alpha(0.12))
+                        .text_xs()
+                        .text_color(colors.status_warning)
+                        .child("Unpriced (Local/On-Prem)"),
+                )
+            })
+            .child(
+                div()
+                    .p_2()
+                    .rounded_md()
+                    .bg(Hsla::from(colors.accent).alpha(0.10))
+                    .border_1()
+                    .border_color(Hsla::from(colors.accent).alpha(0.35))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(colors.accent)
+                            .child(breakdown.hint.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child(breakdown.hint_detail.clone()),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn render_finops_drawer(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> AnyElement {
+        let weak = cx.entity().downgrade();
+        let snapshot = self.finops_snapshot.clone();
+        let cluster = &snapshot.cluster;
+        let close = {
+            let weak = weak.clone();
+            move |_: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.finops_show_drawer = false;
+                    cx.notify();
+                });
+            }
+        };
+        let refresh = {
+            let weak = weak.clone();
+            move |_: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.start_finops_watcher(cx);
+                });
+            }
+        };
+        let pricing = {
+            let weak = weak.clone();
+            move |_: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| this.open_pricing_config(cx));
+            }
+        };
+        let simulate_aws = {
+            let weak = weak.clone();
+            move |_: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| this.apply_finops_preset(None, true, cx));
+            }
+        };
+
+        let summary_line = if cluster.all_unpriced() {
+            "Unpriced (Local/On-Prem)".to_string()
+        } else {
+            format!(
+                "Cluster Burn: ${:.2}/hr (~${:.1}k/mo) | Est. Waste: {}",
+                cluster.total_node_hourly_usd,
+                cluster.monthly_usd / 1000.0,
+                cluster
+                    .estimated_waste_monthly_usd
+                    .map(|waste| format!(
+                        "${:.1}k/mo ({:.0}%)",
+                        waste / 1000.0,
+                        cluster.waste_pct.unwrap_or(0.0)
+                    ))
+                    .unwrap_or_else(|| "—".to_string())
+            )
+        };
+
+        let stat = |label: &str, value: String, color: Rgba| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .p_2p5()
+                .rounded_md()
+                .bg(colors.bg_element)
+                .min_w(px(120.0))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .child(label.to_string()),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(color)
+                        .child(value),
+                )
+        };
+
+        let max_namespace = snapshot
+            .namespaces
+            .iter()
+            .map(|ns| ns.reserved_hr)
+            .fold(0.0f64, f64::max)
+            .max(0.0001);
+        let namespace_rows: Vec<AnyElement> = snapshot
+            .namespaces
+            .iter()
+            .take(5)
+            .map(|entry| {
+                let weak = weak.clone();
+                let namespace = entry.namespace.clone();
+                let width = ((entry.reserved_hr / max_namespace) * 180.0).clamp(4.0, 180.0) as f32;
+                div()
+                    .id(SharedString::from(format!("finops-ns-{}", entry.namespace)))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .p_1p5()
+                    .rounded_md()
+                    .cursor(CursorStyle::PointingHand)
+                    .hover({
+                        let hover = colors.bg_element_hover;
+                        move |style| style.bg(hover)
+                    })
+                    .on_click(move |_, _window, cx| {
+                        let namespace = namespace.clone();
+                        let _ = weak.update(cx, |this, cx| {
+                            this.open_namespace_cost_breakdown(&namespace, cx);
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .text_xs()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(entry.namespace.clone()),
+                            )
+                            .child(div().text_color(colors.text_secondary).child(format!(
+                                "${:.2}/hr · ${:.0}/mo",
+                                entry.reserved_hr, entry.monthly_reserved_usd
+                            ))),
+                    )
+                    .child(
+                        div()
+                            .w(px(180.0))
+                            .h(px(5.0))
+                            .rounded_full()
+                            .bg(colors.bg_element)
+                            .child(
+                                div()
+                                    .w(px(width))
+                                    .h(px(5.0))
+                                    .rounded_full()
+                                    .bg(colors.accent),
+                            ),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+
+        let waste_rows: Vec<AnyElement> = snapshot
+            .top_waste_workloads(5)
+            .into_iter()
+            .map(|entry| {
+                let weak = weak.clone();
+                let namespace = entry.namespace.clone();
+                let workload = entry.workload.clone();
+                let weak_jump = weak.clone();
+                let namespace_jump = namespace.clone();
+                let workload_jump = workload.clone();
+                let namespace_click = namespace.clone();
+                let workload_click = workload.clone();
+                let waste_month = entry.monthly_waste_usd.unwrap_or(0.0);
+                let color = if entry.idle_gpu_waste_hr > 0.0 || waste_month > 0.0 {
+                    colors.status_error
+                } else {
+                    colors.text_muted
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .p_1p5()
+                    .rounded_md()
+                    .hover({
+                        let hover = colors.bg_element_hover;
+                        move |style| style.bg(hover)
+                    })
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "finops-workload-{namespace}-{workload}"
+                            )))
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .flex_1()
+                            .min_w_0()
+                            .cursor(CursorStyle::PointingHand)
+                            .on_click(move |_, _window, cx| {
+                                let namespace = namespace_click.clone();
+                                let workload = workload_click.clone();
+                                let _ = weak.update(cx, |this, cx| {
+                                    this.open_workload_cost_breakdown(&namespace, &workload, cx);
+                                });
+                            })
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(format!("{namespace} / {workload}")),
+                            )
+                            .child(div().text_xs().text_color(colors.text_muted).child(format!(
+                                "Reserved ${:.2}/hr · {} pod(s)",
+                                entry.reserved_hr,
+                                entry.pod_names.len()
+                            ))),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(color)
+                            .child(format!("−${waste_month:.0}/mo")),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "finops-jump-{namespace}-{workload}"
+                            )))
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(colors.border)
+                            .text_xs()
+                            .cursor(CursorStyle::PointingHand)
+                            .text_color(colors.text_secondary)
+                            .hover({
+                                let hover = colors.bg_element_hover;
+                                move |style| style.bg(hover)
+                            })
+                            .on_click(move |_, _window, cx| {
+                                let namespace = namespace_jump.clone();
+                                let workload = workload_jump.clone();
+                                let _ = weak_jump.update(cx, |this, cx| {
+                                    this.jump_to_workload(&namespace, &workload, cx);
+                                });
+                            })
+                            .child("Jump"),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+
+        let pvc_rows: Vec<AnyElement> = snapshot
+            .orphaned_pvcs
+            .iter()
+            .take(8)
+            .map(|pvc| {
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .p_1p5()
+                    .rounded_md()
+                    .bg(colors.bg_element)
+                    .text_xs()
+                    .child(
+                        div()
+                            .text_color(colors.text_primary)
+                            .child(format!("{}/{}", pvc.namespace, pvc.name)),
+                    )
+                    .child(div().text_color(colors.text_secondary).child(format!(
+                        "{:.0} GiB · ${:.2}/mo",
+                        pvc.storage_gib, pvc.monthly_usd
+                    )))
+                    .into_any_element()
+            })
+            .collect();
+
+        let pricing_button = div()
+            .id("finops-pricing-config")
+            .flex_1()
+            .h(px(30.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(colors.text_secondary)
+            .cursor(CursorStyle::PointingHand)
+            .hover({
+                let hover = colors.bg_element_hover;
+                move |style| style.bg(hover)
+            })
+            .on_click(pricing)
+            .child("Pricing Config");
+
+        let refresh_button = div()
+            .id("finops-refresh")
+            .h(px(30.0))
+            .px_3()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(colors.text_secondary)
+            .cursor(CursorStyle::PointingHand)
+            .hover({
+                let hover = colors.bg_element_hover;
+                move |style| style.bg(hover)
+            })
+            .on_click(refresh)
+            .child(if self.finops_loading {
+                "Refreshing…"
+            } else {
+                "Refresh"
+            });
+
+        div()
+            .id("finops-drawer")
+            .absolute()
+            .top(px(44.0))
+            .right_0()
+            .bottom_0()
+            .w(px(440.0))
+            .bg(colors.bg_panel)
+            .border_l_1()
+            .border_color(colors.border)
+            .shadow_lg()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .p_4()
+                    .border_b_1()
+                    .border_color(colors.border)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .child(
+                                div()
+                                    .text_lg()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_primary)
+                                    .child("FinOps · Cost Lens"),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(format!(
+                                        "Catalog {} · EDP discount {:.0}% · 730 hrs/mo",
+                                        if snapshot.catalog_updated.is_empty() {
+                                            "embedded"
+                                        } else {
+                                            snapshot.catalog_updated.as_str()
+                                        },
+                                        snapshot.discount_pct
+                                    )),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("finops-drawer-close")
+                            .w(px(26.0))
+                            .h(px(26.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .cursor(CursorStyle::PointingHand)
+                            .text_color(colors.text_muted)
+                            .hover({
+                                let hover = colors.bg_element_hover;
+                                move |style| style.bg(hover)
+                            })
+                            .on_click(close)
+                            .child("✕"),
+                    ),
+            )
+            .child(
+                div()
+                    .id("finops-drawer-scroll")
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .p_4()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .p_3()
+                            .rounded_lg()
+                            .bg(colors.bg_element)
+                            .border_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_primary)
+                                    .child(summary_line),
+                            )
+                            .when(!cluster.all_unpriced(), |el| {
+                                el.child(
+                                    div()
+                                        .mt_2()
+                                        .flex()
+                                        .flex_wrap()
+                                        .gap_2()
+                                        .child(stat(
+                                            "Node spend",
+                                            format!("${:.2}/hr", cluster.total_node_hourly_usd),
+                                            colors.text_primary,
+                                        ))
+                                        .child(stat(
+                                            "Pods reserved",
+                                            format!("${:.2}/hr", cluster.total_reserved_hourly_usd),
+                                            colors.text_primary,
+                                        ))
+                                        .child(stat(
+                                            "Active",
+                                            if cluster.active_metrics_complete {
+                                                format!("${:.2}/hr", cluster.total_active_hourly_usd)
+                                            } else {
+                                                "—".to_string()
+                                            },
+                                            colors.text_primary,
+                                        ))
+                                        .child(stat(
+                                            "Unscheduled slack",
+                                            format!("${:.2}/hr", cluster.unscheduled_slack_hourly_usd),
+                                            colors.status_warning,
+                                        ))
+                                        .child(stat(
+                                            "Idle GPU waste",
+                                            format!(
+                                                "${:.0}/mo",
+                                                cluster.total_idle_gpu_waste_hourly_usd * 730.0
+                                            ),
+                                            colors.status_error,
+                                        ))
+                                        .child(stat(
+                                            "Priced / Unpriced nodes",
+                                            format!("{} / {}", cluster.priced_nodes, cluster.unpriced_nodes),
+                                            colors.text_secondary,
+                                        )),
+                                )
+                            })
+                            .when(cluster.all_unpriced(), |el| {
+                                let simulate_aws = simulate_aws.clone();
+                                el.child(
+                                    div()
+                                        .mt_2()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_2()
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(colors.text_secondary)
+                                                .child("This cluster looks like Kind, Minikube, or on-prem bare-metal. KubeSpark will never invent cloud prices — enter custom unit rates or load a simulation preset."),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("finops-simulate-aws")
+                                                .h(px(28.0))
+                                                .px_3()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .rounded_md()
+                                                .bg(colors.accent)
+                                                .text_xs()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(colors.text_inverse)
+                                                .cursor(CursorStyle::PointingHand)
+                                                .on_click(simulate_aws)
+                                                .child("Simulate AWS us-east-1 rates"),
+                                        ),
+                                )
+                            }),
+                    )
+                    .when_some(
+                        self.finops_error.clone().or_else(|| {
+                            (self.finops_loading && snapshot.nodes.is_empty())
+                                .then(|| "Loading live cluster cost data…".to_string())
+                        }),
+                        |el, message| {
+                            el.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.status_warning)
+                                    .child(message),
+                            )
+                        },
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_muted)
+                                    .child("TOP 5 MOST EXPENSIVE NAMESPACES"),
+                            )
+                            .when(namespace_rows.is_empty(), |el| {
+                                el.child(div().text_xs().text_color(colors.text_muted).child("No namespace cost data yet."))
+                            })
+                            .children(namespace_rows),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_muted)
+                                    .child("TOP 5 HIGHEST-WASTE WORKLOADS"),
+                            )
+                            .when(waste_rows.is_empty(), |el| {
+                                el.child(div().text_xs().text_color(colors.text_muted).child("No workload waste data yet."))
+                            })
+                            .children(waste_rows),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_muted)
+                                    .child("ORPHANED BOUND PVCS"),
+                            )
+                            .when(pvc_rows.is_empty(), |el| {
+                                el.child(div().text_xs().text_color(colors.text_muted).child("No orphaned bound PVCs detected."))
+                            })
+                            .children(pvc_rows),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .p_4()
+                    .border_t_1()
+                    .border_color(colors.border)
+                    .child(pricing_button)
+                    .child(refresh_button),
+            )
+            .into_any_element()
+    }
+
+    fn render_dvr_surface(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> AnyElement {
+        let status = self
+            .dvr
+            .as_ref()
+            .map(|handle| handle.status())
+            .unwrap_or_else(|| DvrStatus {
+                paused: true,
+                disk_error: false,
+                last_error: None,
+                path: std::path::PathBuf::new(),
+                context_key: String::new(),
+            });
+        let (oldest_ms, newest_ms, _now) = self.dvr_display_bounds();
+        let view = DvrBarView {
+            colors,
+            status,
+            time_travel_ms: self.dvr_time_travel_ms,
+            oldest_ms,
+            newest_ms,
+            incidents: &self.dvr_incidents,
+            gaps: &self.dvr_gaps,
+            collapsed: self.dvr_bar_collapsed,
+            export_message: self.dvr_export_message.as_ref(),
+        };
+        let weak = cx.entity().downgrade();
+        let on_scrub = {
+            let weak = weak.clone();
+            Rc::new(move |ts: i64, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.scrub_dvr_to(ts, cx);
+                });
+            })
+        };
+        let on_toggle_pause = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.toggle_dvr_pause(cx);
+                });
+            })
+        };
+        let on_clear = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.clear_dvr_history(cx);
+                });
+            })
+        };
+        let on_prev = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.jump_dvr_incident(false, cx);
+                });
+            })
+        };
+        let on_next = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.jump_dvr_incident(true, cx);
+                });
+            })
+        };
+        let on_live = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.return_to_live(cx);
+                });
+            })
+        };
+        let on_export = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.export_dvr_snapshot(cx);
+                });
+            })
+        };
+        let on_toggle_collapsed = {
+            let weak = weak.clone();
+            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.toggle_dvr_bar(cx);
+                });
+            })
+        };
+        crate::ui::dvr_bar::render_dvr_bar(
+            view,
+            DvrBarActions {
+                on_scrub,
+                on_toggle_pause,
+                on_clear,
+                on_prev,
+                on_next,
+                on_live,
+                on_export,
+                on_toggle_collapsed,
+            },
         )
     }
 
@@ -2606,8 +4855,8 @@ impl KubeSparkApp {
         mutation: ApiMutation,
         cx: &mut Context<Self>,
     ) {
-        if self.is_read_only() {
-            self.last_error = Some("Read-only mode enabled.".to_string());
+        if let Some(reason) = self.mutation_block_reason() {
+            self.last_error = Some(reason);
             cx.notify();
             return;
         }
@@ -2630,8 +4879,8 @@ impl KubeSparkApp {
                     if app.context_generation != generation {
                         return;
                     }
-                    if app.is_read_only() {
-                        app.last_error = Some("Read-only mode enabled.".to_string());
+                    if let Some(reason) = app.mutation_block_reason() {
+                        app.last_error = Some(reason);
                         cx.notify();
                         return;
                     }
@@ -2785,8 +5034,8 @@ impl KubeSparkApp {
         action: VmAction,
         cx: &mut Context<Self>,
     ) {
-        if self.is_read_only() {
-            self.last_error = Some("Read-only mode enabled.".to_string());
+        if let Some(reason) = self.mutation_block_reason() {
+            self.last_error = Some(reason);
             cx.notify();
             return;
         }
@@ -3321,6 +5570,9 @@ impl KubeSparkApp {
         can_delete: bool,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let id = self.next_overlay_id();
         self.overlay = Overlay::Manifest(ManifestEditor {
             id,
@@ -3338,6 +5590,9 @@ impl KubeSparkApp {
     }
 
     fn open_create_manifest(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let namespace = self
             .selected_namespace
             .clone()
@@ -3356,6 +5611,9 @@ impl KubeSparkApp {
     }
 
     fn open_scale_editor(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         let replicas = resource
             .metadata
             .get("spec")
@@ -3382,6 +5640,11 @@ impl KubeSparkApp {
     }
 
     fn open_exec_panel(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if let Some(reason) = self.mutation_block_reason() {
+            self.last_error = Some(reason);
+            cx.notify();
+            return;
+        }
         let containers: Vec<String> = resource
             .metadata
             .get("spec")
@@ -3410,6 +5673,11 @@ impl KubeSparkApp {
     }
 
     fn open_port_forward_panel(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if let Some(reason) = self.mutation_block_reason() {
+            self.last_error = Some(reason);
+            cx.notify();
+            return;
+        }
         let port = match resource.kind {
             ResourceKind::Service => resource
                 .metadata
@@ -3750,6 +6018,9 @@ impl KubeSparkApp {
         resource: ResourceItem,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only_guard(cx) {
+            return;
+        }
         match action {
             AdminAction::EditYaml => {
                 let yaml = KubeClient::editable_yaml(&resource).unwrap_or_else(|_| {
@@ -4651,7 +6922,7 @@ impl KubeSparkApp {
                                 .text_color(colors.status_warning)
                                 .child(message),
                         );
-                    if !self.is_read_only() {
+                    if !self.is_mutation_blocked() {
                         let owner = owner.clone();
                         let weak = cx.entity().downgrade();
                         banner = banner.child(ui_button(
@@ -4671,7 +6942,7 @@ impl KubeSparkApp {
                         ));
                     }
                     body_col = body_col.child(banner);
-                } else if self.is_read_only() {
+                } else if self.is_mutation_blocked() {
                     body_col = body_col.child(
                         div()
                             .p_3()
@@ -6651,7 +8922,7 @@ impl KubeSparkApp {
             .theme
             .name()
             .to_string();
-        let content_title = match &self.active_view {
+        let mut content_title = match &self.active_view {
             ActiveView::Dashboard => "Cluster Overview".to_string(),
             ActiveView::Resources(kind) => kind.display_name().to_string(),
             ActiveView::Logs(log) => format!("Logs — {}", log.pod_name),
@@ -6661,6 +8932,16 @@ impl KubeSparkApp {
             ActiveView::Data => "Data & Streaming".to_string(),
             ActiveView::VirtualMachines => "Virtual Machines".to_string(),
         };
+        if let Some(timestamp) = self.dvr_time_travel_ms {
+            let stamp = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(timestamp)
+                .map(|time| {
+                    time.with_timezone(&chrono::Local)
+                        .format("%H:%M:%S")
+                        .to_string()
+                })
+                .unwrap_or_else(|| timestamp.to_string());
+            content_title.push_str(&format!(" · REPLAY {stamp}"));
+        }
         let collapsed = self.is_sidebar_collapsed;
         // The kit title bar already pads past the macOS traffic lights (80px)
         // or the platform inset (12px). The sidebar zone fills the rest of the
@@ -6760,6 +9041,98 @@ impl KubeSparkApp {
                                     .flex()
                                     .items_center()
                                     .gap_1p5()
+                                    .child({
+                                        let enabled = self.finops_enabled;
+                                        let hover_bg = colors.bg_element_hover;
+                                        let accent = colors.accent;
+                                        let text_secondary = colors.text_secondary;
+                                        let active_bg = colors.accent_subtle;
+                                        div()
+                                            .id("cost-lens-button")
+                                            .w(px(28.0))
+                                            .h(px(28.0))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded_md()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .when(enabled, |el| el.bg(active_bg).text_color(accent))
+                                            .when(!enabled, |el| el.text_color(text_secondary))
+                                            .hover(move |style| style.bg(hover_bg))
+                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                                window.prevent_default();
+                                                cx.stop_propagation();
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.toggle_cost_lens(cx);
+                                            }))
+                                            .tooltip_content(
+                                                if is_macos { "Cost Lens (⌘$)" } else { "Cost Lens (Ctrl+$)" },
+                                                "Toggle live $/hr & $/mo FinOps overlay",
+                                                colors,
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_sm()
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child("$"),
+                                            )
+                                    })
+                                    .when(self.finops_enabled, |el| {
+                                        let snapshot = self.finops_snapshot.clone();
+                                        let cluster = &snapshot.cluster;
+                                        let pill_text = if cluster.all_unpriced() {
+                                            "Unpriced (Local/On-Prem)".to_string()
+                                        } else {
+                                            format!(
+                                                "Cluster Burn: ${:.2}/hr (~${:.1}k/mo) | Est. Waste: {}",
+                                                cluster.total_node_hourly_usd,
+                                                cluster.monthly_usd / 1000.0,
+                                                cluster
+                                                    .estimated_waste_monthly_usd
+                                                    .map(|waste| format!(
+                                                        "${:.1}k/mo ({:.0}%)",
+                                                        waste / 1000.0,
+                                                        cluster.waste_pct.unwrap_or(0.0)
+                                                    ))
+                                                    .unwrap_or_else(|| "—".to_string())
+                                            )
+                                        };
+                                        let hover_bg = colors.bg_element_hover;
+                                        let bg = colors.bg_element;
+                                        let border = colors.border;
+                                        let text_color = if cluster.all_unpriced() {
+                                            colors.status_warning
+                                        } else {
+                                            colors.text_primary
+                                        };
+                                        el.child(
+                                        div()
+                                            .id("finops-header-pill")
+                                            .h(px(26.0))
+                                            .px_2p5()
+                                            .flex()
+                                            .items_center()
+                                            .rounded_md()
+                                            .bg(bg)
+                                            .border_1()
+                                            .border_color(border)
+                                            .cursor(CursorStyle::PointingHand)
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(text_color)
+                                            .hover(move |style| style.bg(hover_bg))
+                                            .tooltip_content(
+                                                "Open FinOps Summary",
+                                                "Top namespaces, highest-waste workloads, orphaned PVCs and pricing config",
+                                                colors,
+                                            )
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.toggle_finops_drawer(cx);
+                                            }))
+                                            .child(pill_text),
+                                        )
+                                    })
                                     .child(
                                         div()
                                             .id("command-palette-button")
@@ -7136,6 +9509,23 @@ impl Render for KubeSparkApp {
                                 this.apply_theme(theme, cx);
                                 this.sync_resource_table(cx);
                                 this.ensure_background_gpu_watcher(cx);
+                                let dvr_settings = this.settings_manager.get_settings().dvr;
+                                if this.dvr_config.as_ref() != Some(&dvr_settings)
+                                    && (this.dvr.is_some() || dvr_settings.enabled)
+                                {
+                                    if !matches!(
+                                        this.connection_status,
+                                        ConnectionStatus::Connected
+                                    ) {
+                                        this.dvr_config = Some(dvr_settings);
+                                    } else {
+                                        this.start_dvr(cx);
+                                    }
+                                }
+                                if this.finops_enabled {
+                                    this.sync_resource_table(cx);
+                                    this.start_finops_watcher(cx);
+                                }
                                 cx.notify();
                             });
                         }
@@ -7255,6 +9645,9 @@ impl Render for KubeSparkApp {
             .min_w_0()
             .min_h_0()
             .h_full()
+            .when(self.is_time_traveling(), |el| {
+                el.border_2().border_color(colors.status_warning)
+            })
             .children(self.render_error_banner(cx, &colors))
             .child(
                 div()
@@ -7461,7 +9854,7 @@ impl Render for KubeSparkApp {
             });
             let inspector_extras = crate::ui::detail_view::InspectorExtras {
                 gitops_owner: self.gitops_owner_for_selected(),
-                read_only: self.is_read_only(),
+                read_only: self.is_mutation_blocked(),
                 show_flows_tab,
                 flows: flow_rows,
                 flow_dropped_only: self.hubble_dropped_only,
@@ -7619,14 +10012,20 @@ impl Render for KubeSparkApp {
                     .w_full()
                     .overflow_hidden()
                     .child(workspace),
-            );
+            )
+            .when(self.dvr.is_some(), |el| {
+                el.child(self.render_dvr_surface(&colors, cx))
+            });
 
         let overlay = self.render_overlay(&colors, cx);
+
+        let finops_surfaces = self.render_finops_surfaces(&colors, cx);
 
         div()
             .relative()
             .size_full()
             .child(content)
+            .children(finops_surfaces)
             .children(overlay)
             .into_any_element()
     }
@@ -7700,6 +10099,103 @@ fn describe_drain(report: &DrainReport) -> String {
         text.push_str(&format!(". Failures: {}", report.failures.join("; ")));
     }
     text
+}
+
+fn mutation_block_reason_for(time_traveling: bool, read_only: bool) -> Option<String> {
+    if time_traveling {
+        Some("Read-only in Time-Travel Mode. Click 'Return to Live' to act.".to_string())
+    } else if read_only {
+        Some("Read-only mode enabled.".to_string())
+    } else {
+        None
+    }
+}
+
+fn update_gpu_map_from_dcgm(dcgm: &[crate::modules::gpu::dcgm::DcgmGpuMetrics], map: &DvrGpuMap) {
+    let mib = 1024.0 * 1024.0;
+    let mut util_by_key: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    let mut vram_by_key: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for row in dcgm {
+        let mut keys = vec![row.key.node.clone()];
+        if let (Some(namespace), Some(pod)) = (
+            row.key.pod_namespace.as_deref(),
+            row.key.pod_name.as_deref(),
+        ) {
+            keys.push(format!("{namespace}/{pod}"));
+        }
+        for key in keys {
+            if key.is_empty() {
+                continue;
+            }
+            if let Some(util) = row.gpu_util_pct {
+                let entry = util_by_key.entry(key.clone()).or_insert(f64::MIN);
+                if f64::from(util) > *entry {
+                    *entry = f64::from(util);
+                }
+            }
+            if let Some(used) = row.fb_used_mib {
+                *vram_by_key.entry(key).or_default() += (used as f64 * mib) as i64;
+            }
+        }
+    }
+    if let Ok(mut guard) = map.write() {
+        guard.clear();
+        for (key, util) in util_by_key {
+            let vram = vram_by_key.get(&key).copied();
+            guard.insert(key, (util, vram));
+        }
+    }
+}
+
+fn is_permission_or_missing_error_text(error: &str) -> bool {
+    let lower = error.to_lowercase();
+    lower.contains("403")
+        || lower.contains("forbidden")
+        || lower.contains("404")
+        || lower.contains("not found")
+}
+
+fn dvr_event_to_resource_item(event: DvrEvent) -> ResourceItem {
+    let status = if event.severity > 0 {
+        "Warning".to_string()
+    } else {
+        "Normal".to_string()
+    };
+    let timestamp = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(event.ts_ms)
+        .map(|time| time.to_rfc3339())
+        .unwrap_or_default();
+    let metadata = serde_json::json!({
+        "kind": "Event",
+        "metadata": {
+            "name": format!("{}.{}", event.name, event.ts_ms),
+            "namespace": event.namespace,
+        },
+        "involvedObject": {
+            "kind": event.kind,
+            "namespace": event.namespace,
+            "name": event.name,
+            "uid": event.uid,
+        },
+        "reason": event.reason,
+        "message": event.message,
+        "type": status,
+        "lastTimestamp": timestamp,
+    });
+    ResourceItem {
+        kind: ResourceKind::Event,
+        name: format!("{}.{}", event.name, event.reason),
+        namespace: if event.namespace.is_empty() {
+            None
+        } else {
+            Some(event.namespace)
+        },
+        status,
+        age: event_age_ms(event.ts_ms),
+        restart_count: None,
+        node_name: None,
+        pod_ip: None,
+        metadata,
+    }
 }
 
 fn format_exec_output(output: &ExecOutput) -> String {
@@ -7791,8 +10287,8 @@ fn push_console_chunk(lines: &mut Vec<String>, chunk: &str, cap: usize) {
 #[cfg(test)]
 mod tests {
     use super::{
-        describe_drain, filter_palette_entries, format_exec_output, overlay_status,
-        visible_namespaces, PaletteAction, PaletteEntry,
+        describe_drain, filter_palette_entries, format_exec_output, mutation_block_reason_for,
+        overlay_status, visible_namespaces, PaletteAction, PaletteEntry,
     };
     use crate::kubernetes::admin::{DrainReport, ExecOutput};
     use crate::settings::Theme;
@@ -7930,6 +10426,20 @@ mod tests {
         let rendered = format_exec_output(&both);
         assert!(rendered.starts_with("hello"));
         assert!(rendered.contains("stderr:\noops"));
+    }
+
+    #[test]
+    fn time_travel_blocks_every_mutating_action() {
+        let reason = mutation_block_reason_for(true, false).unwrap();
+        assert_eq!(
+            reason,
+            "Read-only in Time-Travel Mode. Click 'Return to Live' to act."
+        );
+        assert_eq!(
+            mutation_block_reason_for(false, true).as_deref(),
+            Some("Read-only mode enabled.")
+        );
+        assert!(mutation_block_reason_for(false, false).is_none());
     }
 
     #[test]

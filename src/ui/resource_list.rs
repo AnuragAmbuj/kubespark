@@ -1,5 +1,6 @@
 use crate::kubernetes::admin::{format_cpu, format_memory, NodeMetric, PodMetric, PodResources};
 use crate::kubernetes::{ResourceItem, ResourceKind};
+use crate::modules::finops::{FinOpsSnapshot, WorkloadCost};
 use crate::modules::snapshot::{GpuTableSnapshot, PodGpuTableRow};
 use crate::settings::{ResourceTableSettings, SortDirection};
 use crate::theme::{ThemeColors, FONT_SANS};
@@ -17,6 +18,7 @@ use gpui::*;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// Number of CPU/memory samples kept per Pod or Node row.
 pub const MAX_ROW_HISTORY: usize = 32;
@@ -34,6 +36,11 @@ const COLUMN_GPU_UTIL: &str = "gpu_util";
 const COLUMN_GPU_VRAM: &str = "gpu_vram";
 const COLUMN_GPU_TEMP: &str = "gpu_temp_power";
 const COLUMN_GPU_REQ: &str = "gpu_req";
+const COLUMN_COST_RATE: &str = "cost_rate";
+const COLUMN_PRICING_TIER: &str = "pricing_tier";
+const COLUMN_EFFICIENCY: &str = "efficiency";
+const COLUMN_COST_BURN: &str = "cost_burn";
+const COLUMN_COST_WASTE: &str = "cost_waste";
 const COLUMN_AGE: &str = "age";
 
 const MIN_NAME_WIDTH: f32 = 120.0;
@@ -128,6 +135,7 @@ pub struct ResourceTableActions {
     pub on_restart: ResourceCallback,
     pub on_delete: ResourceCallback,
     pub on_admin: AdminCallback,
+    pub on_cost: ResourceCallback,
 }
 
 /// Hook the delegate calls when the user changes the sort column or direction.
@@ -469,6 +477,11 @@ fn column_display_name(key: &str) -> &'static str {
         COLUMN_GPU_VRAM => "VRAM",
         COLUMN_GPU_TEMP => "Temp/Power",
         COLUMN_GPU_REQ => "GPU Req",
+        COLUMN_COST_RATE => "Rate",
+        COLUMN_PRICING_TIER => "Pricing Tier",
+        COLUMN_EFFICIENCY => "Efficiency",
+        COLUMN_COST_BURN => "Burn ($/hr | $/mo)",
+        COLUMN_COST_WASTE => "Waste ($/mo)",
         COLUMN_AGE => "Age",
         _ => "",
     }
@@ -489,6 +502,11 @@ fn default_column_width(key: &str) -> f32 {
         COLUMN_GPU_VRAM => 72.0,
         COLUMN_GPU_TEMP => 110.0,
         COLUMN_GPU_REQ => 86.0,
+        COLUMN_COST_RATE => 92.0,
+        COLUMN_PRICING_TIER => 96.0,
+        COLUMN_EFFICIENCY => 82.0,
+        COLUMN_COST_BURN => 150.0,
+        COLUMN_COST_WASTE => 112.0,
         COLUMN_AGE => 72.0,
         _ => 100.0,
     }
@@ -509,6 +527,11 @@ fn min_column_width(key: &str) -> f32 {
         COLUMN_GPU_VRAM => 64.0,
         COLUMN_GPU_TEMP => 92.0,
         COLUMN_GPU_REQ => 72.0,
+        COLUMN_COST_RATE => 74.0,
+        COLUMN_PRICING_TIER => 78.0,
+        COLUMN_EFFICIENCY => 68.0,
+        COLUMN_COST_BURN => 118.0,
+        COLUMN_COST_WASTE => 86.0,
         COLUMN_AGE => 64.0,
         _ => 40.0,
     }
@@ -529,10 +552,228 @@ fn parse_age_seconds(age: &str) -> u64 {
         .saturating_mul(multiplier)
 }
 
+fn workload_cost_for(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> Option<WorkloadCost> {
+    let namespace = resource.namespace.clone().unwrap_or_default();
+    let name = resource.name.as_str();
+    if let Some(cost) = snapshot
+        .workloads
+        .iter()
+        .find(|entry| entry.namespace == namespace && entry.workload == name)
+    {
+        return Some(cost.clone());
+    }
+    let matching: Vec<&WorkloadCost> = snapshot
+        .workloads
+        .iter()
+        .filter(|entry| {
+            entry.namespace == namespace
+                && entry
+                    .pod_names
+                    .iter()
+                    .any(|pod| pod == name || pod.starts_with(&format!("{name}-")))
+        })
+        .collect();
+    if matching.is_empty() {
+        return None;
+    }
+    let mut merged = WorkloadCost {
+        namespace,
+        workload: resource.name.clone(),
+        reserved_hr: 0.0,
+        active_hr: Some(0.0),
+        waste_hr: Some(0.0),
+        monthly_reserved_usd: 0.0,
+        monthly_waste_usd: Some(0.0),
+        idle_gpu_waste_hr: 0.0,
+        pod_names: Vec::new(),
+    };
+    for entry in matching {
+        merged.reserved_hr += entry.reserved_hr;
+        merged.monthly_reserved_usd += entry.monthly_reserved_usd;
+        merged.idle_gpu_waste_hr += entry.idle_gpu_waste_hr;
+        merged.pod_names.extend(entry.pod_names.clone());
+        merged.active_hr = match (merged.active_hr, entry.active_hr) {
+            (Some(a), Some(b)) => Some(a + b),
+            _ => None,
+        };
+        merged.waste_hr = match (merged.waste_hr, entry.waste_hr) {
+            (Some(a), Some(b)) => Some(a + b),
+            _ => None,
+        };
+    }
+    merged.monthly_waste_usd = merged.waste_hr.map(|waste| waste * 730.0);
+    Some(merged)
+}
+
+fn resource_cost_burn(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> Option<f64> {
+    match resource.kind {
+        ResourceKind::Pod => snapshot
+            .pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+            .map(|pod| pod.reserved_hr),
+        ResourceKind::Namespace => snapshot
+            .namespaces
+            .iter()
+            .find(|namespace| namespace.namespace == resource.name)
+            .map(|namespace| namespace.reserved_hr),
+        ResourceKind::Deployment
+        | ResourceKind::StatefulSet
+        | ResourceKind::DaemonSet
+        | ResourceKind::ReplicaSet
+        | ResourceKind::Job => workload_cost_for(resource, snapshot).map(|cost| cost.reserved_hr),
+        ResourceKind::Node => snapshot
+            .node_cost(&resource.name)
+            .map(|node| node.net_rate_hr),
+        _ => None,
+    }
+}
+
+fn resource_cost_waste(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> Option<f64> {
+    match resource.kind {
+        ResourceKind::Pod => snapshot
+            .pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+            .and_then(|pod| pod.waste_hr),
+        ResourceKind::Namespace => snapshot
+            .namespaces
+            .iter()
+            .find(|namespace| namespace.namespace == resource.name)
+            .and_then(|namespace| namespace.waste_hr),
+        ResourceKind::Deployment
+        | ResourceKind::StatefulSet
+        | ResourceKind::DaemonSet
+        | ResourceKind::ReplicaSet
+        | ResourceKind::Job => workload_cost_for(resource, snapshot).and_then(|cost| cost.waste_hr),
+        ResourceKind::Node => snapshot
+            .node_cost(&resource.name)
+            .and_then(|node| node.active_pods_hr)
+            .map(|active| {
+                (snapshot
+                    .node_cost(&resource.name)
+                    .map(|node| node.net_rate_hr)
+                    .unwrap_or(0.0)
+                    - active)
+                    .max(0.0)
+            }),
+        _ => None,
+    }
+}
+
+fn resource_efficiency(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> Option<f32> {
+    match resource.kind {
+        ResourceKind::Node => snapshot
+            .node_cost(&resource.name)
+            .and_then(|node| node.efficiency_pct),
+        ResourceKind::Pod => snapshot
+            .pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+            .and_then(|pod| pod.efficiency_pct),
+        ResourceKind::Namespace => {
+            let namespace = snapshot
+                .namespaces
+                .iter()
+                .find(|namespace| namespace.namespace == resource.name)?;
+            let active = namespace.active_hr?;
+            (namespace.reserved_hr > 0.0)
+                .then(|| ((active / namespace.reserved_hr) * 100.0).clamp(0.0, 100.0) as f32)
+        }
+        ResourceKind::Deployment
+        | ResourceKind::StatefulSet
+        | ResourceKind::DaemonSet
+        | ResourceKind::ReplicaSet
+        | ResourceKind::Job => {
+            let cost = workload_cost_for(resource, snapshot)?;
+            let reserved = cost.reserved_hr;
+            let active = cost.active_hr?;
+            (reserved > 0.0).then(|| ((active / reserved) * 100.0).clamp(0.0, 100.0) as f32)
+        }
+        _ => None,
+    }
+}
+
+fn format_cost_burn(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> String {
+    match resource.kind {
+        ResourceKind::Pod => {
+            let Some(pod) =
+                snapshot.pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+            else {
+                return "—".to_string();
+            };
+            if pod.unpriced {
+                "Unpriced".to_string()
+            } else {
+                format!(
+                    "${:.2}/hr | ${:.0}/mo",
+                    pod.reserved_hr, pod.monthly_reserved_usd
+                )
+            }
+        }
+        ResourceKind::Namespace => {
+            let Some(cost) = snapshot
+                .namespaces
+                .iter()
+                .find(|namespace| namespace.namespace == resource.name)
+            else {
+                return "—".to_string();
+            };
+            format!(
+                "${:.2}/hr | ${:.0}/mo",
+                cost.reserved_hr, cost.monthly_reserved_usd
+            )
+        }
+        ResourceKind::Deployment
+        | ResourceKind::StatefulSet
+        | ResourceKind::DaemonSet
+        | ResourceKind::ReplicaSet
+        | ResourceKind::Job => {
+            let Some(cost) = workload_cost_for(resource, snapshot) else {
+                return "—".to_string();
+            };
+            format!(
+                "${:.2}/hr | ${:.0}/mo",
+                cost.reserved_hr, cost.monthly_reserved_usd
+            )
+        }
+        ResourceKind::Node => snapshot
+            .node_cost(&resource.name)
+            .map(|node| {
+                if node.unpriced {
+                    "Unpriced".to_string()
+                } else {
+                    format!(
+                        "${:.2}/hr | ${:.0}/mo",
+                        node.net_rate_hr,
+                        node.net_rate_hr * 730.0
+                    )
+                }
+            })
+            .unwrap_or_else(|| "—".to_string()),
+        _ => "—".to_string(),
+    }
+}
+
+fn format_cost_waste(resource: &ResourceItem, snapshot: &FinOpsSnapshot) -> String {
+    if resource.kind == ResourceKind::Pod {
+        if let Some(pod) =
+            snapshot.pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+        {
+            if pod.unpriced {
+                return "—".to_string();
+            }
+            if pod.idle_gpu && pod.idle_gpu_waste_hr > 0.0 {
+                return format!("${:.0}/mo GPU", pod.idle_gpu_waste_hr * 730.0);
+            }
+        }
+    }
+    let Some(waste_hr) = resource_cost_waste(resource, snapshot) else {
+        return "—".to_string();
+    };
+    format!("${:.0}/mo", waste_hr * 730.0)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn compare_resources(
     key: &str,
     metrics: &ResourceRowMetrics,
     gpu: &GpuTableSnapshot,
+    finops: Option<&FinOpsSnapshot>,
     a: &ResourceItem,
     a_view: &RowMetricView,
     b: &ResourceItem,
@@ -622,6 +863,47 @@ fn compare_resources(
                     .unwrap_or(0)
             };
             value(a).cmp(&value(b))
+        }
+        COLUMN_COST_RATE => {
+            let value = |resource: &ResourceItem| {
+                finops
+                    .and_then(|snapshot| resource_cost_burn(resource, snapshot))
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
+        }
+        COLUMN_PRICING_TIER => {
+            let value = |resource: &ResourceItem| {
+                finops
+                    .and_then(|snapshot| snapshot.node_cost(&resource.name))
+                    .map(|node| node.pricing_tier.clone())
+                    .unwrap_or_default()
+            };
+            value(a).cmp(&value(b))
+        }
+        COLUMN_EFFICIENCY => {
+            let value = |resource: &ResourceItem| {
+                finops
+                    .and_then(|snapshot| resource_efficiency(resource, snapshot))
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
+        }
+        COLUMN_COST_BURN => {
+            let value = |resource: &ResourceItem| {
+                finops
+                    .and_then(|snapshot| resource_cost_burn(resource, snapshot))
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
+        }
+        COLUMN_COST_WASTE => {
+            let value = |resource: &ResourceItem| {
+                finops
+                    .and_then(|snapshot| resource_cost_waste(resource, snapshot))
+                    .unwrap_or(-1.0)
+            };
+            value(a).total_cmp(&value(b))
         }
         COLUMN_AGE => parse_age_seconds(&a.age).cmp(&parse_age_seconds(&b.age)),
         _ => Ordering::Equal,
@@ -802,6 +1084,10 @@ pub struct ResourceTableDelegate {
     selected_key: Option<ResourceKey>,
     table_weak: Option<WeakEntity<TableState<ResourceTableDelegate>>>,
     gpu_snapshot: GpuTableSnapshot,
+    finops: Option<Arc<FinOpsSnapshot>>,
+    cost_lens_enabled: bool,
+    mutation_blocked: bool,
+    replay_playhead_pct: Option<f32>,
     actions: ResourceTableActions,
     on_sort_changed: SortChangeHandler,
 }
@@ -845,6 +1131,10 @@ impl ResourceTableDelegate {
             selected_key: None,
             table_weak: None,
             gpu_snapshot: GpuTableSnapshot::default(),
+            finops: None,
+            cost_lens_enabled: false,
+            mutation_blocked: false,
+            replay_playhead_pct: None,
             actions,
             on_sort_changed,
         }
@@ -860,6 +1150,19 @@ impl ResourceTableDelegate {
 
     pub fn set_gpu_snapshot(&mut self, snapshot: GpuTableSnapshot) {
         self.gpu_snapshot = snapshot;
+    }
+
+    pub fn set_finops(&mut self, snapshot: Option<Arc<FinOpsSnapshot>>, enabled: bool) {
+        self.finops = snapshot;
+        self.cost_lens_enabled = enabled;
+    }
+
+    pub fn set_mutation_blocked(&mut self, blocked: bool) {
+        self.mutation_blocked = blocked;
+    }
+
+    pub fn set_replay_playhead(&mut self, pct: Option<f32>) {
+        self.replay_playhead_pct = pct;
     }
 
     pub fn set_colors(&mut self, colors: ThemeColors) {
@@ -1040,6 +1343,28 @@ impl ResourceTableDelegate {
                 active.push(age);
             }
         }
+        if self.cost_lens_enabled {
+            let cost_columns: &[&str] = match kind_ref {
+                Some(ResourceKind::Node) => {
+                    &[COLUMN_COST_RATE, COLUMN_PRICING_TIER, COLUMN_EFFICIENCY]
+                }
+                Some(ResourceKind::Pod)
+                | Some(ResourceKind::Namespace)
+                | Some(ResourceKind::Deployment)
+                | Some(ResourceKind::StatefulSet)
+                | Some(ResourceKind::DaemonSet)
+                | Some(ResourceKind::ReplicaSet)
+                | Some(ResourceKind::Job) => &[COLUMN_COST_BURN, COLUMN_COST_WASTE],
+                _ => &[],
+            };
+            if !cost_columns.is_empty() {
+                let age = active.pop();
+                active.extend(cost_columns.iter().copied());
+                if let Some(age) = age {
+                    active.push(age);
+                }
+            }
+        }
         let desired_columns = ordered_column_keys(&active, &self.preferred_order);
         let columns_changed = desired_columns != self.columns;
         if columns_changed {
@@ -1088,11 +1413,13 @@ impl ResourceTableDelegate {
         let descending = sort == ColumnSort::Descending;
         let metrics = &self.metrics;
         let gpu = &self.gpu_snapshot;
+        let finops = self.finops.as_deref();
         self.entries.sort_by(|a, b| {
             let order = compare_resources(
                 &key,
                 metrics,
                 gpu,
+                finops,
                 &a.resource,
                 &a.view,
                 &b.resource,
@@ -1329,35 +1656,104 @@ impl ResourceTableDelegate {
                 .gpu_pod_row(resource)
                 .map(Self::gpu_pod_request_label)
                 .unwrap_or_else(|| "—".to_string()),
+            COLUMN_COST_RATE => self
+                .finops
+                .as_deref()
+                .and_then(|snapshot| snapshot.node_cost(&resource.name))
+                .map(|node| {
+                    if node.unpriced {
+                        "Unpriced".to_string()
+                    } else {
+                        format!("${:.2}/hr", node.net_rate_hr)
+                    }
+                })
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_PRICING_TIER => self
+                .finops
+                .as_deref()
+                .and_then(|snapshot| snapshot.node_cost(&resource.name))
+                .map(|node| node.pricing_tier.clone())
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_EFFICIENCY => self
+                .finops
+                .as_deref()
+                .and_then(|snapshot| resource_efficiency(resource, snapshot))
+                .map(|pct| format!("{pct:.0}%"))
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_COST_BURN => self
+                .finops
+                .as_deref()
+                .map(|snapshot| format_cost_burn(resource, snapshot))
+                .unwrap_or_else(|| "—".to_string()),
+            COLUMN_COST_WASTE => self
+                .finops
+                .as_deref()
+                .map(|snapshot| format_cost_waste(resource, snapshot))
+                .unwrap_or_else(|| "—".to_string()),
             COLUMN_AGE => resource.age.clone(),
             _ => String::new(),
         }
+    }
+
+    fn render_cost_cell(
+        id: String,
+        label: String,
+        color: Rgba,
+        resource: ResourceItem,
+        on_cost: ResourceCallback,
+    ) -> AnyElement {
+        div()
+            .id(SharedString::from(id))
+            .w_full()
+            .min_w_0()
+            .truncate()
+            .cursor(CursorStyle::PointingHand)
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(color)
+            .on_click(move |_, window, cx| {
+                on_cost(resource.clone(), window, cx);
+            })
+            .child(label)
+            .into_any_element()
     }
 
     fn render_spark_cell(
         id: String,
         series: Option<&SparkSeries>,
         colors: &ThemeColors,
+        playhead_pct: Option<f32>,
     ) -> AnyElement {
         let cell = div().w_full().flex().items_center();
         match series {
-            Some(series) => cell
-                .child(
-                    div()
-                        .id(SharedString::from(id))
-                        .flex()
-                        .items_center()
-                        .tooltip_content(series.title.clone(), series.detail.clone(), colors)
-                        .child(sparkline(
-                            &series.values,
-                            series.max_value,
-                            series.color,
-                            series.baseline,
-                            SPARKLINE_WIDTH,
-                            SPARKLINE_HEIGHT,
-                        )),
-                )
-                .into_any_element(),
+            Some(series) => {
+                let mut spark = div()
+                    .id(SharedString::from(id))
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .tooltip_content(series.title.clone(), series.detail.clone(), colors)
+                    .child(sparkline(
+                        &series.values,
+                        series.max_value,
+                        series.color,
+                        series.baseline,
+                        SPARKLINE_WIDTH,
+                        SPARKLINE_HEIGHT,
+                    ));
+                if let Some(pct) = playhead_pct {
+                    spark = spark.child(
+                        div()
+                            .absolute()
+                            .left(relative(pct.clamp(0.0, 1.0)))
+                            .top_0()
+                            .w(px(1.5))
+                            .h(px(SPARKLINE_HEIGHT))
+                            .bg(colors.status_warning),
+                    );
+                }
+                cell.child(spark).into_any_element()
+            }
             None => cell
                 .child(
                     div()
@@ -1620,6 +2016,17 @@ impl TableDelegate for ResourceTableDelegate {
                         .unwrap_or_else(|| "—".into());
                     self.measure_text(&sample, xs, FontWeight::NORMAL, window)
                 }
+                COLUMN_COST_RATE => self.measure_text("$98.32/hr", xs, FontWeight::NORMAL, window),
+                COLUMN_PRICING_TIER => {
+                    self.measure_text("On-Demand", xs, FontWeight::NORMAL, window)
+                }
+                COLUMN_EFFICIENCY => self.measure_text("100%", xs, FontWeight::NORMAL, window),
+                COLUMN_COST_BURN => {
+                    self.measure_text("$98.32/hr | $71,774/mo", xs, FontWeight::NORMAL, window)
+                }
+                COLUMN_COST_WASTE => {
+                    self.measure_text("$28,400/mo", xs, FontWeight::NORMAL, window)
+                }
                 COLUMN_AGE => {
                     self.measure_text(&entry.resource.age, xs, FontWeight::NORMAL, window)
                 }
@@ -1720,13 +2127,17 @@ impl TableDelegate for ResourceTableDelegate {
                 .text_color(colors.text_secondary)
                 .child(resource.restart_count.unwrap_or(0).to_string())
                 .into_any_element(),
-            COLUMN_CPU => {
-                Self::render_spark_cell(format!("row-{row_ix}-cpu"), view.cpu.as_ref(), &colors)
-            }
+            COLUMN_CPU => Self::render_spark_cell(
+                format!("row-{row_ix}-cpu"),
+                view.cpu.as_ref(),
+                &colors,
+                self.replay_playhead_pct,
+            ),
             COLUMN_MEMORY => Self::render_spark_cell(
                 format!("row-{row_ix}-memory"),
                 view.memory.as_ref(),
                 &colors,
+                self.replay_playhead_pct,
             ),
             COLUMN_ALERTS => Self::render_flags_cell(row_ix, &view.flags, &colors),
             COLUMN_GPU_ALLOC => {
@@ -1833,6 +2244,108 @@ impl TableDelegate for ResourceTableDelegate {
                     .child(label)
                     .into_any_element()
             }
+            COLUMN_COST_RATE => {
+                let (label, color) = self
+                    .finops
+                    .as_deref()
+                    .and_then(|snapshot| snapshot.node_cost(&resource.name))
+                    .map(|node| {
+                        if node.unpriced {
+                            ("Unpriced".to_string(), colors.text_muted)
+                        } else {
+                            (format!("${:.2}/hr", node.net_rate_hr), colors.text_primary)
+                        }
+                    })
+                    .unwrap_or_else(|| ("—".to_string(), colors.text_muted));
+                Self::render_cost_cell(
+                    format!("row-{row_ix}-cost-cost_rate"),
+                    label,
+                    color,
+                    resource.clone(),
+                    self.actions.on_cost.clone(),
+                )
+            }
+            COLUMN_PRICING_TIER => {
+                let label = self
+                    .finops
+                    .as_deref()
+                    .and_then(|snapshot| snapshot.node_cost(&resource.name))
+                    .map(|node| node.pricing_tier.clone())
+                    .unwrap_or_else(|| "—".to_string());
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(label)
+                    .into_any_element()
+            }
+            COLUMN_EFFICIENCY => {
+                let value = self
+                    .finops
+                    .as_deref()
+                    .and_then(|snapshot| resource_efficiency(resource, snapshot));
+                let color = match value {
+                    Some(pct) if pct >= 60.0 => colors.status_ok,
+                    Some(pct) if pct >= 30.0 => colors.status_warning,
+                    Some(_) => colors.status_error,
+                    None => colors.text_muted,
+                };
+                let label = value
+                    .map(|pct| format!("{pct:.0}%"))
+                    .unwrap_or_else(|| "—".to_string());
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(color)
+                    .child(label)
+                    .into_any_element()
+            }
+            COLUMN_COST_BURN => {
+                let label = self
+                    .finops
+                    .as_deref()
+                    .map(|snapshot| format_cost_burn(resource, snapshot))
+                    .unwrap_or_else(|| "—".to_string());
+                Self::render_cost_cell(
+                    format!("row-{row_ix}-cost-burn"),
+                    label,
+                    colors.text_primary,
+                    resource.clone(),
+                    self.actions.on_cost.clone(),
+                )
+            }
+            COLUMN_COST_WASTE => {
+                let label = self
+                    .finops
+                    .as_deref()
+                    .map(|snapshot| format_cost_waste(resource, snapshot))
+                    .unwrap_or_else(|| "—".to_string());
+                let efficiency = self
+                    .finops
+                    .as_deref()
+                    .and_then(|snapshot| resource_efficiency(resource, snapshot));
+                let idle_gpu = self
+                    .finops
+                    .as_deref()
+                    .and_then(|snapshot| {
+                        snapshot
+                            .pod_cost(resource.namespace.as_deref().unwrap_or(""), &resource.name)
+                    })
+                    .is_some_and(|pod| pod.idle_gpu);
+                let color = if idle_gpu || efficiency.is_some_and(|pct| pct < 30.0) {
+                    colors.status_error
+                } else if label != "—" && !label.starts_with("$0") {
+                    colors.status_warning
+                } else {
+                    colors.text_secondary
+                };
+                Self::render_cost_cell(
+                    format!("row-{row_ix}-cost-waste"),
+                    label,
+                    color,
+                    resource.clone(),
+                    self.actions.on_cost.clone(),
+                )
+            }
             COLUMN_AGE => div()
                 .text_xs()
                 .text_color(colors.text_muted)
@@ -1859,7 +2372,9 @@ impl TableDelegate for ResourceTableDelegate {
         for entry in resource_menu_entries(&resource) {
             match entry {
                 ResourceMenuEntry::Separator => {
-                    menu = menu.separator();
+                    if !self.mutation_blocked {
+                        menu = menu.separator();
+                    }
                 }
                 ResourceMenuEntry::Item {
                     action,
@@ -1867,6 +2382,21 @@ impl TableDelegate for ResourceTableDelegate {
                     icon,
                     danger,
                 } => {
+                    let blocked = matches!(
+                        action,
+                        ResourceMenuAction::Restart
+                            | ResourceMenuAction::Exec
+                            | ResourceMenuAction::PortForward
+                            | ResourceMenuAction::Scale
+                            | ResourceMenuAction::RolloutUndo
+                            | ResourceMenuAction::Cordon
+                            | ResourceMenuAction::Drain
+                            | ResourceMenuAction::EditYaml
+                            | ResourceMenuAction::Delete
+                    );
+                    if self.mutation_blocked && blocked {
+                        continue;
+                    }
                     let actions = actions.clone();
                     let resource = resource.clone();
                     let mut item = PopupMenuItem::new(label).icon(Icon::default().path(icon));
@@ -2054,12 +2584,14 @@ mod tests {
     };
     use crate::kubernetes::admin::PodMetric;
     use crate::kubernetes::{ResourceItem, ResourceKind};
+    use crate::modules::finops::FinOpsSnapshot;
     use crate::settings::ResourceTableSettings;
     use crate::settings::Theme;
     use crate::theme::ThemeExt;
     use gpui::component::table::ColumnSort;
     use gpui::App;
     use std::rc::Rc;
+    use std::sync::Arc;
 
     fn dummy_delegate(kind: Option<ResourceKind>, show_metrics: bool) -> ResourceTableDelegate {
         let colors = Theme::Dark.colors();
@@ -2076,6 +2608,7 @@ mod tests {
             on_restart: noop.clone(),
             on_delete: noop.clone(),
             on_admin: noop_admin,
+            on_cost: noop.clone(),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -2108,6 +2641,54 @@ mod tests {
             pod_ip: None,
             metadata: serde_json::json!({}),
         }
+    }
+
+    #[test]
+    fn cost_lens_columns_appear_for_nodes_pods_and_workloads() {
+        let mut delegate = dummy_delegate(Some(ResourceKind::Node), false);
+        delegate.set_finops(Some(Arc::new(FinOpsSnapshot::default())), true);
+        delegate.sync_data(
+            Some(ResourceKind::Node),
+            false,
+            Vec::new(),
+            0,
+            false,
+            false,
+            Default::default(),
+            Theme::Dark.colors(),
+        );
+        let keys = delegate.active_keys();
+        assert!(keys.contains(&"cost_rate".to_string()));
+        assert!(keys.contains(&"pricing_tier".to_string()));
+        assert!(keys.contains(&"efficiency".to_string()));
+
+        delegate.sync_data(
+            Some(ResourceKind::Pod),
+            false,
+            Vec::new(),
+            0,
+            false,
+            false,
+            Default::default(),
+            Theme::Dark.colors(),
+        );
+        let keys = delegate.active_keys();
+        assert!(keys.contains(&"cost_burn".to_string()));
+        assert!(keys.contains(&"cost_waste".to_string()));
+
+        delegate.set_finops(None, false);
+        delegate.sync_data(
+            Some(ResourceKind::Pod),
+            false,
+            Vec::new(),
+            0,
+            false,
+            false,
+            Default::default(),
+            Theme::Dark.colors(),
+        );
+        let keys = delegate.active_keys();
+        assert!(!keys.contains(&"cost_burn".to_string()));
     }
 
     #[test]
@@ -2249,6 +2830,7 @@ mod tests {
             on_restart: noop.clone(),
             on_delete: noop.clone(),
             on_admin: noop_admin,
+            on_cost: noop.clone(),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -2333,6 +2915,7 @@ mod tests {
             on_restart: noop.clone(),
             on_delete: noop.clone(),
             on_admin: noop_admin,
+            on_cost: noop.clone(),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -2429,6 +3012,7 @@ mod tests {
             on_restart: noop.clone(),
             on_delete: noop.clone(),
             on_admin: noop_admin,
+            on_cost: noop.clone(),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),

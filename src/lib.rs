@@ -6,7 +6,13 @@ gpui::actions!(
         Quit,
         ToggleSettings,
         ToggleCommandPalette,
-        OpenCommandPalette
+        OpenCommandPalette,
+        ToggleCostLens,
+        DvrBack10,
+        DvrForward10,
+        DvrBack60,
+        DvrForward60,
+        DvrReturnLive
     ]
 );
 

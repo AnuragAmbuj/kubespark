@@ -97,6 +97,19 @@
 │   │   ├── glass.rs             # translucent surface styling
 │   │   ├── components.rs        # shared widgets
 │   │   └── icons.rs             # embedded SVG icon set
+│   ├── core/
+│   │   ├── capabilities.rs      # CRD/API discovery, 403/404 degradation, capability flags
+│   │   ├── metrics_proxy.rs     # API-proxy /metrics scraper with 6-semaphore, 3s timeout, circuit breaker
+│   │   ├── port_forward.rs      # ephemeral 127.0.0.1 port-forward guard with idle TTL
+│   │   ├── ring_buffer.rs       # 60-sample time-series ring and counter rate math
+│   │   └── dvr/                 # Incident DVR: SQLite WAL writer thread, reader pool, schema, redaction, pruner
+│   ├── modules/
+│   │   ├── gpu/                 # GPU/MIG/time-slicing discovery, DRA join, DCGM metrics, idle detector
+│   │   ├── inference/           # engine/CRD detection, telemetry, startup tracker, SSE smoke test
+│   │   ├── training/            # Kueue/Volcano queues, job grouping, rank logs
+│   │   ├── extensions/          # CNPG/Strimzi/Valkey, ArgoCD/Flux, KubeVirt, Hubble gRPC
+│   │   ├── finops/              # pricing catalog, node/MIG/spot resolution, cost attribution engine, collector
+│   │   └── snapshot.rs          # capability-gated background collectors and replay snapshots
 │   ├── kubernetes/
 │   │   ├── client.rs            # kube-rs connection, listing, watch, logs, observability snapshot
 │   │   ├── admin.rs             # apply/delete/scale/exec/port-forward/drain/discovery/metrics
@@ -114,6 +127,7 @@
 ├── assets/
 │   ├── app-icon/                # SVG sources, AppIcon.icns, kubespark.ico, PNGs
 │   ├── icons/                   # UI SVG icons
+│   ├── pricing_catalog.json.zst # embedded FinOps list-price catalog (~1.3 KB)
 │   └── screenshots/             # README screenshots
 ├── docs/                        # this GitHub Pages site
 ├── packaging/linux/             # com.kubespark.KubeSpark.desktop
@@ -131,6 +145,8 @@
             <li>Mutations (apply YAML, scale, delete, exec, port-forward, node drain, rollout undo) go through <code>KubernetesAdmin</code> in <code>admin.rs</code>. Errors are mapped to user-facing messages shown inline in dialogs.</li>
             <li>Watch mode streams cluster changes; the app debounces refreshes so lists stay current while auto-refresh also runs on the configured interval. A separate observability watcher refreshes Application Health and inspector Telemetry on its own configured interval.</li>
             <li>Settings live in an <code>Arc&lt;RwLock&lt;AppSettings&gt;&gt;</code> managed by <code>SettingsManager</code>; updates persist atomically to JSON and sync the component theme.</li>
+            <li><strong>Incident DVR</strong> runs on the Tokio runtime: per-context kube-rs watchers record Pod/Node/Deployment/ReplicaSet/StatefulSet/DaemonSet/HPA versions and Events into a bounded crossbeam channel; a dedicated writer thread batches SQLite transactions every 1s/250 items while a read-only pool serves 30Hz temporal queries. Secret/env value redaction happens before hashing; a 15s gap detector closes open intervals; a 60s pruner enforces retention and the disk cap.</li>
+            <li><strong>FinOps</strong> runs entirely locally: kube-rs lists Nodes/Pods/PVCs + metrics-server/DCGM telemetry on the Tokio runtime, <code>FinOpsEngine</code> resolves node rates from the embedded zstd catalog (provider/region/instance/spot/MIG/time-slice rules), attributes Reserved/Active/Waste/idle GPU/PVC/slack cost, and updates shared DVR cost/GPU maps without blocking the GPUI thread.</li>
           </ol>
 
           <h2 id="modules">Modules</h2>

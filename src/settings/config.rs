@@ -11,6 +11,58 @@ pub struct AppSettings {
     pub observability: ObservabilitySettings,
     #[serde(default)]
     pub resources_table: ResourceTableSettings,
+    #[serde(default)]
+    pub dvr: DvrSettings,
+    #[serde(default)]
+    pub finops: FinOpsSettings,
+}
+
+/// Local Incident DVR configuration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DvrSettings {
+    pub enabled: bool,
+    pub retention_minutes: u64,
+    pub disk_cap_mb: u64,
+}
+
+impl Default for DvrSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            retention_minutes: 120,
+            disk_cap_mb: 250,
+        }
+    }
+}
+
+/// Instant Live FinOps configuration and per-cluster overrides.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FinOpsSettings {
+    pub discount_pct: f32,
+    pub fallback_vcpu_hr: f64,
+    pub fallback_gib_hr: f64,
+    pub fallback_gpu_hr: f64,
+    pub fallback_gpu_model_rates: BTreeMap<String, f64>,
+    pub storage_rate_per_gib_mo: f64,
+    pub catalog_refresh_enabled: bool,
+    pub catalog_last_checked_ms: i64,
+}
+
+impl Default for FinOpsSettings {
+    fn default() -> Self {
+        Self {
+            discount_pct: 0.0,
+            fallback_vcpu_hr: 0.0,
+            fallback_gib_hr: 0.0,
+            fallback_gpu_hr: 0.0,
+            fallback_gpu_model_rates: BTreeMap::new(),
+            storage_rate_per_gib_mo: 0.08,
+            catalog_refresh_enabled: true,
+            catalog_last_checked_ms: 0,
+        }
+    }
 }
 
 /// Persisted layout and ordering preferences for the resource DataTable.

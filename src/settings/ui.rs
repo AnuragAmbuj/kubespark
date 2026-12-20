@@ -107,6 +107,18 @@ impl SettingsPanel {
                         on_change.clone(),
                         &colors,
                     ))
+                    .child(Self::render_dvr_group(
+                        settings_manager.clone(),
+                        &settings,
+                        on_change.clone(),
+                        &colors,
+                    ))
+                    .child(Self::render_finops_group(
+                        settings_manager.clone(),
+                        &settings,
+                        on_change.clone(),
+                        &colors,
+                    ))
                     .child(Self::render_footer(settings_manager, on_change, &colors)),
             )
     }
@@ -483,6 +495,533 @@ impl SettingsPanel {
                                     .text_xs()
                                     .text_color(colors.text_muted)
                                     .child("Open the context picker or Command Palette → Connect cluster… to import an EKS, GKE or AKS cluster, or to choose another kubeconfig."),
+                            ),
+                    ),
+            )
+    }
+
+    fn render_dvr_group(
+        settings_manager: Arc<SettingsManager>,
+        settings: &AppSettings,
+        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let enabled = settings.dvr.enabled;
+        let retention = settings.dvr.retention_minutes;
+        let disk_cap = settings.dvr.disk_cap_mb;
+        let mgr_toggle = settings_manager.clone();
+        let cb_toggle = on_change.clone();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_2p5()
+            .child(ui_section_header("Incident DVR", colors))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .rounded_xl()
+                    .bg(colors.bg_panel)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(Self::render_toggle_row(
+                        "toggle-dvr-enabled",
+                        "Local Incident DVR",
+                        "Continuously record cluster state, events and telemetry into per-context SQLite WAL",
+                        enabled,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_toggle.update_settings(|s| {
+                                s.dvr.enabled = !s.dvr.enabled;
+                            });
+                            cb_toggle(win, app);
+                        },
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .px_4()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(colors.text_primary)
+                                            .child("Retention window"),
+                                    )
+                                    .child(div().text_xs().text_color(colors.text_muted).child(
+                                        "Older records are pruned automatically; secrets are never stored",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .children([30u64, 120, 360, 1440].into_iter().map(|minutes| {
+                                        let active = retention == minutes;
+                                        let mgr = settings_manager.clone();
+                                        let cb = on_change.clone();
+                                        let label = match minutes {
+                                            30 => "30m",
+                                            120 => "2h",
+                                            360 => "6h",
+                                            _ => "24h",
+                                        };
+                                        div()
+                                            .id(SharedString::from(format!("dvr-retention-{minutes}")))
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .when(active, |el| el.bg(colors.bg_element))
+                                            .text_color(if active {
+                                                colors.text_primary
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .font_weight(if active {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr.update_settings(|s| {
+                                                    s.dvr.retention_minutes = minutes;
+                                                });
+                                                cb(win, app);
+                                            })
+                                            .child(label)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .px_4()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(colors.text_primary)
+                                            .child("Disk cap per context"),
+                                    )
+                                    .child(div().text_xs().text_color(colors.text_muted).child(
+                                        "Pruner keeps the SQLite DB and WAL within budget",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .children([64u64, 250, 1024].into_iter().map(|cap| {
+                                        let active = disk_cap == cap;
+                                        let mgr = settings_manager.clone();
+                                        let cb = on_change.clone();
+                                        let label = if cap >= 1024 {
+                                            format!("{} GB", cap / 1024)
+                                        } else {
+                                            format!("{cap} MB")
+                                        };
+                                        div()
+                                            .id(SharedString::from(format!("dvr-cap-{cap}")))
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .when(active, |el| el.bg(colors.bg_element))
+                                            .text_color(if active {
+                                                colors.text_primary
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .font_weight(if active {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr.update_settings(|s| {
+                                                    s.dvr.disk_cap_mb = cap;
+                                                });
+                                                cb(win, app);
+                                            })
+                                            .child(label)
+                                    })),
+                            ),
+                    ),
+            )
+    }
+
+    fn render_finops_group(
+        settings_manager: Arc<SettingsManager>,
+        settings: &AppSettings,
+        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let finops = &settings.finops;
+        let refresh_enabled = finops.catalog_refresh_enabled;
+        let mgr_refresh = settings_manager.clone();
+        let cb_refresh = on_change.clone();
+        let discount = finops.discount_pct.round() as i32;
+        let unpriceable = finops.fallback_vcpu_hr <= 0.0 && finops.fallback_gib_hr <= 0.0;
+
+        #[allow(clippy::too_many_arguments)]
+        fn stepper<F: Fn(&mut Window, &mut App) + 'static + Clone>(
+            colors: &ThemeColors,
+            id: &'static str,
+            label: &'static str,
+            value: f64,
+            step: f64,
+            min: f64,
+            max: f64,
+            fmt: fn(f64) -> String,
+            mgr: Arc<SettingsManager>,
+            cb: F,
+        ) -> AnyElement {
+            let value_inc = (value + step).min(max);
+            let value_dec = (value - step).max(min);
+            let mgr_dec = mgr.clone();
+            let cb_dec = cb.clone();
+            let mgr_inc = mgr;
+            let cb_inc = cb;
+            let setter: fn(&mut FinOpsSettings, f64) = match id {
+                "finops-fallback-vcpu" => |s, v| s.fallback_vcpu_hr = v,
+                "finops-fallback-gib" => |s, v| s.fallback_gib_hr = v,
+                "finops-fallback-gpu" => |s, v| s.fallback_gpu_hr = v,
+                _ => |s, v| s.storage_rate_per_gib_mo = v,
+            };
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px_4()
+                .py_2p5()
+                .border_t_1()
+                .border_color(colors.border)
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(colors.text_primary)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("{id}-dec")))
+                                .w(px(22.0))
+                                .h(px(22.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(colors.border)
+                                .cursor(CursorStyle::PointingHand)
+                                .text_color(colors.text_secondary)
+                                .on_click(move |_, win, app| {
+                                    let _ = mgr_dec
+                                        .update_settings(|s| setter(&mut s.finops, value_dec));
+                                    cb_dec(win, app);
+                                })
+                                .child("−"),
+                        )
+                        .child(
+                            div()
+                                .w(px(76.0))
+                                .text_center()
+                                .text_xs()
+                                .text_color(colors.text_primary)
+                                .child(fmt(value)),
+                        )
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("{id}-inc")))
+                                .w(px(22.0))
+                                .h(px(22.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(colors.border)
+                                .cursor(CursorStyle::PointingHand)
+                                .text_color(colors.text_secondary)
+                                .on_click(move |_, win, app| {
+                                    let _ = mgr_inc
+                                        .update_settings(|s| setter(&mut s.finops, value_inc));
+                                    cb_inc(win, app);
+                                })
+                                .child("+"),
+                        ),
+                )
+                .into_any_element()
+        }
+
+        let mgr_preset = settings_manager.clone();
+        let cb_preset = on_change.clone();
+        let mgr_clear = settings_manager.clone();
+        let cb_clear = on_change.clone();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_2p5()
+            .child(ui_section_header("FinOps & Pricing", colors))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .rounded_xl()
+                    .bg(colors.bg_panel)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(Self::render_toggle_row(
+                        "toggle-finops-catalog-refresh",
+                        "Weekly list-price catalog refresh",
+                        "Check the static public catalog once every 7 days; no cluster data ever leaves this machine",
+                        refresh_enabled,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_refresh.update_settings(|s| {
+                                s.finops.catalog_refresh_enabled = !s.finops.catalog_refresh_enabled;
+                            });
+                            cb_refresh(win, app);
+                        },
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .px_4()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(colors.text_primary)
+                                            .child("Global EDP / enterprise discount"),
+                                    )
+                                    .child(div().text_xs().text_color(colors.text_muted).child(
+                                        "Applied to every resolved cloud node rate before component split",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .children([0f32, 10.0, 20.0, 25.0, 30.0].into_iter().map(|pct| {
+                                        let active = (discount as f32 - pct).abs() < 0.5;
+                                        let mgr = settings_manager.clone();
+                                        let cb = on_change.clone();
+                                        div()
+                                            .id(SharedString::from(format!("finops-discount-{}", pct as i32)))
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .when(active, |el| el.bg(colors.bg_element))
+                                            .text_color(if active {
+                                                colors.text_primary
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .font_weight(if active {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr.update_settings(|s| {
+                                                    s.finops.discount_pct = pct;
+                                                });
+                                                cb(win, app);
+                                            })
+                                            .child(format!("{}%", pct as i32))
+                                    })),
+                            ),
+                    )
+                    .child(stepper(
+                        colors,
+                        "finops-fallback-vcpu",
+                        "Fallback CPU rate ($/vCPU-hr)",
+                        finops.fallback_vcpu_hr,
+                        0.005,
+                        0.0,
+                        10.0,
+                        |v| format!("$ {:.3}", v),
+                        settings_manager.clone(),
+                        on_change.clone(),
+                    ))
+                    .child(stepper(
+                        colors,
+                        "finops-fallback-gib",
+                        "Fallback RAM rate ($/GiB-hr)",
+                        finops.fallback_gib_hr,
+                        0.001,
+                        0.0,
+                        5.0,
+                        |v| format!("$ {:.3}", v),
+                        settings_manager.clone(),
+                        on_change.clone(),
+                    ))
+                    .child(stepper(
+                        colors,
+                        "finops-fallback-gpu",
+                        "Fallback GPU rate ($/GPU-hr)",
+                        finops.fallback_gpu_hr,
+                        0.25,
+                        0.0,
+                        50.0,
+                        |v| format!("$ {:.2}", v),
+                        settings_manager.clone(),
+                        on_change.clone(),
+                    ))
+                    .child(stepper(
+                        colors,
+                        "finops-storage-rate",
+                        "PVC storage rate ($/GiB-mo)",
+                        finops.storage_rate_per_gib_mo,
+                        0.01,
+                        0.0,
+                        5.0,
+                        |v| format!("$ {:.2}", v),
+                        settings_manager.clone(),
+                        on_change.clone(),
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .px_4()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(if unpriceable {
+                                                "Bare-metal / Kind nodes show Unpriced until custom rates are set."
+                                            } else {
+                                                "Fallback rates price bare-metal, Kind and unrecognized nodes."
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(if finops.catalog_last_checked_ms > 0 {
+                                                format!(
+                                                    "Catalog last checked {}",
+                                                    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(
+                                                        finops.catalog_last_checked_ms
+                                                    )
+                                                    .map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string())
+                                                    .unwrap_or_else(|| "recently".to_string())
+                                                )
+                                            } else {
+                                                "Catalog: embedded offline list prices".to_string()
+                                            }),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .id("finops-preset-aws")
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .border_1()
+                                            .border_color(colors.border)
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .text_color(colors.text_primary)
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr_preset.update_settings(|s| {
+                                                    s.finops.fallback_vcpu_hr = 0.048;
+                                                    s.finops.fallback_gib_hr = 0.012;
+                                                    s.finops.fallback_gpu_hr = 3.50;
+                                                });
+                                                cb_preset(win, app);
+                                            })
+                                            .child("Simulate AWS us-east-1"),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("finops-preset-clear")
+                                            .px_2p5()
+                                            .py_1()
+                                            .rounded_md()
+                                            .border_1()
+                                            .border_color(colors.border)
+                                            .text_xs()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .text_color(colors.text_muted)
+                                            .on_click(move |_, win, app| {
+                                                let _ = mgr_clear.update_settings(|s| {
+                                                    s.finops.fallback_vcpu_hr = 0.0;
+                                                    s.finops.fallback_gib_hr = 0.0;
+                                                    s.finops.fallback_gpu_hr = 0.0;
+                                                });
+                                                cb_clear(win, app);
+                                            })
+                                            .child("Clear custom"),
+                                    ),
                             ),
                     ),
             )

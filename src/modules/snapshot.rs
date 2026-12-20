@@ -170,6 +170,56 @@ pub struct DatabasePodRow {
     pub ready: bool,
 }
 
+/// Build a best-effort historical extension snapshot from DVR-recorded
+/// Pods and Nodes. Live-only telemetry (DCGM/Prometheus/CRDs) is intentionally
+/// empty while scrubbing in Time-Travel Mode.
+pub fn replay_extension_snapshot(
+    kind: Option<ExtensionViewKind>,
+    resources: &[crate::kubernetes::ResourceItem],
+    namespace: Option<&str>,
+) -> ExtensionSnapshot {
+    let nodes: Vec<Node> = resources
+        .iter()
+        .filter(|resource| resource.kind == crate::kubernetes::ResourceKind::Node)
+        .filter_map(|resource| serde_json::from_value(resource.metadata.clone()).ok())
+        .collect();
+    let pods: Vec<Pod> = resources
+        .iter()
+        .filter(|resource| resource.kind == crate::kubernetes::ResourceKind::Pod)
+        .filter_map(|resource| serde_json::from_value(resource.metadata.clone()).ok())
+        .filter(|pod: &Pod| match namespace.filter(|ns| !ns.is_empty()) {
+            Some(namespace) => pod.metadata.namespace.as_deref() == Some(namespace),
+            None => true,
+        })
+        .collect();
+    let mut snapshot = ExtensionSnapshot {
+        kind,
+        ..Default::default()
+    };
+    snapshot.accelerator.gpu_nodes = discover_gpu_nodes(&nodes);
+    snapshot.accelerator.gpu_pods = pods
+        .iter()
+        .filter_map(|pod| {
+            let request = pod_gpu_request(pod);
+            request.has_gpu().then(|| GpuPodInfo {
+                namespace: pod.metadata.namespace.clone().unwrap_or_default(),
+                pod: pod.metadata.name.clone().unwrap_or_default(),
+                node_name: pod.spec.as_ref().and_then(|spec| spec.node_name.clone()),
+                request,
+            })
+        })
+        .collect();
+    snapshot.inference.workloads = detect_pods(&pods)
+        .into_iter()
+        .map(|workload| InferenceRow {
+            workload,
+            metrics: InferenceMetrics::default(),
+            startup: None,
+        })
+        .collect();
+    snapshot
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ExtensionSnapshot {
     pub kind: Option<ExtensionViewKind>,

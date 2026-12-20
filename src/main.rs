@@ -5,7 +5,10 @@ use gpui::component::{Theme, ThemeMode, TitleBar};
 use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
-use kubespark::{OpenCommandPalette, Quit, ToggleCommandPalette, ToggleSettings};
+use kubespark::{
+    DvrBack10, DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, OpenCommandPalette, Quit,
+    ToggleCommandPalette, ToggleCostLens, ToggleSettings,
+};
 use std::sync::Arc;
 
 /// Reverse-DNS identifier shared with the macOS bundle, Linux desktop entry and
@@ -44,6 +47,23 @@ fn main() {
                 KeyBinding::new("ctrl-,", ToggleSettings, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-$", ToggleCostLens, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-shift-4", ToggleCostLens, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-$", ToggleCostLens, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-shift-4", ToggleCostLens, None),
+                KeyBinding::new("[", DvrBack10, None),
+                KeyBinding::new("]", DvrForward10, None),
+                KeyBinding::new("shift-[", DvrBack60, None),
+                KeyBinding::new("shift-]", DvrForward60, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-l", DvrReturnLive, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-l", DvrReturnLive, None),
+                KeyBinding::new("escape", DvrReturnLive, None),
                 // Double-tap Shift opens the palette. GPUI turns a standalone
                 // Shift tap into a "shift" keystroke, so two taps form a chord.
                 KeyBinding::new("shift shift", OpenCommandPalette, None),

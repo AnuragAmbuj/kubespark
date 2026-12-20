@@ -77,6 +77,12 @@ All optional modules are capability-gated from cluster API discovery and degrade
 - **Data & Streaming, GitOps, KubeVirt, Hubble** — CloudNativePG cluster/backup health and role badges with dry-run-gated backup/reload actions; Strimzi Kafka/topic ISR health and Valkey/Redis roles; ArgoCD/Flux ownership badges, YAML Drift Guard banner and reconcile/hard-refresh actions with confirmation; KubeVirt VM table with confirm-gated start/stop/restart/pause/unpause/live-migrate subresources, serial console WebSocket stream and local VNC bridge; Cilium Hubble `GetFlows` gRPC over port-forward in an inspector **Flows** tab with client-side DROPPED filter.
 - **Read-only mode** — global lock in Settings or `kubernetes.read_only` blocks every mutating action; new API mutations execute server-side `?dryRun=All` before a human-readable confirmation modal.
 
+### Local Incident DVR & Instant Live FinOps
+- **Incident DVR (Time-Travel Scrubbing)** — a background Tokio recorder persists resource lifecycle versions, cluster events, 5-second CPU/RAM/GPU/cost telemetry and recording gaps into a per-context embedded SQLite WAL database under `{app_data_dir}/kubespark/dvr/{sha256(context)[0..16]}.sqlite`. Temporal validity intervals `[valid_from_ms, valid_to_ms)` reconstruct deleted pods, warning/critical incident markers and events at any past timestamp. Noise fields (`managedFields`, `resourceVersion`, `conditions[].lastHeartbeatTime`), Secret objects and container `env[].value` entries are never stored. Retention (30m / 2h / 6h / 24h, default 2h), per-context disk cap (default 250 MB) and a 60-second pruner with WAL checkpoint/VACUUM keep storage bounded. Laptop-sleep/network gaps over 15s create hatched gap intervals and close open versions instead of claiming stale state.
+- **DVR Timeline Bar** — bottom 36px collapsible bar with LIVE / REPLAY pill, Pause/Resume, Clear, timeline with hatched gaps and amber Warning / tall red Critical ticks (click a tick to snap to `tick_ts - 5s`), Prev/Next incident, Return to Live (Esc / ⌘L) and redacted Markdown **Export Snapshot**. Drag or click anywhere on the track (throttled to 30Hz with stale-query cancellation) or press `[` / `]` to step 10s (Shift+`[` / `]` for 1m). Replay mode adds a 2px amber viewport border, a REPLAY title/pill with offset, a sparkline playhead, reconstructed Pods/Nodes/Events tables and inspector, an Accelerators/Inference replay snapshot, and blocks every mutating action, Exec, Port-Forward and Edit YAML with `Read-only in Time-Travel Mode. Click 'Return to Live' to act.` Clearing history is one click; disk write errors auto-pause with a "DVR Paused (Disk Error)" pill.
+- **FinOps ($ Cost Lens)** — press `⌘$` (or click the `$` toolbar button) for a zero-agent cost overlay: a header burn pill (Cluster Burn $/hr and ~$/mo, estimated waste and %), inline **Rate / Pricing Tier / Efficiency** columns on Nodes, **Burn ($/hr | $/mo) / Waste ($/mo)** columns on Pods, Namespaces and workload tables, and GPU Burn / Idle GPU Waste strips in Accelerators and Inference. The embedded zstd pricing catalog (`assets/pricing_catalog.json.zst`, ~1.3 KB, under the 300 KB budget) covers AWS, GCP, Azure and GPU clouds; provider/region/instance/spot resolution follows the deterministic PRD pipeline including GCP attached GPUs, MIG 1g–7g slice weights, time-slicing replicas, 35% spot fallback, cluster EDP discount, PVC storage and node slack reconciliation. Unrecognized local/Kind/on-prem nodes stay **Unpriced (Local/On-Prem)** (never fake AWS prices) until custom fallback unit rates or the "Simulate AWS us-east-1" preset are configured in Settings → FinOps & Pricing.
+- **Cost Breakdown & Summary Drawer** — click any `$` cell for a Reserved / Active / Waste popover with CPU + RAM + GPU + PVC split, Idle GPU waste and a right-sizing hint that queries the DVR's 2-hour Peak/P95 samples (e.g. "Requested 0.25 vCPU, Peak 0.01 vCPU (2h DVR)…"). Clicking the header pill opens the FinOps drawer with cluster stats, Top 5 Most Expensive Namespaces bar chart, Top 5 Highest-Waste Workloads with Jump, Orphaned Bound PVCs, pricing config and refresh. Missing metrics-server/DCGM keeps reserved cost accurate and shows `—` for active/waste with an explanatory hint.
+
 ### Inspector & Resource Actions
 - **Summary / YAML / Logs / Telemetry** tabs; pod logs can follow live output, and Telemetry scopes service RED metrics, direct pod samples and OTel events to the selected resource.
 - Context-aware actions: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML**, **Delete Resource** (with confirmation). Each renders as a compact symbol button with a hover tooltip naming the action and what it does.
@@ -143,7 +149,7 @@ cargo build --release
 
 KubeSpark reads your kubeconfig (`~/.kube/config` or `KUBECONFIG` when set, or a custom path saved in `settings.json` / entered through **Connect Cluster…**) and lets you switch contexts from the sidebar. Cloud clusters imported with **Connect Cluster…** add native exec credential entries to that kubeconfig; the selected context and kubeconfig path are remembered across launches.
 
-Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry backends are discovered from cluster Services by default; set `observability.prometheus_url` or `observability.loki_url` to use an explicit reachable URL instead:
+Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry backends are discovered from cluster Services by default; set `observability.prometheus_url` or `observability.loki_url` to use an explicit reachable URL instead. DVR retention/disk cap live under `dvr` (`enabled`, `retention_minutes`, `disk_cap_mb`) and FinOps pricing under `finops` (`discount_pct`, `fallback_vcpu_hr`, `fallback_gib_hr`, `fallback_gpu_hr`, `fallback_gpu_model_rates`, `storage_rate_per_gib_mo`, `catalog_refresh_enabled`, `catalog_last_checked_ms`). DVR data is stored per context at `<data_dir>/kubespark/dvr/{sha256(context)[0..16]}.sqlite` (WAL mode); snapshots export to `dvr/exports/`:
 
 | Platform | Path |
 |---|---|
@@ -162,6 +168,10 @@ Settings are stored as JSON at `<config_dir>/kubespark/settings.json`. Telemetry
 | Show YAML completions | `Ctrl+Space` | `Ctrl+Space` |
 | Palette move / open | `↑` `↓` / `↵` | `↑` `↓` / `↵` |
 | Close palette, dialog or editor | `Esc` | `Esc` |
+| Toggle Cost Lens | `⌘$` / `⌘⇧4` | `Ctrl+$` / `Ctrl+⇧4` |
+| DVR step back / forward 10s | `[` / `]` | `[` / `]` |
+| DVR step back / forward 1m | `Shift+[` / `Shift+]` | `Shift+[` / `Shift+]` |
+| DVR return to live | `Esc` or `⌘L` | `Esc` or `Ctrl+L` |
 
 See [SETTINGS.md](SETTINGS.md) for the full settings schema and defaults.
 
@@ -211,10 +221,13 @@ src/
 ├── theme.rs             # theme colors and component-theme sync
 ├── ui/                  # sidebar, dashboard, resource list, inspector, logs, glass, icons
 ├── kubernetes/          # kube-rs client, admin operations, resource model
+├── core/                # capability registry, metrics proxy, ring buffer, port-forward guard, Incident DVR (SQLite WAL)
+├── modules/             # GPU/DRA/DCGM, inference, training, extensions, FinOps engine + pricing
 └── settings/            # settings schema, JSON manager, settings UI
 assets/
 ├── app-icon/            # SVG logo sources + .icns, .ico, PNG icon set
 ├── icons/               # embedded SVG UI icons
+├── pricing_catalog.json.zst  # embedded FinOps list-price catalog
 └── screenshots/         # README screenshots
 packaging/linux/         # desktop entry
 scripts/                 # icon generation

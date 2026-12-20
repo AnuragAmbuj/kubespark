@@ -1,0 +1,1151 @@
+{
+  "version": "2026.12",
+  "updated": "2026-12-01",
+  "entries": [
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.096
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.192
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.384
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.768
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "c5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.085
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.34
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "c5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.68
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "r5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.126
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.504
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "r5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.008
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 32.7726
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 98.32
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.212
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "g5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 16.288
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "g6.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.805
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "g6.12xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 4.829
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "trn1.32xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 21.5
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "inf2.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.758
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.large",
+      "capacity_type": "spot",
+      "hourly_usd": 0.0346
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1344
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.112
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.176
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 11.47
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 35
+    },
+    {
+      "provider": "aws",
+      "region": "us-east-1",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.424
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.0979
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1958
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.3917
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7834
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "c5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.0867
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.3468
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "c5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.6936
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "r5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1285
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.5141
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "r5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.0282
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 33.4281
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 100.2864
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.2362
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "g5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 16.6138
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "g6.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.8211
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "g6.12xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 4.9256
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "trn1.32xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 21.93
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "inf2.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7732
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.large",
+      "capacity_type": "spot",
+      "hourly_usd": 0.0353
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1371
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1142
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1795
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 11.6994
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 35.7
+    },
+    {
+      "provider": "aws",
+      "region": "us-west-2",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.4325
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1018
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.2035
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.407
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.8141
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "c5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.0901
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.3604
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "c5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7208
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "r5.large",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1336
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.5342
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "r5.4xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.0685
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 34.739
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 104.2192
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.2847
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "g5.48xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 17.2653
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "g6.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.8533
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "g6.12xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 5.1187
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "trn1.32xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 22.79
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "inf2.xlarge",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.8035
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.large",
+      "capacity_type": "spot",
+      "hourly_usd": 0.0367
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "m5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1425
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "c5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1187
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "r5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1866
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "p4d.24xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 12.1582
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "p5.48xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 37.1
+    },
+    {
+      "provider": "aws",
+      "region": "eu-west-1",
+      "instance_type": "g5.2xlarge",
+      "capacity_type": "spot",
+      "hourly_usd": 0.4494
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "e2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.134
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n1-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.19
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n1-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.38
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n2-standard-2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.097
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.194
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.388
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "c3-highcpu-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.42
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "c3-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.5
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "a2-highgpu-1g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.67
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "a2-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 29.36
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "a3-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 88
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "g2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "g2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1358
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "e2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.134
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n1-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.19
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n1-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.38
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n2-standard-2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.097
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.194
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.388
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "c3-highcpu-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.42
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "c3-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.5
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "a2-highgpu-1g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.67
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "a2-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 29.36
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "a3-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 88
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "g2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "g2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1358
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "e2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1407
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n1-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1995
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n1-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.399
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n2-standard-2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1019
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.2037
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.4074
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "c3-highcpu-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.441
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "c3-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.525
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "a2-highgpu-1g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.8535
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "a2-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 30.828
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "a3-highgpu-8g",
+      "capacity_type": "on-demand",
+      "hourly_usd": 92.4
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "g2-standard-4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.735
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "g2-standard-8",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.05
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "instance_type": "n2-standard-8",
+      "capacity_type": "spot",
+      "hourly_usd": 0.1426
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_D2s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.096
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_D4s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.192
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_D8s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.384
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_E8s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.504
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_E16s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.008
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_F8s_v2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.338
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_F16s_v2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.676
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_NC24ads_A100_v4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.67
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_NC6s_v3",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.06
+    },
+    {
+      "provider": "azure",
+      "region": "eastus",
+      "instance_type": "Standard_ND96isr_H100_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 98.32
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_D2s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.1008
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_D4s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.2016
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_D8s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.4032
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_E8s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.5292
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_E16s_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.0584
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_F8s_v2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.3549
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_F16s_v2",
+      "capacity_type": "on-demand",
+      "hourly_usd": 0.7098
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_NC24ads_A100_v4",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.8535
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_NC6s_v3",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.213
+    },
+    {
+      "provider": "azure",
+      "region": "westus2",
+      "instance_type": "Standard_ND96isr_H100_v5",
+      "capacity_type": "on-demand",
+      "hourly_usd": 103.236
+    },
+    {
+      "provider": "coreweave",
+      "region": "global",
+      "instance_type": "h100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 4.76
+    },
+    {
+      "provider": "coreweave",
+      "region": "global",
+      "instance_type": "h200",
+      "capacity_type": "on-demand",
+      "hourly_usd": 6
+    },
+    {
+      "provider": "coreweave",
+      "region": "global",
+      "instance_type": "a100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 2.21
+    },
+    {
+      "provider": "coreweave",
+      "region": "global",
+      "instance_type": "l40s",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.95
+    },
+    {
+      "provider": "lambda",
+      "region": "global",
+      "instance_type": "h100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 2.99
+    },
+    {
+      "provider": "lambda",
+      "region": "global",
+      "instance_type": "h200",
+      "capacity_type": "on-demand",
+      "hourly_usd": 3.99
+    },
+    {
+      "provider": "lambda",
+      "region": "global",
+      "instance_type": "a100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.29
+    },
+    {
+      "provider": "lambda",
+      "region": "global",
+      "instance_type": "l40s",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.29
+    },
+    {
+      "provider": "nebius",
+      "region": "global",
+      "instance_type": "h100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 2.95
+    },
+    {
+      "provider": "nebius",
+      "region": "global",
+      "instance_type": "h200",
+      "capacity_type": "on-demand",
+      "hourly_usd": 4
+    },
+    {
+      "provider": "nebius",
+      "region": "global",
+      "instance_type": "a100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.55
+    },
+    {
+      "provider": "nebius",
+      "region": "global",
+      "instance_type": "l40s",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.35
+    },
+    {
+      "provider": "runpod",
+      "region": "global",
+      "instance_type": "h100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 2.79
+    },
+    {
+      "provider": "runpod",
+      "region": "global",
+      "instance_type": "h200",
+      "capacity_type": "on-demand",
+      "hourly_usd": 4.19
+    },
+    {
+      "provider": "runpod",
+      "region": "global",
+      "instance_type": "a100",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.64
+    },
+    {
+      "provider": "runpod",
+      "region": "global",
+      "instance_type": "l40s",
+      "capacity_type": "on-demand",
+      "hourly_usd": 1.14
+    }
+  ],
+  "gpu_skus": [
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "sku": "nvidia-tesla-t4",
+      "hourly_usd": 0.35
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "sku": "nvidia-l4",
+      "hourly_usd": 0.7
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "sku": "nvidia-tesla-a100",
+      "hourly_usd": 2.93
+    },
+    {
+      "provider": "gcp",
+      "region": "us-central1",
+      "sku": "nvidia-h100-80gb",
+      "hourly_usd": 11
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "sku": "nvidia-tesla-t4",
+      "hourly_usd": 0.35
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "sku": "nvidia-l4",
+      "hourly_usd": 0.7
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "sku": "nvidia-tesla-a100",
+      "hourly_usd": 2.93
+    },
+    {
+      "provider": "gcp",
+      "region": "us-east1",
+      "sku": "nvidia-h100-80gb",
+      "hourly_usd": 11
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "sku": "nvidia-tesla-t4",
+      "hourly_usd": 0.3675
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "sku": "nvidia-l4",
+      "hourly_usd": 0.735
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "sku": "nvidia-tesla-a100",
+      "hourly_usd": 3.0765
+    },
+    {
+      "provider": "gcp",
+      "region": "us-west1",
+      "sku": "nvidia-h100-80gb",
+      "hourly_usd": 11.55
+    }
+  ]
+}
