@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -8,6 +9,33 @@ pub struct AppSettings {
     pub window: WindowSettings,
     #[serde(default)]
     pub observability: ObservabilitySettings,
+    #[serde(default)]
+    pub resources_table: ResourceTableSettings,
+}
+
+/// Persisted layout and ordering preferences for the resource DataTable.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ResourceTableSettings {
+    /// Active sort column and direction; empty column means cluster order.
+    pub sort: Option<ResourceTableSort>,
+    /// User-resized column widths, keyed by stable column key.
+    pub column_widths: BTreeMap<String, f32>,
+    /// User-reordered column keys from left to right.
+    pub column_order: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResourceTableSort {
+    pub column: String,
+    pub direction: SortDirection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SortDirection {
+    Ascending,
+    Descending,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -314,10 +342,19 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("observability");
-        let migrated: AppSettings = serde_json::from_value(old_settings).unwrap();
+        let migrated: AppSettings = serde_json::from_value(old_settings.clone()).unwrap();
         assert!(migrated.observability.auto_discover);
         assert!(migrated.observability.direct_pod_scrape);
         assert_eq!(migrated.observability.refresh_seconds, 10);
+
+        old_settings
+            .as_object_mut()
+            .unwrap()
+            .remove("resources_table");
+        let migrated: AppSettings = serde_json::from_value(old_settings).unwrap();
+        assert!(migrated.resources_table.sort.is_none());
+        assert!(migrated.resources_table.column_widths.is_empty());
+        assert!(migrated.resources_table.column_order.is_empty());
 
         let partial: ObservabilitySettings =
             serde_json::from_str(r#"{"refresh_seconds":30}"#).unwrap();

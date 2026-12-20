@@ -646,17 +646,55 @@ pub fn sync_component_theme(theme: Theme, cx: &mut gpui::App) {
     };
     ComponentTheme::change(mode, None, cx);
 
-    // Keep gpui-component's chart palette and axis ink aligned with the
-    // KubeSpark theme so charts, gauges and tooltips sit inside the same look.
+    // Keep gpui-component's palette, table tokens and chart ink aligned with
+    // the KubeSpark theme so charts, menus, tables and tooltips sit inside the
+    // same look in every one of the app's palettes.
     let colors = theme.colors();
-    let component = ComponentTheme::global_mut(cx);
-    component.chart_1 = Hsla::from(colors.accent);
-    component.chart_2 = Hsla::from(colors.status_info);
-    component.chart_3 = Hsla::from(colors.status_warning);
-    component.chart_4 = Hsla::from(colors.status_error);
-    component.chart_5 = Hsla::from(colors.text_secondary);
-    component.chart_grid = Hsla::from(colors.border_subtle);
-    component.border = Hsla::from(colors.border_subtle);
-    component.foreground = Hsla::from(colors.text_primary);
-    component.muted_foreground = Hsla::from(colors.text_muted);
+    ComponentTheme::update(cx, |component| {
+        let accent = Hsla::from(colors.accent);
+        let panel = Hsla::from(colors.bg_panel);
+        let border = Hsla::from(colors.border);
+
+        component.background = Hsla::from(colors.bg_app);
+        component.foreground = Hsla::from(colors.text_primary);
+        component.border = Hsla::from(colors.border_subtle);
+        component.muted = Hsla::from(colors.bg_element);
+        component.muted_foreground = Hsla::from(colors.text_muted);
+        component.secondary = Hsla::from(colors.bg_element);
+        component.secondary_hover = Hsla::from(colors.bg_element_hover);
+        component.secondary_active = Hsla::from(colors.bg_element_active);
+        component.secondary_foreground = Hsla::from(colors.text_secondary);
+        component.primary = accent;
+        component.primary_foreground = Hsla::from(colors.text_inverse);
+        component.popover = panel;
+        component.popover_foreground = Hsla::from(colors.text_primary);
+        component.accent = Hsla::from(colors.bg_element_hover);
+        component.accent_foreground = Hsla::from(colors.text_primary);
+        component.danger = Hsla::from(colors.destructive);
+        component.selection = accent.alpha(0.35);
+        component.ring = accent;
+
+        component.chart_1 = accent;
+        component.chart_2 = Hsla::from(colors.status_info);
+        component.chart_3 = Hsla::from(colors.status_warning);
+        component.chart_4 = Hsla::from(colors.status_error);
+        component.chart_5 = Hsla::from(colors.text_secondary);
+        component.chart_grid = Hsla::from(colors.border_subtle);
+
+        // DataTable paints from the legacy table tokens. Map them onto the
+        // editorial surface: transparent body over the glass panel, quiet
+        // panel header, subtle row rules, accent-tinted selection and the
+        // app's hover colour.
+        component.table = Hsla::transparent_black();
+        component.table_active = accent.alpha(0.14);
+        component.table_active_border = accent.alpha(0.55);
+        component.table_even = panel.alpha(0.45);
+        component.table_head = panel;
+        component.table_head_foreground = Hsla::from(colors.text_muted);
+        component.table_foot = panel;
+        component.table_foot_foreground = Hsla::from(colors.text_muted);
+        component.table_hover = Hsla::from(colors.bg_element_hover);
+        component.table_row_border = border.alpha(0.35);
+        component.list.active_highlight = true;
+    });
 }

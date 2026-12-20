@@ -1,10 +1,12 @@
 use futures::channel::oneshot;
 use gpui::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui::component::table::{ColumnSort, TableEvent, TableState};
 use gpui::component::{h_resizable, resizable_panel, ResizableState, TitleBar};
 use gpui::prelude::*;
 use gpui::*;
 use gpui::{AsyncApp, Context, InteractiveElement, Task, WeakEntity};
 use log::{error, info};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::kubernetes::admin::{
@@ -21,12 +23,14 @@ use crate::observability::ObservabilitySnapshot;
 use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
+use crate::settings::{ResourceTableSort, SortDirection};
 use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
 use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
 use crate::ui::dashboard::{UsageSample, MAX_USAGE_SAMPLES};
 use crate::ui::detail_view::AdminAction;
 use crate::ui::resource_list::{
-    push_row_sample, NodeRowMetrics, PodRowMetrics, ResourceRowMetrics, RowSample,
+    push_row_sample, AdminCallback, NodeRowMetrics, PodRowMetrics, ResourceCallback, ResourceKey,
+    ResourceRowMetrics, ResourceTableActions, ResourceTableDelegate, RowSample, SortChangeHandler,
 };
 use crate::ui::{
     icons, ActiveView, DashboardView, DetailView, GlassStyle, InspectorTab, LogView,
@@ -77,6 +81,7 @@ pub struct KubeSparkApp {
     initialized_overlay_id: Option<u64>,
     overlay_focus: FocusHandle,
     filter: Entity<InputState>,
+    resource_table: Entity<TableState<ResourceTableDelegate>>,
     manifest_input: Entity<EditorState>,
     scale_input: Entity<InputState>,
     exec_input: Entity<InputState>,
@@ -522,8 +527,9 @@ impl KubeSparkApp {
         let cloud_resource_group_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Azure resource group"));
 
-        let filter_subscription = cx.subscribe(&filter, |_this, _input, event: &InputEvent, cx| {
+        let filter_subscription = cx.subscribe(&filter, |this, _input, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
+                this.sync_resource_table(cx);
                 cx.notify();
             }
         });
@@ -601,6 +607,103 @@ impl KubeSparkApp {
             },
         );
 
+        let weak_table_actions = cx.entity().downgrade();
+        let on_inspect: ResourceCallback = {
+            let weak = weak_table_actions.clone();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.inspect_resource(resource, cx);
+                });
+            })
+        };
+        let on_view_logs: ResourceCallback = {
+            let weak = weak_table_actions.clone();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    let namespace = resource.namespace.clone().unwrap_or_default();
+                    this.inspect_resource(resource.clone(), cx);
+                    this.open_pod_logs(resource.name.clone(), namespace, cx);
+                    cx.notify();
+                });
+            })
+        };
+        let on_restart: ResourceCallback = {
+            let weak = weak_table_actions.clone();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.restart_resource(resource, cx);
+                });
+            })
+        };
+        let on_delete: ResourceCallback = {
+            let weak = weak_table_actions.clone();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.inspect_resource(resource.clone(), cx);
+                    this.request_delete(resource);
+                    cx.notify();
+                });
+            })
+        };
+        let on_admin: AdminCallback = {
+            let weak = weak_table_actions;
+            Rc::new(move |action, resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.handle_admin_action(action, resource, cx);
+                    cx.notify();
+                });
+            })
+        };
+        let table_actions = ResourceTableActions {
+            on_inspect,
+            on_view_logs,
+            on_restart,
+            on_delete,
+            on_admin,
+        };
+        let table_settings = settings_manager.get_settings().resources_table;
+        let sort_settings = settings_manager.clone();
+        let on_sort_changed: SortChangeHandler = Rc::new(move |sort, _app| {
+            let persisted = sort.and_then(|(column, sort)| match sort {
+                ColumnSort::Ascending => Some(ResourceTableSort {
+                    column,
+                    direction: SortDirection::Ascending,
+                }),
+                ColumnSort::Descending => Some(ResourceTableSort {
+                    column,
+                    direction: SortDirection::Descending,
+                }),
+                ColumnSort::Default => None,
+            });
+            let _ = sort_settings.update_settings(move |settings| {
+                settings.resources_table.sort = persisted;
+            });
+        });
+        let table_delegate = ResourceTableDelegate::new(
+            initial_appearance.theme.colors(),
+            table_actions,
+            on_sort_changed,
+            &table_settings,
+        );
+        let resource_table = cx.new(|cx| {
+            TableState::new(table_delegate, window, cx)
+                .row_selectable(true)
+                .col_selectable(false)
+                .cell_selectable(false)
+                .sortable(true)
+                .col_resizable(true)
+                .col_movable(true)
+                .loop_selection(false)
+        });
+        let table_weak = resource_table.downgrade();
+        resource_table.update(cx, |state, _| {
+            state.delegate_mut().set_table_weak(table_weak)
+        });
+        let table_subscription =
+            cx.subscribe(&resource_table, |this, _table, event: &TableEvent, cx| {
+                this.handle_resource_table_event(event, cx);
+            });
+
         Self {
             kube_client,
             settings_manager,
@@ -636,6 +739,7 @@ impl KubeSparkApp {
             initialized_overlay_id: None,
             overlay_focus: cx.focus_handle(),
             filter,
+            resource_table,
             manifest_input,
             scale_input,
             exec_input,
@@ -659,6 +763,7 @@ impl KubeSparkApp {
                 catalog_subscription,
                 palette_subscription,
                 kubeconfig_subscription,
+                table_subscription,
             ],
             pod_metrics: Vec::new(),
             node_metrics: Vec::new(),
@@ -756,7 +861,8 @@ impl KubeSparkApp {
         if matches!(self.active_view, ActiveView::Logs(_)) {
             self.active_view = ActiveView::Dashboard;
         }
-        self.close_detail();
+        self.close_detail(cx);
+        self.sync_resource_table(cx);
         self.stop_watchers();
         for session in self.port_forwards.drain(..) {
             session.stop();
@@ -865,6 +971,7 @@ impl KubeSparkApp {
         self.selected_resource = None;
         self.show_detail = false;
         self.stop_watchers();
+        self.sync_resource_table(cx);
         self.refresh(cx);
         self.start_resource_watcher(kind, cx);
         self.start_observability_watcher(cx);
@@ -872,7 +979,7 @@ impl KubeSparkApp {
 
     pub fn select_dashboard(&mut self, cx: &mut Context<Self>) {
         self.active_view = ActiveView::Dashboard;
-        self.close_detail();
+        self.close_detail(cx);
         self.stop_watchers();
         self.refresh_dashboard(cx);
         self.start_overview_watcher(cx);
@@ -1077,11 +1184,17 @@ impl KubeSparkApp {
         self.refresh_observability_once(cx);
     }
 
-    pub fn close_detail(&mut self) {
+    pub fn close_detail(&mut self, cx: &mut Context<Self>) {
         self.show_detail = false;
         self.selected_resource = None;
         self.pending_delete = None;
         self.is_deleting = false;
+        self.resource_table.update(cx, |state, cx| {
+            state.delegate_mut().set_selected_key(None);
+            if state.selected_row().is_some() {
+                state.clear_selection(cx);
+            }
+        });
     }
 
     fn stop_watchers(&mut self) {
@@ -1120,7 +1233,7 @@ impl KubeSparkApp {
                                 if app.context_generation != generation {
                                     return;
                                 }
-                                app.apply_watch_event(event);
+                                app.apply_watch_event(event, cx);
                                 cx.notify();
                             });
                         }
@@ -1156,6 +1269,7 @@ impl KubeSparkApp {
                                 }
                                 app.record_row_samples(&metrics, &[]);
                                 app.pod_metrics = metrics;
+                                app.sync_resource_table(cx);
                                 cx.notify();
                                 true
                             })
@@ -1172,6 +1286,7 @@ impl KubeSparkApp {
                             }
                             app.record_row_samples(&[], &metrics);
                             app.node_metrics = metrics;
+                            app.sync_resource_table(cx);
                             cx.notify();
                             true
                         })
@@ -1222,6 +1337,7 @@ impl KubeSparkApp {
                     app.pod_metrics = pod_metrics;
                     app.node_metrics = node_metrics;
                     app.record_usage_sample();
+                    app.sync_resource_table(cx);
                     cx.notify();
                     true
                 })
@@ -1234,7 +1350,7 @@ impl KubeSparkApp {
         self.watch_streams.push(handle);
     }
 
-    fn apply_watch_event(&mut self, event: crate::kubernetes::WatchEvent) {
+    fn apply_watch_event(&mut self, event: crate::kubernetes::WatchEvent, cx: &mut Context<Self>) {
         use crate::kubernetes::WatchEvent;
         match event {
             WatchEvent::Added(item) | WatchEvent::Modified(item) => {
@@ -1284,6 +1400,7 @@ impl KubeSparkApp {
                 }
             }
         }
+        self.sync_resource_table(cx);
     }
 
     fn start_log_follow(
@@ -1416,6 +1533,236 @@ impl KubeSparkApp {
         ResourceRowMetrics { show, pods, nodes }
     }
 
+    fn inspect_resource(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        let key = ResourceKey::from_resource(&resource);
+        self.selected_resource = Some(resource);
+        self.pending_delete = None;
+        self.is_deleting = false;
+        self.show_detail = true;
+        self.resource_table.update(cx, |state, cx| {
+            let desired = state.delegate().row_index_by_key(&key);
+            state.delegate_mut().set_selected_key(Some(key));
+            if let Some(index) = desired {
+                if state.selected_row() != Some(index) {
+                    state.set_selected_row(index, cx);
+                }
+            }
+        });
+        cx.notify();
+    }
+
+    /// Recompute the filtered rows and push them plus the current selection
+    /// into the DataTable delegate. Called whenever resources, the filter,
+    /// metrics or the active kind change.
+    fn sync_resource_table(&mut self, cx: &mut Context<Self>) {
+        let kind = match &self.active_view {
+            ActiveView::Resources(kind) => kind.clone(),
+            _ => return,
+        };
+        let query = self.filter.read(cx).value().trim().to_lowercase();
+        let total = self
+            .resources
+            .iter()
+            .filter(|resource| resource.kind == kind)
+            .count();
+        let mut filtered: Vec<ResourceItem> = self
+            .resources
+            .iter()
+            .filter(|resource| resource.kind == kind)
+            .filter(|resource| {
+                query.is_empty()
+                    || resource.name.to_lowercase().contains(&query)
+                    || resource
+                        .namespace
+                        .as_deref()
+                        .unwrap_or_default()
+                        .to_lowercase()
+                        .contains(&query)
+                    || resource.status.to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect();
+        if kind == ResourceKind::Event {
+            sort_event_items(&mut filtered);
+            for resource in &mut filtered {
+                resource.age = event_age_ms(event_timestamp_ms(&resource.metadata));
+            }
+        }
+        let show_metric_columns = self.settings_manager.get_settings().kubernetes.show_metrics
+            && matches!(&kind, ResourceKind::Pod | ResourceKind::Node);
+        let metrics = self.resource_row_metrics();
+        let colors = self
+            .settings_manager
+            .get_settings()
+            .appearance
+            .theme
+            .colors();
+        let selected_key = self
+            .selected_resource
+            .as_ref()
+            .map(ResourceKey::from_resource);
+        let is_loading = self.is_loading;
+        let has_query = !query.is_empty();
+        self.resource_table.update(cx, |state, cx| {
+            state.delegate_mut().set_selected_key(selected_key.clone());
+            let columns_changed = state.delegate_mut().sync_data(
+                Some(kind),
+                show_metric_columns,
+                filtered,
+                total,
+                has_query,
+                is_loading,
+                metrics,
+                colors,
+            );
+            if columns_changed {
+                state.refresh(cx);
+            }
+            let desired = selected_key
+                .as_ref()
+                .and_then(|key| state.delegate().row_index_by_key(key));
+            match desired {
+                Some(index) => {
+                    if state.selected_row() != Some(index) {
+                        state.set_selected_row(index, cx);
+                    }
+                }
+                None => {
+                    if state.selected_row().is_some() {
+                        state.clear_selection(cx);
+                    }
+                }
+            }
+            cx.notify();
+        });
+    }
+
+    fn update_resource_table_width(&mut self, available: Pixels, cx: &mut Context<Self>) {
+        self.resource_table.update(cx, |state, cx| {
+            if state.delegate_mut().set_available_width(available) {
+                state.refresh(cx);
+                cx.notify();
+            }
+        });
+    }
+
+    fn handle_resource_table_event(&mut self, event: &TableEvent, cx: &mut Context<Self>) {
+        match event {
+            TableEvent::SelectRow(index) | TableEvent::DoubleClickedRow(index) => {
+                let resource = self.resource_table.read(cx).delegate().row(*index).cloned();
+                if let Some(resource) = resource {
+                    let same = self.selected_resource.as_ref().is_some_and(|selected| {
+                        ResourceKey::from_resource(selected)
+                            == ResourceKey::from_resource(&resource)
+                    });
+                    if !(same && self.show_detail) {
+                        self.inspect_resource(resource, cx);
+                    }
+                }
+            }
+            TableEvent::ColumnWidthsChanged(widths) => {
+                self.handle_column_widths_changed(widths, cx);
+            }
+            TableEvent::MoveColumn(_, _) => {
+                self.persist_table_column_order(cx);
+            }
+            TableEvent::ClearSelection => {
+                self.resource_table
+                    .update(cx, |state, _| state.delegate_mut().set_selected_key(None));
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_column_widths_changed(&mut self, widths: &[Pixels], cx: &mut Context<Self>) {
+        let table = self.resource_table.clone();
+        let mut changed = Vec::new();
+        table.update(cx, |state, cx| {
+            let (changes, refresh) = state.delegate_mut().record_column_widths(widths);
+            changed = changes;
+            if refresh {
+                state.refresh(cx);
+            }
+            cx.notify();
+        });
+        if !changed.is_empty() {
+            self.settings_manager
+                .update_settings(move |settings| {
+                    for (key, width) in changed {
+                        settings.resources_table.column_widths.insert(key, width);
+                    }
+                })
+                .ok();
+        }
+    }
+
+    fn persist_table_column_order(&mut self, cx: &mut Context<Self>) {
+        let order = self.resource_table.read(cx).delegate().active_keys();
+        self.settings_manager
+            .update_settings(move |settings| {
+                settings.resources_table.column_order = order;
+            })
+            .ok();
+    }
+
+    fn apply_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {
+        sync_component_theme(theme, &mut *cx);
+        let colors = theme.colors();
+        self.resource_table.update(cx, |state, cx| {
+            state.delegate_mut().set_colors(colors);
+            cx.notify();
+        });
+    }
+
+    fn open_pod_logs(&mut self, pod_name: String, namespace: String, cx: &mut Context<Self>) {
+        let appearance = self.settings_manager.get_settings().appearance;
+        let glass_style = GlassStyle::new(
+            appearance.glassomorphism_enabled,
+            appearance.blur_intensity,
+            appearance.glass_opacity,
+        );
+        let log_view = LogView::new(pod_name.clone(), namespace.clone(), glass_style);
+        self.active_view = ActiveView::Logs(log_view);
+        cx.notify();
+
+        let client = self.kube_client.clone();
+        let generation = self.context_generation;
+        let weak_for_spawn = cx.entity().downgrade();
+        let expected_pod = pod_name.clone();
+        let expected_namespace = namespace.clone();
+        let mut fetch_cx = cx.to_async();
+        let (tx, rx) = oneshot::channel();
+
+        tokio::spawn(async move {
+            let result = client.get_pod_logs(&namespace, &pod_name, None).await;
+            let logs = match result {
+                Ok(l) => l.lines().map(|s| s.to_string()).collect(),
+                Err(e) => vec![format!("Error: {}", e)],
+            };
+            let _ = tx.send(logs);
+        });
+
+        cx.spawn(
+            move |_this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                if let Ok(logs) = rx.await {
+                    let _ = weak_for_spawn.update(&mut fetch_cx, |this, cx| {
+                        if this.context_generation != generation {
+                            return;
+                        }
+                        if let ActiveView::Logs(view) = &mut this.active_view {
+                            if view.pod_name == expected_pod && view.namespace == expected_namespace
+                            {
+                                view.set_logs(logs);
+                                cx.notify();
+                            }
+                        }
+                    });
+                }
+            },
+        )
+        .detach();
+    }
+
     pub fn refresh_dashboard(&mut self, cx: &mut Context<Self>) {
         self.dashboard_request_id = self.dashboard_request_id.wrapping_add(1);
         let request_id = self.dashboard_request_id;
@@ -1442,6 +1789,7 @@ impl KubeSparkApp {
                             app.pod_metrics = pod_metrics;
                             app.node_metrics = node_metrics;
                             app.record_usage_sample();
+                            app.sync_resource_table(cx);
                             app.is_dashboard_loading = false;
                             app.last_error = None;
                             app.connection_status = ConnectionStatus::Connected;
@@ -1487,7 +1835,8 @@ impl KubeSparkApp {
         let generation = self.context_generation;
         self.is_loading = true;
         self.resources.clear();
-        self.close_detail();
+        self.close_detail(cx);
+        self.sync_resource_table(cx);
         let namespace = self.selected_namespace.clone();
         let client = self.kube_client.clone();
         let mut cx_async = cx.to_async();
@@ -1504,6 +1853,7 @@ impl KubeSparkApp {
                             }
                             app.resources = items;
                             app.is_loading = false;
+                            app.sync_resource_table(cx);
                             app.last_error = None;
                             app.connection_status = ConnectionStatus::Connected;
                             cx.notify();
@@ -1520,6 +1870,7 @@ impl KubeSparkApp {
                             }
                             app.is_loading = false;
                             app.resources.clear();
+                            app.sync_resource_table(cx);
                             app.connection_status = ConnectionStatus::Error(msg.clone());
                             app.last_error = Some(msg);
                             cx.notify();
@@ -1603,7 +1954,7 @@ impl KubeSparkApp {
                             }
                             app.last_error = None;
                             app.is_deleting = false;
-                            app.close_detail();
+                            app.close_detail(cx);
                             app.refresh(cx);
                         });
                     }
@@ -1632,7 +1983,7 @@ impl KubeSparkApp {
         let _ = self.settings_manager.update_settings(|s| {
             s.appearance.theme = next;
         });
-        sync_component_theme(next, &mut *cx);
+        self.apply_theme(next, cx);
         cx.notify();
     }
 
@@ -4914,7 +5265,8 @@ impl Render for KubeSparkApp {
                         move |_, cx| {
                             let _ = weak.update(cx, |this, cx| {
                                 let theme = this.settings_manager.get_settings().appearance.theme;
-                                sync_component_theme(theme, &mut *cx);
+                                this.apply_theme(theme, cx);
+                                this.sync_resource_table(cx);
                                 cx.notify();
                             });
                         }
@@ -5048,56 +5400,30 @@ impl Render for KubeSparkApp {
                         .render()
                         .into_any_element(),
                         ActiveView::Resources(kind) => {
-                            let query = self.filter.read(cx).value().trim().to_lowercase();
-                            let total = self
-                                .resources
-                                .iter()
-                                .filter(|resource| resource.kind == kind)
-                                .count();
-                            let mut filtered: Vec<ResourceItem> = self
-                                .resources
-                                .iter()
-                                .filter(|resource| resource.kind == kind)
-                                .filter(|resource| {
-                                    query.is_empty()
-                                        || resource.name.to_lowercase().contains(&query)
-                                        || resource
-                                            .namespace
-                                            .as_deref()
-                                            .unwrap_or_default()
-                                            .to_lowercase()
-                                            .contains(&query)
-                                        || resource.status.to_lowercase().contains(&query)
-                                })
-                                .cloned()
-                                .collect();
-                            if kind == ResourceKind::Event {
-                                sort_event_items(&mut filtered);
-                                for resource in &mut filtered {
-                                    resource.age =
-                                        event_age_ms(event_timestamp_ms(&resource.metadata));
+                            let detail_width = if show_detail { detail_width } else { px(0.0) };
+                            let available =
+                                (window.viewport_size().width - sidebar_width - detail_width)
+                                    .max(px(420.0));
+                            self.update_resource_table_width(available, cx);
+                            let count_label = {
+                                let table = self.resource_table.read(cx);
+                                let delegate = table.delegate();
+                                if delegate.has_query() {
+                                    format!(
+                                        "{} of {}",
+                                        delegate.visible_row_count(),
+                                        delegate.total()
+                                    )
+                                } else {
+                                    format!("{}", delegate.total())
                                 }
-                            }
-
-                            let weak = cx.entity().downgrade();
+                            };
                             ResourceListView::new(
-                                Some(kind),
-                                filtered,
-                                total,
-                                self.is_loading,
+                                kind,
+                                &self.resource_table,
+                                count_label,
                                 glass_style,
                                 &self.filter,
-                                !query.is_empty(),
-                                self.resource_row_metrics(),
-                                move |resource, _win, cx| {
-                                    let _ = weak.update(cx, |this, cx| {
-                                        this.selected_resource = Some(resource);
-                                        this.pending_delete = None;
-                                        this.is_deleting = false;
-                                        this.show_detail = true;
-                                        cx.notify();
-                                    });
-                                },
                                 &colors,
                             )
                             .into_any_element()
@@ -5216,9 +5542,6 @@ impl Render for KubeSparkApp {
                 .and_then(|r| r.namespace.clone())
                 .unwrap_or_default();
 
-            // Create async context for spawning tasks
-            let async_cx = cx.to_async();
-
             let weak_close = weak.clone();
             let weak_tab = weak.clone();
             let weak_restart = weak.clone();
@@ -5237,58 +5560,9 @@ impl Render for KubeSparkApp {
                     });
                 },
                 move |pod_name, _win, cx| {
-                    // Use captured async_cx for async work
                     let ns = namespace.clone();
-                    let pod = pod_name.clone();
-                    let weak_for_spawn = weak.clone();
-
                     let _ = weak.clone().update(cx, |this, cx| {
-                        // Update view
-                        let log_view = LogView::new(pod.clone(), ns.clone(), glass_style);
-                        this.active_view = ActiveView::Logs(log_view);
-                        cx.notify();
-
-                        let client = this.kube_client.clone();
-                        let generation = this.context_generation;
-                        let pod = pod.clone();
-                        let ns = ns.clone();
-                        let expected_pod = pod.clone();
-                        let expected_namespace = ns.clone();
-
-                        let mut fetch_cx = async_cx.clone();
-                        let (tx, rx) = oneshot::channel();
-
-                        // Background fetch (Send-safe)
-                        tokio::spawn(async move {
-                            let result = client.get_pod_logs(&ns, &pod, None).await;
-                            let logs = match result {
-                                Ok(l) => l.lines().map(|s| s.to_string()).collect(),
-                                Err(e) => vec![format!("Error: {}", e)],
-                            };
-                            let _ = tx.send(logs);
-                        });
-
-                        // Local update (UI thread)
-                        cx.spawn(
-                            move |_this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                                if let Ok(logs) = rx.await {
-                                    let _ = weak_for_spawn.update(&mut fetch_cx, |this, cx| {
-                                        if this.context_generation != generation {
-                                            return;
-                                        }
-                                        if let ActiveView::Logs(view) = &mut this.active_view {
-                                            if view.pod_name == expected_pod
-                                                && view.namespace == expected_namespace
-                                            {
-                                                view.set_logs(logs);
-                                                cx.notify();
-                                            }
-                                        }
-                                    });
-                                }
-                            },
-                        )
-                        .detach();
+                        this.open_pod_logs(pod_name.clone(), ns.clone(), cx);
                     });
                 },
                 move |res, _win, cx| {
@@ -5323,7 +5597,7 @@ impl Render for KubeSparkApp {
                 },
                 move |_, _win, cx| {
                     let _ = weak_close.update(cx, |this, cx| {
-                        this.close_detail();
+                        this.close_detail(cx);
                         cx.notify();
                     });
                 },

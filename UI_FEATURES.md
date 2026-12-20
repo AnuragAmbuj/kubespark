@@ -134,12 +134,18 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Footer**: Connection status (colored dot + tooltip), Refresh, Settings — all symbol-only with tooltips
 
 ### Resource List
+- Built on `gpui-component`'s `DataTable` with a custom `TableDelegate`; sparkline, alert, status and name cells stay fully custom while gaining grid semantics, row/cell labels and ARIA counts
 - Filter input (name, namespace, status) — clears on kind switch
 - Alternating row backgrounds
 - Status badges with colored dots (Running=green, Pending=amber, Failed=red)
 - Columns: Name, Namespace, Status, Restarts (pods), CPU and Memory sparklines (pods and nodes), Alerts (pods), Age
 - **Inline metrics**: GPU-painted sparklines from metrics-server, refreshed on the auto-refresh interval with per-row history; hover tooltips show usage, request, limit and percentage
 - **Alerts**: **OOM risk** (red pill and red memory sparkline when memory usage is ≥90% of the limit) and **No req** (amber pill when CPU and/or memory requests are missing), each with an explanatory tooltip
+- **Sorting**: click a column's sort control to cycle descending → ascending → default (cluster order); the active column and direction persist in `settings.json`
+- **Keyboard navigation**: once focused, Up/Down/Home/End/PageUp/PageDown move row selection and sync the inspector; Esc clears selection; programmatic selection remaps by stable resource key (kind + namespace + name) across sort/filter/watch updates
+- **Column management**: drag column edges to resize, double-click an edge to fit content, drag headers to reorder, with **Name** fixed left and **Age** fixed right while middle columns scroll; widths and order persist in `settings.json`
+- **Row context menu**: right-click any row for Inspect, View Pod Logs, Restart Rollout, Exec Command, Port Forward, Scale Replicas, Rollback Revision, Cordon/Uncordon, Drain, Edit YAML and Delete Resource — reusing the app's existing overlays and confirmations
+- Table tokens and context-menu colors follow all 17 KubeSpark palettes through `sync_component_theme`
 
 ### Detail Panel (Inspector)
 - Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**

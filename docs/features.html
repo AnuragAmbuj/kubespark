@@ -118,10 +118,14 @@
             <li><strong>Cluster</strong> — Namespaces, Nodes, Events, CustomResourceDefinitions</li>
           </ul>
           <p>Pick a kubeconfig <strong>context</strong> and a <strong>namespace</strong> (or <em>All Namespaces</em>) in the sidebar. The filter box searches by name, namespace or status and resets when you switch kinds. Tables show Name, Namespace, Status, Restarts (for pods) and a live Age column, while Pod and Node rows add inline CPU/Memory sparklines plus OOM-risk and missing-request alert pills; status badges use colored dots for Running, Pending, Failed, Succeeded and other states. The navigation scrolls, collapses into a 52px icon rail, and its width can be dragged and is persisted. The bottom bar keeps connection status, Refresh and Settings always within reach as symbol-only controls with descriptive tooltips.</p>
+          <p>Resource tables are built on <strong>gpui-component's DataTable</strong> with custom KubeSpark cells and grid semantics. Click a column's sort control to cycle <strong>descending → ascending → default</strong>; focus the table and use <strong>↑ / ↓ / Home / End / PageUp / PageDown</strong> to move row selection while the inspector follows, and <strong>Esc</strong> to clear it. Drag column edges to resize, double-click an edge to fit content, drag headers to reorder, and keep <strong>Name</strong> pinned left and <strong>Age</strong> pinned right while middle columns scroll horizontally. Column widths, sort choice and order persist in <code>settings.json</code> under <code>resources_table</code>.</p>
+          <p>Right-click any row for actions drawn from the same inspector and overlays: <strong>Inspect</strong>, <strong>View Pod Logs</strong>, <strong>Restart Rollout</strong>, <strong>Exec Command</strong>, <strong>Port Forward</strong>, <strong>Scale Replicas</strong>, <strong>Rollback Revision</strong>, <strong>Cordon / Uncordon</strong>, <strong>Drain Node</strong>, <strong>Edit YAML</strong> and <strong>Delete Resource</strong>.</p>
           <img class="doc-shot" src="assets/screenshots/pods-filter.jpg" alt="Filtered pod list">
           <p class="cap">Instant client-side filtering by name, namespace or status</p>
-          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pod list">
-          <p class="cap">Pods with namespace, status, restart count and age</p>
+          <img class="doc-shot" src="assets/screenshots/pods.jpg" alt="Pod DataTable with sortable columns and inline CPU/memory sparklines">
+          <p class="cap">Pods — sortable, resizable columns with fixed Name/Age, inline sparklines and alert pills</p>
+          <img class="doc-shot" src="assets/screenshots/pods-context.jpg" alt="Pod row context menu with resource actions">
+          <p class="cap">Right-click a row for Inspect, logs, exec, port-forward, Edit YAML and Delete actions</p>
 
           <h2 id="inspector">Inspector, Logs &amp; Telemetry</h2>
           <p>Selecting any row opens a right-hand inspector with four tabs:</p>
@@ -313,6 +317,10 @@
             <figure class="plate">
               <a href="assets/screenshots/nodes.jpg"><img src="assets/screenshots/nodes.jpg" alt="Nodes with inline sparklines"></a>
               <figcaption class="cap"><span class="plate-no">Plate 24</span><span><strong>Nodes</strong> — inline CPU and memory sparklines against allocatable capacity</span></figcaption>
+            </figure>
+            <figure class="plate">
+              <a href="assets/screenshots/pods-context.jpg"><img src="assets/screenshots/pods-context.jpg" alt="Resource row context menu"></a>
+              <figcaption class="cap"><span class="plate-no">Plate 25</span><span><strong>Row context menu</strong> — inspect, logs, exec, port-forward, Edit YAML and delete from any row</span></figcaption>
             </figure>
           </div>
         </div>

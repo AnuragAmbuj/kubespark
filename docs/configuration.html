@@ -77,6 +77,8 @@
               <tr><td>Show YAML completions</td><td colspan="2"><code>Ctrl+Space</code></td></tr>
               <tr><td>Move selection in palette</td><td colspan="2"><code>↑</code> / <code>↓</code></td></tr>
               <tr><td>Run palette entry / submit dialog</td><td colspan="2"><code>↵</code></td></tr>
+              <tr><td>Move resource row selection (table focused)</td><td colspan="2"><code>↑</code> / <code>↓</code> · <code>Home</code> / <code>End</code> · <code>PageUp</code> / <code>PageDown</code></td></tr>
+              <tr><td>Clear resource row selection (table focused)</td><td colspan="2"><code>Esc</code></td></tr>
               <tr><td>Close palette / dialog / inline editor</td><td colspan="2"><code>Esc</code> (closes completions first, then the editor)</td></tr>
             </tbody>
           </table>
@@ -119,7 +121,7 @@
               <tr><td>Windows</td><td><code>%APPDATA%\kubespark\settings.json</code></td></tr>
             </tbody>
           </table>
-          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults; missing newer sections such as <code>observability</code> in older files fall back to their defaults automatically. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
+          <p>If the file is missing or cannot be parsed, KubeSpark logs the problem and starts with defaults; missing newer sections such as <code>observability</code> or <code>resources_table</code> in older files fall back to their defaults automatically. Delete the file to reset, or use <strong>Reset to Defaults</strong> in the panel.</p>
 
           <h2 id="schema">Schema &amp; defaults</h2>
           <pre><code>{
@@ -156,6 +158,11 @@
     "loki_url": "",
     "refresh_seconds": 10
   },
+  "resources_table": {
+    "sort": { "column": "name", "direction": "ascending" },
+    "column_widths": { "namespace": 148.0 },
+    "column_order": ["name", "namespace", "status", "restarts", "cpu", "memory", "alerts", "age"]
+  },
   "editor": {
     "syntax_highlighting": true,
     "show_line_numbers": true,
@@ -175,7 +182,7 @@
     "show_status_bar": true
   }
 }</code></pre>
-          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme. <code>kubernetes.auto_refresh_interval</code> accepts <code>0</code> (off) or seconds such as <code>5</code>, <code>15</code>, <code>30</code>, <code>60</code>; <code>observability.refresh_seconds</code> uses the same convention with <code>0</code> disabling telemetry refresh.</p>
+          <p>Sidebar width and collapsed state are persisted on drag/collapse, and the selected theme is updated immediately in both the app and the component library theme. The resource table persists its sort column/direction (<code>resources_table.sort</code>), user-resized column widths (<code>resources_table.column_widths</code>) and column order (<code>resources_table.column_order</code>); <code>sort</code> is <code>null</code> for cluster order and <code>direction</code> is <code>ascending</code> or <code>descending</code>. <code>kubernetes.auto_refresh_interval</code> accepts <code>0</code> (off) or seconds such as <code>5</code>, <code>15</code>, <code>30</code>, <code>60</code>; <code>observability.refresh_seconds</code> uses the same convention with <code>0</code> disabling telemetry refresh.</p>
 
           <h2 id="themes">Themes</h2>
           <table>
