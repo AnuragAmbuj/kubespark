@@ -10,6 +10,8 @@ KubeSpark is a fast, native desktop application for Kubernetes. It gives you a c
   <img src="assets/screenshots/dashboard.png" alt="KubeSpark cluster overview with health gauges, usage trend and local Incident DVR timeline" width="100%">
 </p>
 
+> **Latest alpha release: [v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1)** &mdash; adds clickable resource references with history, workspace tabs and split panes, a structured log viewer, clean YAML copy/export, plain-English failure banners, quick image and ConfigMap/Secret editing, global fuzzy resource jump, Copy as kubectl, and automatic kubeconfig/auth refresh.
+
 ## Platform support
 
 - **macOS** &mdash; Apple silicon and Intel, published as ready-to-run releases.
@@ -66,6 +68,7 @@ KubeSpark installs nothing in your cluster. There are no Helm charts, DaemonSets
 ## Download and documentation
 
 - [Download releases](https://github.com/AnuragAmbuj/kubespark/releases)
+- [Latest alpha: v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1)
 - [Installation guide](https://anuragambuj.github.io/kubespark/installation.html)
 - [Configuration guide](https://anuragambuj.github.io/kubespark/configuration.html)
 - [Complete feature guide](https://anuragambuj.github.io/kubespark/features.html)
