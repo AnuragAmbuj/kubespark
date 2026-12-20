@@ -336,6 +336,11 @@ impl SettingsPanel {
         let cb_bg = on_change.clone();
         let read_only = settings.kubernetes.read_only;
         let background_gpu = settings.kubernetes.background_gpu_watcher;
+        let auto_reload_kubeconfig = settings.kubernetes.auto_reload_kubeconfig;
+        let pinned_contexts = settings.kubernetes.pinned_contexts.clone();
+        let pinned_namespaces = settings.kubernetes.pinned_namespaces.clone();
+        let mgr_auto_reload = settings_manager.clone();
+        let cb_auto_reload = on_change.clone();
 
         let intervals: &[(u64, &str)] =
             &[(0, "Off"), (5, "5s"), (15, "15s"), (30, "30s"), (60, "60s")];
@@ -395,6 +400,21 @@ impl SettingsPanel {
                                     !s.kubernetes.background_gpu_watcher;
                             });
                             cb_bg(win, app);
+                        },
+                    ))
+                    .child(Self::render_toggle_row(
+                        "toggle-auto-reload-kubeconfig",
+                        "Auto-reload kubeconfig",
+                        "Watch kubeconfig for credential changes and reconnect automatically",
+                        auto_reload_kubeconfig,
+                        true,
+                        colors,
+                        move |_, win, app| {
+                            let _ = mgr_auto_reload.update_settings(|s| {
+                                s.kubernetes.auto_reload_kubeconfig =
+                                    !s.kubernetes.auto_reload_kubeconfig;
+                            });
+                            cb_auto_reload(win, app);
                         },
                     ))
                     .child(
@@ -495,6 +515,20 @@ impl SettingsPanel {
                                     .text_xs()
                                     .text_color(colors.text_muted)
                                     .child("Open the context picker or Command Palette → Connect cluster… to import an EKS, GKE or AKS cluster, or to choose another kubeconfig."),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(if pinned_contexts.is_empty() && pinned_namespaces.is_empty() {
+                                        "Pin clusters from the context picker and namespaces from the namespace picker or Command Palette.".to_string()
+                                    } else {
+                                        format!(
+                                            "Pinned clusters: {} · Pinned namespaces: {}",
+                                            if pinned_contexts.is_empty() { "none".to_string() } else { pinned_contexts.join(", ") },
+                                            if pinned_namespaces.is_empty() { "none".to_string() } else { pinned_namespaces.join(", ") },
+                                        )
+                                    }),
                             ),
                     ),
             )

@@ -1,6 +1,15 @@
+pub mod auth;
 pub mod capabilities;
+pub mod clean_yaml;
+pub mod diagnose;
 pub mod dvr;
+pub mod fuzzy;
 pub mod inspector_trait;
+pub mod kubectl;
+pub mod kv;
+pub mod log_tools;
 pub mod metrics_proxy;
 pub mod port_forward;
+pub mod references;
 pub mod ring_buffer;
+pub mod tabs;

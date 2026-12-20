@@ -134,6 +134,9 @@ pub struct ResourceTableActions {
     pub on_view_logs: ResourceCallback,
     pub on_restart: ResourceCallback,
     pub on_delete: ResourceCallback,
+    pub on_force_delete: ResourceCallback,
+    pub on_copy_yaml: ResourceCallback,
+    pub on_copy_kubectl: ResourceCallback,
     pub on_admin: AdminCallback,
     pub on_cost: ResourceCallback,
 }
@@ -962,8 +965,13 @@ enum ResourceMenuAction {
     RolloutUndo,
     Cordon,
     Drain,
+    EditKeys,
+    UpdateImage,
     EditYaml,
+    CopyYaml,
+    CopyKubectl,
     Delete,
+    ForceDelete,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1045,6 +1053,15 @@ fn resource_menu_entries(resource: &ResourceItem) -> Vec<ResourceMenuEntry> {
         push(ResourceMenuAction::Drain, "Drain Node", icons::DRAIN);
     }
 
+    if matches!(
+        resource.kind,
+        ResourceKind::ConfigMap | ResourceKind::Secret
+    ) {
+        push(ResourceMenuAction::EditKeys, "Edit Keys", icons::CONFIG);
+    }
+    if !crate::core::kv::container_images(resource).is_empty() {
+        push(ResourceMenuAction::UpdateImage, "Update Image", icons::EDIT);
+    }
     entries.push(ResourceMenuEntry::Separator);
     entries.push(ResourceMenuEntry::Item {
         action: ResourceMenuAction::EditYaml,
@@ -1052,7 +1069,25 @@ fn resource_menu_entries(resource: &ResourceItem) -> Vec<ResourceMenuEntry> {
         icon: icons::EDIT,
         danger: false,
     });
+    entries.push(ResourceMenuEntry::Item {
+        action: ResourceMenuAction::CopyYaml,
+        label: "Copy clean YAML".to_string(),
+        icon: icons::CATALOG,
+        danger: false,
+    });
+    entries.push(ResourceMenuEntry::Item {
+        action: ResourceMenuAction::CopyKubectl,
+        label: "Copy as kubectl".to_string(),
+        icon: icons::TERMINAL,
+        danger: false,
+    });
     entries.push(ResourceMenuEntry::Separator);
+    entries.push(ResourceMenuEntry::Item {
+        action: ResourceMenuAction::ForceDelete,
+        label: "Force Delete (grace 0)".to_string(),
+        icon: icons::TRASH,
+        danger: true,
+    });
     entries.push(ResourceMenuEntry::Item {
         action: ResourceMenuAction::Delete,
         label: "Delete Resource".to_string(),
@@ -2391,8 +2426,11 @@ impl TableDelegate for ResourceTableDelegate {
                             | ResourceMenuAction::RolloutUndo
                             | ResourceMenuAction::Cordon
                             | ResourceMenuAction::Drain
+                            | ResourceMenuAction::EditKeys
+                            | ResourceMenuAction::UpdateImage
                             | ResourceMenuAction::EditYaml
                             | ResourceMenuAction::Delete
+                            | ResourceMenuAction::ForceDelete
                     );
                     if self.mutation_blocked && blocked {
                         continue;
@@ -2436,7 +2474,22 @@ impl TableDelegate for ResourceTableDelegate {
                             ResourceMenuAction::EditYaml => {
                                 (actions.on_admin)(AdminAction::EditYaml, resource, window, cx)
                             }
+                            ResourceMenuAction::EditKeys => {
+                                (actions.on_admin)(AdminAction::EditKeys, resource, window, cx)
+                            }
+                            ResourceMenuAction::UpdateImage => {
+                                (actions.on_admin)(AdminAction::UpdateImage, resource, window, cx)
+                            }
+                            ResourceMenuAction::CopyYaml => {
+                                (actions.on_copy_yaml)(resource, window, cx)
+                            }
+                            ResourceMenuAction::CopyKubectl => {
+                                (actions.on_copy_kubectl)(resource, window, cx)
+                            }
                             ResourceMenuAction::Delete => (actions.on_delete)(resource, window, cx),
+                            ResourceMenuAction::ForceDelete => {
+                                (actions.on_force_delete)(resource, window, cx)
+                            }
                         }
                     });
                     menu = menu.item(item);
@@ -2607,6 +2660,9 @@ mod tests {
             on_view_logs: noop.clone(),
             on_restart: noop.clone(),
             on_delete: noop.clone(),
+            on_force_delete: noop.clone(),
+            on_copy_yaml: noop.clone(),
+            on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
         };
@@ -2829,6 +2885,9 @@ mod tests {
             on_view_logs: noop.clone(),
             on_restart: noop.clone(),
             on_delete: noop.clone(),
+            on_force_delete: noop.clone(),
+            on_copy_yaml: noop.clone(),
+            on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
         };
@@ -2914,6 +2973,9 @@ mod tests {
             on_view_logs: noop.clone(),
             on_restart: noop.clone(),
             on_delete: noop.clone(),
+            on_force_delete: noop.clone(),
+            on_copy_yaml: noop.clone(),
+            on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
         };
@@ -3011,6 +3073,9 @@ mod tests {
             on_view_logs: noop.clone(),
             on_restart: noop.clone(),
             on_delete: noop.clone(),
+            on_force_delete: noop.clone(),
+            on_copy_yaml: noop.clone(),
+            on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
         };

@@ -1,5 +1,13 @@
+use crate::core::auth::{self, AuthReport};
 use crate::core::capabilities::{CapabilityRegistry, ClusterCapabilities};
+use crate::core::clean_yaml::{clean_resource_yaml, export_filename};
+use crate::core::diagnose::diagnose_error;
 use crate::core::dvr::{now_ms, DvrEvent, DvrHandle, DvrReader, DvrStatus, MetricSample};
+use crate::core::fuzzy::best_fuzzy_score;
+use crate::core::kubectl;
+use crate::core::kv::{container_images, data_for_resource, ContainerImage};
+use crate::core::references::ResourceRef;
+use crate::core::tabs::{NavHistory, Tabs};
 use crate::modules::extensions::databases::{
     cnpg_backup_manifest, cnpg_reload_patch, CnpgClusterInfo,
 };
@@ -39,6 +47,7 @@ use gpui::prelude::*;
 use gpui::*;
 use gpui::{AsyncApp, Context, InteractiveElement, Task, WeakEntity};
 use log::{error, info};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -181,6 +190,27 @@ pub struct KubeSparkApp {
     finops_breakdown: Option<FinOpsBreakdown>,
     finops_task: Option<Task<()>>,
     finops_idle_detector: Arc<std::sync::Mutex<IdleGpuDetector>>,
+    // Workspace tabs, split pane and navigation history
+    tabs: Tabs<TabState>,
+    split_pane: Option<SplitPane>,
+    split_request: u64,
+    nav_history: NavHistory<NavLocation>,
+    resource_cache: Vec<ResourceItem>,
+    pending_focus: Option<ResourceItem>,
+    notice: Option<String>,
+    pending_force_delete: bool,
+    // Log viewer filter input
+    log_filter_input: Entity<InputState>,
+    pending_log_filter_clear: bool,
+    // Quick action inputs
+    kv_key_input: Entity<InputState>,
+    kv_value_input: Entity<InputState>,
+    image_input: Entity<InputState>,
+    // Auth/kubeconfig auto-watch
+    auth_report: Option<AuthReport>,
+    kubeconfig_stamp: Option<auth::FileStamp>,
+    kubeconfig_task: Option<Task<()>>,
+    shutdown: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -207,6 +237,8 @@ enum Overlay {
     RankLogs(RankLogsPanel),
     SerialConsole(SerialConsolePanel),
     VncBridge(VncBridgePanel),
+    KeyValues(KvEditor),
+    ImageUpdate(ImageEditor),
 }
 
 impl Overlay {
@@ -226,6 +258,8 @@ impl Overlay {
             Overlay::RankLogs(editor) => Some(editor.id),
             Overlay::SerialConsole(editor) => Some(editor.id),
             Overlay::VncBridge(editor) => Some(editor.id),
+            Overlay::KeyValues(editor) => Some(editor.id),
+            Overlay::ImageUpdate(editor) => Some(editor.id),
         }
     }
 }
@@ -323,6 +357,7 @@ impl CatalogBrowser {
 }
 
 #[derive(Clone)]
+#[allow(clippy::large_enum_variant)]
 enum PaletteAction {
     Dashboard,
     Resource(ResourceKind),
@@ -331,6 +366,10 @@ enum PaletteAction {
     Namespace(Option<String>),
     Context(String),
     CloudConnect,
+    OpenResource(ResourceItem),
+    Reconnect,
+    TogglePinContext(String),
+    TogglePinNamespace(String),
 }
 
 struct PaletteEntry {
@@ -370,15 +409,20 @@ impl CommandPalette {
 
 /// Case-insensitive filter shared by the palette's rendering and selection.
 fn filter_palette_entries<'a>(query: &str, entries: &'a [PaletteEntry]) -> Vec<&'a PaletteEntry> {
-    let query = query.trim().to_lowercase();
-    entries
+    let query = query.trim();
+    if query.is_empty() {
+        return entries.iter().collect();
+    }
+    let mut scored: Vec<(usize, i32, &PaletteEntry)> = entries
         .iter()
-        .filter(|entry| {
-            query.is_empty()
-                || entry.label.to_lowercase().contains(&query)
-                || entry.search.to_lowercase().contains(&query)
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            best_fuzzy_score(query, &[&entry.label, &entry.search, &entry.hint])
+                .map(|score| (index, score, entry))
         })
-        .collect()
+        .collect();
+    scored.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+    scored.into_iter().map(|(_, _, entry)| entry).collect()
 }
 struct NamespacePicker {
     id: u64,
@@ -413,6 +457,18 @@ struct ConfirmDialog {
 enum PendingCommand {
     Drain(ResourceItem),
     Api(ApiMutation),
+    ImageUpdate {
+        resource: ResourceItem,
+        container: String,
+        image: String,
+    },
+    ConfigData {
+        resource: ResourceItem,
+        is_secret: bool,
+        values: BTreeMap<String, String>,
+        removed: Vec<String>,
+    },
+    Restart(ResourceItem),
 }
 
 #[derive(Clone)]
@@ -485,6 +541,58 @@ struct VncBridgePanel {
     error: Option<String>,
     guard: Option<VncBridgeGuard>,
     task: Option<Task<()>>,
+}
+
+struct KvEditor {
+    id: u64,
+    resource: ResourceItem,
+    is_secret: bool,
+    entries: BTreeMap<String, String>,
+    original_keys: Vec<String>,
+    selected_key: Option<String>,
+    is_busy: bool,
+    error: Option<String>,
+    message: Option<String>,
+}
+
+struct ImageEditor {
+    id: u64,
+    resource: ResourceItem,
+    containers: Vec<ContainerImage>,
+    selected: usize,
+    is_busy: bool,
+    error: Option<String>,
+    message: Option<String>,
+}
+
+#[derive(Clone)]
+struct TabState {
+    view: ActiveView,
+    selected_namespace: Option<String>,
+    selected_resource: Option<ResourceItem>,
+    show_detail: bool,
+    inspector_tab: InspectorTab,
+}
+
+#[derive(Clone)]
+struct SplitPane {
+    view: ActiveView,
+    selected_namespace: Option<String>,
+    selected_resource: Option<ResourceItem>,
+    resources: Vec<ResourceItem>,
+    is_loading: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
+enum NavLocation {
+    Dashboard,
+    Resources {
+        kind: ResourceKind,
+        namespace: Option<String>,
+        resource: Option<ResourceItem>,
+    },
+    Extension(ExtensionViewKind),
 }
 
 impl KubeSparkApp {
@@ -597,6 +705,9 @@ impl KubeSparkApp {
                         app.start_capability_discovery(cx);
                         app.ensure_background_gpu_watcher(cx);
                         app.start_dvr(cx);
+                        app.spawn_auth_refresh(cx);
+                        app.start_kubeconfig_watcher(cx);
+                        app.sync_active_tab_title();
                         cx.notify();
                     });
                 }
@@ -679,6 +790,42 @@ impl KubeSparkApp {
                 }
             });
         });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::NewTab, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.new_tab(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::CloseTab, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.close_active_tab(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::NextTab, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.next_tab(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::PrevTab, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.previous_tab(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleSplit, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.toggle_split(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::NavigateBack, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if matches!(app.overlay, Overlay::None) {
+                    app.navigate_back(cx);
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::NavigateForward, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if matches!(app.overlay, Overlay::None) {
+                    app.navigate_forward(cx);
+                }
+            });
+        });
 
         // 6. Return Initial State
         let initial_appearance = settings_manager.get_settings().appearance;
@@ -701,6 +848,11 @@ impl KubeSparkApp {
         let filter = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Filter by name, namespace or status")
         });
+        let log_filter_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder("Filter logs (text or JSON field)…"));
+        let kv_key_input = cx.new(|cx| InputState::new(window, cx).placeholder("Key"));
+        let kv_value_input = cx.new(|cx| InputState::new(window, cx).placeholder("Value"));
+        let image_input = cx.new(|cx| InputState::new(window, cx).placeholder("nginx:1.27"));
         let manifest_input = cx.new(|cx| {
             let mut state = EditorState::new(window, cx)
                 .language("yaml")
@@ -820,6 +972,35 @@ impl KubeSparkApp {
             },
         );
 
+        let log_filter_subscription =
+            cx.subscribe(&log_filter_input, |this, input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let query = input.read(cx).value().to_string();
+                    if let ActiveView::Logs(view) = &mut this.active_view {
+                        view.set_query(query);
+                    }
+                    cx.notify();
+                }
+            });
+        let kv_key_subscription =
+            cx.subscribe(&kv_key_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.kv_commit_entry(cx);
+                }
+            });
+        let kv_value_subscription =
+            cx.subscribe(&kv_value_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.kv_commit_entry(cx);
+                }
+            });
+        let image_subscription =
+            cx.subscribe(&image_input, |this, _input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.submit_image_editor(cx);
+                }
+            });
+
         let weak_table_actions = cx.entity().downgrade();
         let on_inspect: ResourceCallback = {
             let weak = weak_table_actions.clone();
@@ -875,11 +1056,42 @@ impl KubeSparkApp {
                 });
             })
         };
+        let on_force_delete: ResourceCallback = {
+            let weak = cx.entity().downgrade();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.inspect_resource(resource.clone(), cx);
+                    this.request_delete(resource);
+                    this.pending_force_delete = true;
+                    cx.notify();
+                });
+            })
+        };
+        let on_copy_yaml: ResourceCallback = {
+            let weak = cx.entity().downgrade();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.copy_clean_yaml(resource, cx);
+                });
+            })
+        };
+        let on_copy_kubectl: ResourceCallback = {
+            let weak = cx.entity().downgrade();
+            Rc::new(move |resource, _window, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    let command = kubectl::kubectl_resource(&resource);
+                    this.copy_text(command, "kubectl command", cx);
+                });
+            })
+        };
         let table_actions = ResourceTableActions {
             on_inspect,
             on_view_logs,
             on_restart,
             on_delete,
+            on_force_delete,
+            on_copy_yaml,
+            on_copy_kubectl,
             on_admin,
             on_cost,
         };
@@ -925,6 +1137,18 @@ impl KubeSparkApp {
             cx.subscribe(&resource_table, |this, _table, event: &TableEvent, cx| {
                 this.handle_resource_table_event(event, cx);
             });
+
+        let mut tabs = Tabs::new();
+        tabs.add(
+            "Cluster Overview",
+            TabState {
+                view: ActiveView::Dashboard,
+                selected_namespace: None,
+                selected_resource: None,
+                show_detail: false,
+                inspector_tab: InspectorTab::Summary,
+            },
+        );
 
         Self {
             kube_client,
@@ -985,6 +1209,10 @@ impl KubeSparkApp {
                 catalog_subscription,
                 palette_subscription,
                 kubeconfig_subscription,
+                log_filter_subscription,
+                kv_key_subscription,
+                kv_value_subscription,
+                image_subscription,
                 table_subscription,
             ],
             pod_metrics: Vec::new(),
@@ -1036,6 +1264,23 @@ impl KubeSparkApp {
             finops_idle_detector: Arc::new(std::sync::Mutex::new(IdleGpuDetector::new(
                 WasteConfig::default(),
             ))),
+            tabs,
+            split_pane: None,
+            split_request: 0,
+            nav_history: NavHistory::default(),
+            resource_cache: Vec::new(),
+            pending_focus: None,
+            notice: None,
+            pending_force_delete: false,
+            log_filter_input,
+            pending_log_filter_clear: false,
+            kv_key_input,
+            kv_value_input,
+            image_input,
+            auth_report: None,
+            kubeconfig_stamp: None,
+            kubeconfig_task: None,
+            shutdown: false,
         }
     }
 
@@ -1043,6 +1288,7 @@ impl KubeSparkApp {
     pub fn cleanup_on_quit(&mut self, _cx: &mut Context<Self>) {
         // Cancel any pending async tasks by incrementing the context generation.
         // This causes all in-flight requests to discard their results when they complete.
+        self.shutdown = true;
         self.context_generation = self.context_generation.wrapping_add(1);
 
         // Close any open overlays
@@ -1058,6 +1304,7 @@ impl KubeSparkApp {
         self.background_gpu_task = None;
         self.stop_dvr();
         self.finops_task = None;
+        self.kubeconfig_task = None;
 
         info!("Application cleanup complete, quitting...");
     }
@@ -1133,6 +1380,15 @@ impl KubeSparkApp {
         self.sync_resource_table(cx);
         self.stop_dvr();
         self.stop_watchers();
+        self.reset_workspace_tabs();
+        self.split_pane = None;
+        self.nav_history = NavHistory::default();
+        self.resource_cache.clear();
+        self.pending_focus = None;
+        self.pending_force_delete = false;
+        self.pending_delete = None;
+        self.auth_report = None;
+        self.notice = None;
         self.finops_task = None;
         self.finops_breakdown = None;
         self.finops_loading = false;
@@ -1225,6 +1481,8 @@ impl KubeSparkApp {
                             app.start_observability_watcher(cx);
                             app.start_capability_discovery(cx);
                             app.start_dvr(cx);
+                            app.spawn_auth_refresh(cx);
+                            app.sync_active_tab_title();
                             if app.finops_enabled {
                                 app.start_finops_watcher(cx);
                             }
@@ -1254,6 +1512,7 @@ impl KubeSparkApp {
 
     pub fn select_resource_kind(&mut self, kind: ResourceKind, cx: &mut Context<Self>) {
         self.pending_filter_clear = true;
+        self.pending_force_delete = false;
         self.active_view = ActiveView::Resources(kind.clone());
         self.selected_resource = None;
         self.show_detail = false;
@@ -1266,16 +1525,19 @@ impl KubeSparkApp {
         if is_gpu_table {
             self.refresh_gpu_table_snapshot(cx);
         }
+        self.sync_active_tab_title();
     }
 
     pub fn select_dashboard(&mut self, cx: &mut Context<Self>) {
         self.active_view = ActiveView::Dashboard;
+        self.pending_force_delete = false;
         self.close_detail(cx);
         self.stop_watchers();
         self.refresh_dashboard(cx);
         self.start_overview_watcher(cx);
         self.start_cluster_events_watcher(cx);
         self.start_observability_watcher(cx);
+        self.sync_active_tab_title();
     }
 
     /// Stream Kubernetes Events into the dashboard feed so newly recorded
@@ -1483,6 +1745,7 @@ impl KubeSparkApp {
         self.show_detail = false;
         self.selected_resource = None;
         self.pending_delete = None;
+        self.pending_force_delete = false;
         self.is_deleting = false;
         self.stop_hubble_flows();
         if self.inspector_tab == InspectorTab::NetworkFlows {
@@ -2744,6 +3007,7 @@ impl KubeSparkApp {
         use crate::kubernetes::WatchEvent;
         match event {
             WatchEvent::Added(item) | WatchEvent::Modified(item) => {
+                self.remember_resource(item.clone());
                 let matches = |resource: &ResourceItem| {
                     resource.name == item.name
                         && resource.namespace == item.namespace
@@ -2774,6 +3038,7 @@ impl KubeSparkApp {
                 }
             }
             WatchEvent::Deleted(item) => {
+                self.forget_resource(&item);
                 self.resources.retain(|resource| {
                     !(resource.name == item.name
                         && resource.namespace == item.namespace
@@ -2800,15 +3065,24 @@ impl KubeSparkApp {
         pod_name: String,
         namespace: String,
         container: Option<String>,
+        previous: bool,
+        timestamps: bool,
         cx: &mut Context<Self>,
     ) {
+        self.log_follow_handles.clear();
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let weak = cx.entity().downgrade();
 
         let handle = cx.spawn(async move |_this, cx| {
             match client
-                .follow_pod_logs(&namespace, &pod_name, container.as_deref())
+                .follow_pod_logs_with_options(
+                    &namespace,
+                    &pod_name,
+                    container.as_deref(),
+                    previous,
+                    timestamps,
+                )
                 .await
             {
                 Ok(mut stream) => {
@@ -2818,6 +3092,21 @@ impl KubeSparkApp {
                             Ok(l) => l,
                             Err(e) => {
                                 error!("Log stream error: {}", e);
+                                let _ = weak.update(cx, |app, cx| {
+                                    if app.context_generation != generation {
+                                        return;
+                                    }
+                                    if let ActiveView::Logs(view) = &mut app.active_view {
+                                        if view.pod_name == pod_name && view.namespace == namespace
+                                        {
+                                            view.set_following(false);
+                                            view.set_message(Some(format!(
+                                                "Log stream stopped: {e}"
+                                            )));
+                                            cx.notify();
+                                        }
+                                    }
+                                });
                                 break;
                             }
                         };
@@ -2836,6 +3125,18 @@ impl KubeSparkApp {
                 }
                 Err(e) => {
                     error!("Failed to start log follow: {}", e);
+                    let _ = weak.update(cx, |app, cx| {
+                        if app.context_generation != generation {
+                            return;
+                        }
+                        if let ActiveView::Logs(view) = &mut app.active_view {
+                            if view.pod_name == pod_name && view.namespace == namespace {
+                                view.set_following(false);
+                                view.set_message(Some(format!("Failed to follow logs: {e:#}")));
+                                cx.notify();
+                            }
+                        }
+                    });
                 }
             }
         });
@@ -2929,6 +3230,7 @@ impl KubeSparkApp {
         let key = ResourceKey::from_resource(&resource);
         self.selected_resource = Some(resource);
         self.pending_delete = None;
+        self.pending_force_delete = false;
         self.is_deleting = false;
         self.show_detail = true;
         self.resource_table.update(cx, |state, cx| {
@@ -2953,6 +3255,7 @@ impl KubeSparkApp {
                 }
             }
         }
+        self.sync_active_tab_title();
         cx.notify();
     }
 
@@ -3142,52 +3445,171 @@ impl KubeSparkApp {
     }
 
     fn open_pod_logs(&mut self, pod_name: String, namespace: String, cx: &mut Context<Self>) {
+        if let Some(location) = self.current_location() {
+            self.nav_history.record(location);
+        }
         let appearance = self.settings_manager.get_settings().appearance;
         let glass_style = GlassStyle::new(
             appearance.glassomorphism_enabled,
             appearance.blur_intensity,
             appearance.glass_opacity,
         );
-        let log_view = LogView::new(pod_name.clone(), namespace.clone(), glass_style);
+        let mut log_view = LogView::new(pod_name.clone(), namespace.clone(), glass_style);
+        let containers: Vec<String> = self
+            .selected_resource
+            .as_ref()
+            .filter(|resource| {
+                resource.kind == ResourceKind::Pod
+                    && resource.name == pod_name
+                    && resource.namespace.as_deref() == Some(namespace.as_str())
+            })
+            .and_then(|resource| {
+                resource
+                    .metadata
+                    .get("spec")
+                    .and_then(|spec| spec.get("containers"))
+                    .and_then(|containers| containers.as_array())
+            })
+            .map(|containers| {
+                containers
+                    .iter()
+                    .filter_map(|container| {
+                        container
+                            .get("name")
+                            .and_then(|name| name.as_str())
+                            .map(str::to_string)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if containers.len() > 1 {
+            if let Some(first) = containers.first().cloned() {
+                log_view.set_container(Some(first));
+            }
+        }
+        log_view.set_containers(containers);
         self.active_view = ActiveView::Logs(log_view);
-        cx.notify();
+        self.show_detail = false;
+        self.pending_log_filter_clear = true;
+        self.sync_active_tab_title();
+        self.reload_logs(cx);
+    }
 
+    fn reload_logs(&mut self, cx: &mut Context<Self>) {
+        let (pod_name, namespace, container, previous, timestamps, expected_message) =
+            match &self.active_view {
+                ActiveView::Logs(view) => (
+                    view.pod_name.clone(),
+                    view.namespace.clone(),
+                    view.selected_container.clone(),
+                    view.previous,
+                    view.show_timestamps,
+                    "Loading logs…".to_string(),
+                ),
+                _ => return,
+            };
+        if let ActiveView::Logs(view) = &mut self.active_view {
+            view.set_message(Some(expected_message));
+        }
         let client = self.kube_client.clone();
         let generation = self.context_generation;
-        let weak_for_spawn = cx.entity().downgrade();
-        let expected_pod = pod_name.clone();
-        let expected_namespace = namespace.clone();
-        let mut fetch_cx = cx.to_async();
-        let (tx, rx) = oneshot::channel();
-
-        tokio::spawn(async move {
-            let result = client.get_pod_logs(&namespace, &pod_name, None).await;
-            let logs = match result {
-                Ok(l) => l.lines().map(|s| s.to_string()).collect(),
-                Err(e) => vec![format!("Error: {}", e)],
-            };
-            let _ = tx.send(logs);
-        });
-
-        cx.spawn(
-            move |_this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                if let Ok(logs) = rx.await {
-                    let _ = weak_for_spawn.update(&mut fetch_cx, |this, cx| {
-                        if this.context_generation != generation {
-                            return;
-                        }
-                        if let ActiveView::Logs(view) = &mut this.active_view {
-                            if view.pod_name == expected_pod && view.namespace == expected_namespace
-                            {
-                                view.set_logs(logs);
-                                cx.notify();
-                            }
-                        }
-                    });
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = client
+                .get_pod_logs_with_options(
+                    &namespace,
+                    &pod_name,
+                    container.as_deref(),
+                    previous,
+                    timestamps,
+                )
+                .await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
                 }
-            },
-        )
+                if let ActiveView::Logs(view) = &mut app.active_view {
+                    if view.pod_name != pod_name || view.namespace != namespace {
+                        return;
+                    }
+                    if view.selected_container != container
+                        || view.previous != previous
+                        || view.show_timestamps != timestamps
+                    {
+                        return;
+                    }
+                    match result {
+                        Ok(logs) => {
+                            let mut lines: Vec<String> = logs.lines().map(str::to_string).collect();
+                            if lines.len() > crate::core::log_tools::MAX_LOG_LINES {
+                                let drain = lines.len() - crate::core::log_tools::MAX_LOG_LINES;
+                                lines.drain(0..drain);
+                            }
+                            view.set_logs(lines);
+                        }
+                        Err(error) => {
+                            view.set_message(Some(format!("Failed to load logs: {error:#}")));
+                        }
+                    }
+                    cx.notify();
+                }
+            });
+        })
         .detach();
+        cx.notify();
+    }
+
+    fn download_logs(&mut self, cx: &mut Context<Self>) {
+        let ActiveView::Logs(view) = &self.active_view else {
+            return;
+        };
+        let text = view.download_text();
+        let filename = view.suggested_filename();
+        let dir = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let path = dir.join(filename);
+        let target = path.clone();
+        let weak = cx.entity().downgrade();
+        let generation = self.context_generation;
+        cx.spawn(async move |_this, cx| {
+            if let Some(parent) = target.parent() {
+                let _ = tokio::fs::create_dir_all(parent).await;
+            }
+            let result = tokio::fs::write(&target, text).await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                let message = match result {
+                    Ok(()) => format!("Downloaded logs to {}", target.display()),
+                    Err(error) => format!("Failed to download logs: {error}"),
+                };
+                if let ActiveView::Logs(view) = &mut app.active_view {
+                    view.set_message(Some(message));
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn handle_log_cycle_container(&mut self, cx: &mut Context<Self>) {
+        let next = match &mut self.active_view {
+            ActiveView::Logs(view) => {
+                let next = view.next_container();
+                view.set_container(next.clone());
+                next
+            }
+            _ => return,
+        };
+        let _ = next;
+        self.log_follow_handles.clear();
+        if let ActiveView::Logs(view) = &mut self.active_view {
+            view.set_following(false);
+        }
+        self.reload_logs(cx);
     }
 
     fn is_read_only(&self) -> bool {
@@ -3362,6 +3784,7 @@ impl KubeSparkApp {
         self.extension_snapshot.kind = Some(kind);
         self.extension_snapshot_loading = true;
         self.extension_tab = 0;
+        self.sync_active_tab_title();
         cx.notify();
         self.start_extension_watcher(kind, cx);
     }
@@ -5399,9 +5822,24 @@ impl KubeSparkApp {
                             {
                                 return;
                             }
+                            app.remember_resources(items.clone());
                             app.resources = items;
                             app.is_loading = false;
                             app.sync_resource_table(cx);
+                            if let Some(target) = app.pending_focus.take() {
+                                let found = app
+                                    .resources
+                                    .iter()
+                                    .find(|resource| {
+                                        resource.kind == target.kind
+                                            && resource.name == target.name
+                                            && resource.namespace == target.namespace
+                                    })
+                                    .cloned();
+                                if let Some(found) = found {
+                                    app.inspect_resource(found, cx);
+                                }
+                            }
                             app.last_error = None;
                             app.connection_status = ConnectionStatus::Connected;
                             cx.notify();
@@ -5420,6 +5858,9 @@ impl KubeSparkApp {
                             app.resources.clear();
                             app.sync_resource_table(cx);
                             app.connection_status = ConnectionStatus::Error(msg.clone());
+                            if auth::is_auth_error(&msg) {
+                                app.spawn_auth_refresh(cx);
+                            }
                             app.last_error = Some(msg);
                             cx.notify();
                         })
@@ -5438,32 +5879,61 @@ impl KubeSparkApp {
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let mut cx_async = cx.to_async();
+        let target = resource.clone();
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                match client
-                    .restart_workload(resource.kind, &resource.name, resource.namespace.as_deref())
-                    .await
-                {
-                    Ok(_) => {
-                        let _ = this.update(&mut cx_async, |app, cx| {
-                            if app.context_generation != generation {
-                                return;
-                            }
-                            app.last_error = None;
-                            app.refresh(cx);
-                        });
+                let dry_run = client
+                    .restart_workload_with_options(
+                        target.kind.clone(),
+                        &target.name,
+                        target.namespace.as_deref(),
+                        true,
+                    )
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation {
+                        return;
                     }
-                    Err(e) => {
-                        let msg = format!("Failed to restart {}: {}", resource.name, e);
-                        let _ = this.update(&mut cx_async, |app, cx| {
-                            if app.context_generation != generation {
-                                return;
-                            }
-                            app.last_error = Some(msg);
+                    if let Some(reason) = app.mutation_block_reason() {
+                        app.last_error = Some(reason);
+                        cx.notify();
+                        return;
+                    }
+                    match dry_run {
+                        Ok(()) => {
+                            let message = format!(
+                                "Restart the rollout for {} '{}'? The server-side dry run succeeded; confirming updates the pod template annotation and triggers a rolling restart.",
+                                target.kind.display_name(),
+                                target.name
+                            );
+                            app.open_command_confirm(
+                                format!("Restart {}", target.name),
+                                message,
+                                "Restart Rollout".to_string(),
+                                PendingCommand::Restart(target.clone()),
+                                cx,
+                            );
+                        }
+                        Err(error) if dry_run_unsupported(&format!("{error:#}")) => {
+                            let message = format!(
+                                "Restart the rollout for {} '{}'? Server-side dry-run is not supported for this endpoint; confirming updates the pod template annotation and triggers a rolling restart.",
+                                target.kind.display_name(),
+                                target.name
+                            );
+                            app.open_command_confirm(
+                                format!("Restart {}", target.name),
+                                message,
+                                "Restart Rollout".to_string(),
+                                PendingCommand::Restart(target.clone()),
+                                cx,
+                            );
+                        }
+                        Err(error) => {
+                            app.last_error = Some(format!("Dry-run failed: {error:#}"));
                             cx.notify();
-                        });
+                        }
                     }
-                }
+                });
             },
         )
         .detach();
@@ -5471,11 +5941,13 @@ impl KubeSparkApp {
 
     pub fn request_delete(&mut self, resource: ResourceItem) {
         self.pending_delete = Some(resource);
+        self.pending_force_delete = false;
         self.is_deleting = false;
     }
 
     pub fn cancel_delete(&mut self) {
         self.pending_delete = None;
+        self.pending_force_delete = false;
         self.is_deleting = false;
     }
 
@@ -5492,13 +5964,19 @@ impl KubeSparkApp {
         self.is_deleting = true;
         let generation = self.context_generation;
         let client = self.kube_client.clone();
+        let force = self.pending_force_delete;
         let mut cx_async = cx.to_async();
         cx.notify();
 
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
                 match client
-                    .delete_resource(resource.kind, &resource.name, resource.namespace.as_deref())
+                    .delete_resource_with_force(
+                        resource.kind.clone(),
+                        &resource.name,
+                        resource.namespace.as_deref(),
+                        force,
+                    )
                     .await
                 {
                     Ok(_) => {
@@ -5508,12 +5986,24 @@ impl KubeSparkApp {
                             }
                             app.last_error = None;
                             app.is_deleting = false;
+                            app.pending_force_delete = false;
+                            app.forget_resource(&resource);
+                            app.notice = Some(format!(
+                                "Deleted {} '{}'",
+                                resource.kind.display_name(),
+                                resource.name
+                            ));
                             app.close_detail(cx);
                             app.refresh(cx);
                         });
                     }
                     Err(error) => {
-                        let msg = format!("Failed to delete {}: {}", resource.name, error);
+                        let msg = format!(
+                            "Failed to {}delete {}: {}",
+                            if force { "force " } else { "" },
+                            resource.name,
+                            error
+                        );
                         let _ = this.update(&mut cx_async, |app, cx| {
                             if app.context_generation != generation {
                                 return;
@@ -5527,6 +6017,28 @@ impl KubeSparkApp {
             },
         )
         .detach();
+    }
+
+    fn open_command_confirm(
+        &mut self,
+        title: String,
+        message: String,
+        confirm_label: String,
+        command: PendingCommand,
+        cx: &mut Context<Self>,
+    ) {
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::Confirm(ConfirmDialog {
+            id,
+            focus: self.overlay_focus.clone(),
+            title,
+            message,
+            confirm_label,
+            command,
+            is_busy: false,
+            error: None,
+        });
+        cx.notify();
     }
 
     fn cycle_theme(&mut self, cx: &mut Context<Self>) {
@@ -6046,6 +6558,8 @@ impl KubeSparkApp {
             AdminAction::Cordon => self.toggle_cordon(resource, cx),
             AdminAction::Drain => self.open_drain_confirmation(resource, cx),
             AdminAction::RolloutUndo => self.rollout_undo(resource, cx),
+            AdminAction::EditKeys => self.open_kv_editor(resource, cx),
+            AdminAction::UpdateImage => self.open_image_editor(resource, cx),
         }
     }
 
@@ -6138,7 +6652,9 @@ impl KubeSparkApp {
             | Overlay::RankLogs(_)
             | Overlay::SerialConsole(_)
             | Overlay::VncBridge(_)
+            | Overlay::ImageUpdate(_)
             | Overlay::None => {}
+            Overlay::KeyValues(_) => self.submit_kv_editor(cx),
         }
     }
 
@@ -6484,10 +7000,15 @@ impl KubeSparkApp {
 
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let mut success_notice: Option<String> = None;
+                let mut focus_after: Option<ResourceItem> = None;
                 let result: Result<(), String> = match command {
                     PendingCommand::Drain(resource) => {
                         match client.drain_node(&resource.name).await {
-                            Ok(report) if report.failures.is_empty() => Ok(()),
+                            Ok(report) if report.failures.is_empty() => {
+                                success_notice = Some(format!("Drained {}", resource.name));
+                                Ok(())
+                            }
                             Ok(report) => Err(describe_drain(&report)),
                             Err(error) => Err(format!("{error:#}")),
                         }
@@ -6502,6 +7023,66 @@ impl KubeSparkApp {
                     )
                     .await
                     .map(|_| ()),
+                    PendingCommand::Restart(resource) => client
+                        .restart_workload_with_options(
+                            resource.kind.clone(),
+                            &resource.name,
+                            resource.namespace.as_deref(),
+                            false,
+                        )
+                        .await
+                        .map_err(|error| format!("{error:#}"))
+                        .map(|_| {
+                            success_notice = Some(format!("Restarted {}", resource.name));
+                            focus_after = Some(resource);
+                        }),
+                    PendingCommand::ImageUpdate {
+                        resource,
+                        container,
+                        image,
+                    } => client
+                        .patch_container_image(
+                            &resource.kind,
+                            &resource.name,
+                            resource.namespace.as_deref(),
+                            &container,
+                            &image,
+                            false,
+                        )
+                        .await
+                        .map_err(|error| format!("{error:#}"))
+                        .map(|_| {
+                            success_notice = Some(format!(
+                                "Updated {}/{} image to {}",
+                                resource.name, container, image
+                            ));
+                            focus_after = Some(resource);
+                        }),
+                    PendingCommand::ConfigData {
+                        resource,
+                        is_secret,
+                        values,
+                        removed,
+                    } => client
+                        .patch_config_data(
+                            &resource.kind,
+                            &resource.name,
+                            resource.namespace.as_deref(),
+                            is_secret,
+                            &values,
+                            &removed,
+                            false,
+                        )
+                        .await
+                        .map_err(|error| format!("{error:#}"))
+                        .map(|_| {
+                            success_notice = Some(format!(
+                                "Updated {} keys on {}",
+                                values.len(),
+                                resource.name
+                            ));
+                            focus_after = Some(resource);
+                        }),
                 };
                 let _ = this.update(&mut cx_async, |app, cx| {
                     if app.context_generation != generation || app.overlay.id() != Some(id) {
@@ -6510,7 +7091,13 @@ impl KubeSparkApp {
                     match result {
                         Ok(()) => {
                             app.last_error = None;
+                            if let Some(notice) = success_notice {
+                                app.notice = Some(notice);
+                            }
                             app.close_overlay();
+                            if let Some(resource) = focus_after {
+                                app.pending_focus = Some(resource);
+                            }
                             if let Some(kind) = app.active_view.extension_kind() {
                                 app.start_extension_watcher(kind, cx);
                             } else {
@@ -6796,6 +7383,41 @@ impl KubeSparkApp {
             ));
         }
 
+        // Every resource KubeSpark has seen in this context is globally
+        // searchable with fuzzy matching.
+        for resource in &self.resource_cache {
+            let kind_label = resource.kind.display_name().trim_end_matches('s');
+            let namespace = resource.namespace.clone().unwrap_or_default();
+            let label = if namespace.is_empty() {
+                resource.name.clone()
+            } else {
+                format!("{} · {}", resource.name, namespace)
+            };
+            let search = format!(
+                "resource {} {} {} {} {} {}",
+                kind_label,
+                resource.kind.display_name(),
+                resource.kind.plural(),
+                resource.name,
+                namespace,
+                resource.status
+            );
+            entries.push(PaletteEntry::new(
+                label,
+                format!(
+                    "{} · {}",
+                    kind_label,
+                    if namespace.is_empty() {
+                        "cluster"
+                    } else {
+                        namespace.as_str()
+                    }
+                ),
+                search,
+                PaletteAction::OpenResource(resource.clone()),
+            ));
+        }
+
         entries.push(PaletteEntry::new(
             "API Catalog".to_string(),
             "Explore",
@@ -6814,6 +7436,44 @@ impl KubeSparkApp {
             "connect cluster cloud aws eks gke aks kubeconfig import",
             PaletteAction::CloudConnect,
         ));
+        entries.push(PaletteEntry::new(
+            "Reconnect / Refresh Credentials".to_string(),
+            "Auth",
+            "reconnect refresh login credentials auth kubeconfig expired reauthenticate",
+            PaletteAction::Reconnect,
+        ));
+
+        let kubernetes = self.settings_manager.get_settings().kubernetes;
+        if !self.current_context.is_empty()
+            && self.current_context != "Loading..."
+            && self.current_context != "No Context"
+        {
+            let context = self.current_context.clone();
+            let pinned = kubernetes.pinned_contexts.contains(&context);
+            entries.push(PaletteEntry::new(
+                format!(
+                    "{} cluster · {}",
+                    if pinned { "Unpin" } else { "Pin" },
+                    context
+                ),
+                "Pinned",
+                format!("pin unpin star cluster context {context}"),
+                PaletteAction::TogglePinContext(context),
+            ));
+        }
+        if let Some(namespace) = self.selected_namespace.clone() {
+            let pinned = kubernetes.pinned_namespaces.contains(&namespace);
+            entries.push(PaletteEntry::new(
+                format!(
+                    "{} namespace · {}",
+                    if pinned { "Unpin" } else { "Pin" },
+                    namespace
+                ),
+                "Pinned",
+                format!("pin unpin star namespace {namespace}"),
+                PaletteAction::TogglePinNamespace(namespace),
+            ));
+        }
 
         entries.push(PaletteEntry::new(
             "All Namespaces".to_string(),
@@ -6821,16 +7481,40 @@ impl KubeSparkApp {
             "namespace all cluster wide",
             PaletteAction::Namespace(None),
         ));
-        for namespace in &self.available_namespaces {
+        let mut namespaces = self.available_namespaces.clone();
+        namespaces.sort_by_key(|namespace| {
+            let pinned = kubernetes
+                .pinned_namespaces
+                .iter()
+                .position(|n| n == namespace);
+            (
+                pinned.is_none(),
+                pinned.unwrap_or(usize::MAX),
+                namespace.clone(),
+            )
+        });
+        for namespace in namespaces {
             entries.push(PaletteEntry::new(
                 namespace.clone(),
-                "Namespace",
+                if kubernetes.pinned_namespaces.contains(&namespace) {
+                    "Namespace ★"
+                } else {
+                    "Namespace"
+                },
                 format!("namespace {namespace}"),
-                PaletteAction::Namespace(Some(namespace.clone())),
+                PaletteAction::Namespace(Some(namespace)),
             ));
         }
 
-        for context in &self.available_contexts {
+        let mut contexts = self.available_contexts.clone();
+        contexts.sort_by_key(|context| {
+            let pinned = kubernetes
+                .pinned_contexts
+                .iter()
+                .position(|c| c == &context.name);
+            (pinned.is_none(), pinned.unwrap_or(usize::MAX))
+        });
+        for context in contexts {
             if context.name == self.current_context {
                 continue;
             }
@@ -6890,9 +7574,1134 @@ impl KubeSparkApp {
             PaletteAction::Namespace(namespace) => self.select_namespace(namespace, cx),
             PaletteAction::Context(context) => self.switch_context(context, cx),
             PaletteAction::CloudConnect => self.open_cloud_connect(cx),
+            PaletteAction::OpenResource(resource) => self.navigate_to_resource_item(resource, cx),
+            PaletteAction::Reconnect => self.reconnect_current_context(cx),
+            PaletteAction::TogglePinContext(context) => self.toggle_pin_context(context, cx),
+            PaletteAction::TogglePinNamespace(namespace) => {
+                self.toggle_pin_namespace(namespace, cx)
+            }
         }
         cx.notify();
     }
+    // ------------------------------------------------------------------
+    // Resource cache, workspace tabs, split panes and navigation history
+    // ------------------------------------------------------------------
+
+    fn remember_resource(&mut self, resource: ResourceItem) {
+        if let Some(existing) = self.resource_cache.iter_mut().find(|existing| {
+            existing.kind == resource.kind
+                && existing.name == resource.name
+                && existing.namespace == resource.namespace
+        }) {
+            *existing = resource;
+            return;
+        }
+        self.resource_cache.push(resource);
+        if self.resource_cache.len() > 5000 {
+            self.resource_cache.remove(0);
+        }
+    }
+
+    fn remember_resources(&mut self, resources: Vec<ResourceItem>) {
+        for resource in resources {
+            self.remember_resource(resource);
+        }
+    }
+
+    fn forget_resource(&mut self, resource: &ResourceItem) {
+        self.resource_cache.retain(|cached| {
+            !(cached.kind == resource.kind
+                && cached.name == resource.name
+                && cached.namespace == resource.namespace)
+        });
+    }
+
+    fn find_resource(&self, reference: &ResourceRef) -> Option<ResourceItem> {
+        self.resources
+            .iter()
+            .chain(self.resource_cache.iter())
+            .find(|resource| {
+                resource.kind == reference.kind
+                    && resource.name == reference.name
+                    && (reference.namespace.is_none() || resource.namespace == reference.namespace)
+            })
+            .cloned()
+    }
+
+    fn reset_workspace_tabs(&mut self) {
+        let mut tabs = Tabs::new();
+        tabs.add(
+            "Cluster Overview",
+            TabState {
+                view: ActiveView::Dashboard,
+                selected_namespace: None,
+                selected_resource: None,
+                show_detail: false,
+                inspector_tab: InspectorTab::Summary,
+            },
+        );
+        self.tabs = tabs;
+    }
+
+    fn current_tab_title(&self) -> String {
+        match &self.active_view {
+            ActiveView::Dashboard => "Cluster Overview".to_string(),
+            ActiveView::Resources(kind) => {
+                if self.show_detail {
+                    if let Some(resource) = &self.selected_resource {
+                        return format!(
+                            "{} · {}",
+                            kind.display_name().trim_end_matches('s'),
+                            resource.name
+                        );
+                    }
+                }
+                kind.display_name().to_string()
+            }
+            ActiveView::Logs(log) => format!("Logs · {}", log.pod_name),
+            ActiveView::Accelerators => "Accelerators".to_string(),
+            ActiveView::Inference => "Inference".to_string(),
+            ActiveView::Training => "Training".to_string(),
+            ActiveView::Data => "Data & Streaming".to_string(),
+            ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+        }
+    }
+
+    fn sync_active_tab_title(&mut self) {
+        let title = self.current_tab_title();
+        if let Some(id) = self.tabs.active_id() {
+            self.tabs.set_title(id, title);
+        }
+    }
+
+    fn capture_tab_state(&self) -> TabState {
+        TabState {
+            view: self.active_view.clone(),
+            selected_namespace: self.selected_namespace.clone(),
+            selected_resource: self.selected_resource.clone(),
+            show_detail: self.show_detail,
+            inspector_tab: self.inspector_tab,
+        }
+    }
+
+    fn save_active_tab_state(&mut self) {
+        let title = self.current_tab_title();
+        let state = self.capture_tab_state();
+        if let Some(entry) = self.tabs.active_entry_mut() {
+            entry.title = title;
+            entry.state = state;
+        }
+    }
+
+    fn new_tab(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.overlay, Overlay::None) || self.show_settings {
+            return;
+        }
+        self.save_active_tab_state();
+        self.tabs.add(
+            "Cluster Overview",
+            TabState {
+                view: ActiveView::Dashboard,
+                selected_namespace: self.selected_namespace.clone(),
+                selected_resource: None,
+                show_detail: false,
+                inspector_tab: InspectorTab::Summary,
+            },
+        );
+        self.load_active_tab(cx);
+    }
+
+    fn close_active_tab(&mut self, cx: &mut Context<Self>) {
+        if self.tabs.len() <= 1 {
+            return;
+        }
+        self.save_active_tab_state();
+        if let Some(id) = self.tabs.active_id() {
+            self.tabs.remove(id);
+        }
+        self.load_active_tab(cx);
+    }
+
+    fn switch_tab(&mut self, id: u64, cx: &mut Context<Self>) {
+        if Some(id) == self.tabs.active_id() {
+            return;
+        }
+        self.save_active_tab_state();
+        if self.tabs.activate(id) {
+            self.load_active_tab(cx);
+        }
+    }
+
+    fn next_tab(&mut self, cx: &mut Context<Self>) {
+        self.save_active_tab_state();
+        if self.tabs.activate_next().is_some() {
+            self.load_active_tab(cx);
+        }
+    }
+
+    fn previous_tab(&mut self, cx: &mut Context<Self>) {
+        self.save_active_tab_state();
+        if self.tabs.activate_previous().is_some() {
+            self.load_active_tab(cx);
+        }
+    }
+
+    fn load_active_tab(&mut self, cx: &mut Context<Self>) {
+        let Some(entry) = self.tabs.active_entry() else {
+            return;
+        };
+        let state = entry.state.clone();
+        self.stop_watchers();
+        self.pending_force_delete = false;
+        self.pending_delete = None;
+        self.selected_namespace = state.selected_namespace.clone();
+        self.inspector_tab = state.inspector_tab;
+        match state.view {
+            ActiveView::Dashboard => {
+                self.select_dashboard(cx);
+            }
+            ActiveView::Resources(kind) => {
+                self.pending_focus = state.selected_resource.clone();
+                self.show_detail = state.show_detail && state.selected_resource.is_some();
+                self.select_resource_kind(kind, cx);
+            }
+            ActiveView::Logs(log_view) => {
+                self.active_view = ActiveView::Logs(log_view);
+                self.selected_resource = state.selected_resource;
+                self.show_detail = state.show_detail;
+                self.sync_active_tab_title();
+            }
+            view @ (ActiveView::Accelerators
+            | ActiveView::Inference
+            | ActiveView::Training
+            | ActiveView::Data
+            | ActiveView::VirtualMachines) => {
+                self.select_extension_view(view, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn toggle_split(&mut self, cx: &mut Context<Self>) {
+        if self.split_pane.is_some() {
+            self.split_pane = None;
+            cx.notify();
+        } else {
+            self.open_split(cx);
+        }
+    }
+
+    fn open_split(&mut self, cx: &mut Context<Self>) {
+        let view = self.active_view.clone();
+        let resources = self.resources.clone();
+        let selected_namespace = self.selected_namespace.clone();
+        let selected_resource = self.selected_resource.clone();
+        let is_loading = matches!(view, ActiveView::Resources(_)) && resources.is_empty();
+        self.split_pane = Some(SplitPane {
+            view,
+            selected_namespace,
+            selected_resource,
+            resources,
+            is_loading,
+        });
+        self.refresh_split_pane(cx);
+        cx.notify();
+    }
+
+    fn close_split(&mut self, cx: &mut Context<Self>) {
+        self.split_pane = None;
+        cx.notify();
+    }
+
+    fn refresh_split_pane(&mut self, cx: &mut Context<Self>) {
+        let Some(split) = &self.split_pane else {
+            return;
+        };
+        let ActiveView::Resources(kind) = split.view.clone() else {
+            cx.notify();
+            return;
+        };
+        let namespace = split.selected_namespace.clone();
+        if let Some(split) = &mut self.split_pane {
+            split.is_loading = true;
+        }
+        self.split_request = self.split_request.wrapping_add(1);
+        let request = self.split_request;
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = client
+                .list_resources(kind.clone(), namespace.as_deref())
+                .await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation || app.split_request != request {
+                    return;
+                }
+                let still_current = app.split_pane.as_ref().is_some_and(
+                    |split| matches!(&split.view, ActiveView::Resources(k) if *k == kind),
+                );
+                if !still_current {
+                    return;
+                }
+                if let Some(split) = &mut app.split_pane {
+                    split.is_loading = false;
+                    match result {
+                        Ok(items) => {
+                            app.remember_resources(items.clone());
+                            if let Some(split) = &mut app.split_pane {
+                                split.resources = items;
+                            }
+                        }
+                        Err(error) => {
+                            app.notice = Some(format!("Split pane refresh failed: {error}"));
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn inspect_split_resource(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if let Some(split) = &mut self.split_pane {
+            split.selected_resource = Some(resource);
+            cx.notify();
+        }
+    }
+
+    fn current_location(&self) -> Option<NavLocation> {
+        match &self.active_view {
+            ActiveView::Dashboard => Some(NavLocation::Dashboard),
+            ActiveView::Resources(kind) => Some(NavLocation::Resources {
+                kind: kind.clone(),
+                namespace: self.selected_namespace.clone(),
+                resource: self
+                    .selected_resource
+                    .clone()
+                    .filter(|resource| resource.kind == *kind),
+            }),
+            ActiveView::Logs(_) => self
+                .selected_resource
+                .as_ref()
+                .filter(|resource| resource.kind == ResourceKind::Pod)
+                .map(|resource| NavLocation::Resources {
+                    kind: ResourceKind::Pod,
+                    namespace: self.selected_namespace.clone(),
+                    resource: Some(resource.clone()),
+                }),
+            view => view.extension_kind().map(NavLocation::Extension),
+        }
+    }
+
+    fn navigate_to(&mut self, location: NavLocation, cx: &mut Context<Self>) {
+        match location {
+            NavLocation::Dashboard => self.select_dashboard(cx),
+            NavLocation::Resources {
+                kind,
+                namespace,
+                resource,
+            } => {
+                self.selected_namespace = namespace;
+                self.pending_focus = resource;
+                self.select_resource_kind(kind, cx);
+            }
+            NavLocation::Extension(kind) => {
+                let view = match kind {
+                    ExtensionViewKind::Accelerators => ActiveView::Accelerators,
+                    ExtensionViewKind::Inference => ActiveView::Inference,
+                    ExtensionViewKind::Training => ActiveView::Training,
+                    ExtensionViewKind::Data => ActiveView::Data,
+                    ExtensionViewKind::VirtualMachines => ActiveView::VirtualMachines,
+                };
+                self.select_extension_view(view, cx);
+            }
+        }
+    }
+
+    fn navigate_back(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.current_location() else {
+            return;
+        };
+        if let Some(target) = self.nav_history.back(current) {
+            self.navigate_to(target, cx);
+        }
+    }
+
+    fn navigate_forward(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.current_location() else {
+            return;
+        };
+        if let Some(target) = self.nav_history.forward(current) {
+            self.navigate_to(target, cx);
+        }
+    }
+
+    fn navigate_to_resource_item(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if let Some(location) = self.current_location() {
+            self.nav_history.record(location);
+        }
+        let target_namespace = if resource.kind.is_namespaced() {
+            if self.selected_namespace.is_some() {
+                resource.namespace.clone()
+            } else {
+                None
+            }
+        } else {
+            self.selected_namespace.clone()
+        };
+        self.remember_resource(resource.clone());
+        self.navigate_to(
+            NavLocation::Resources {
+                kind: resource.kind.clone(),
+                namespace: target_namespace,
+                resource: Some(resource),
+            },
+            cx,
+        );
+    }
+
+    fn navigate_to_reference(&mut self, reference: ResourceRef, cx: &mut Context<Self>) {
+        if let Some(resource) = self.find_resource(&reference) {
+            self.navigate_to_resource_item(resource, cx);
+            return;
+        }
+        if let Some(location) = self.current_location() {
+            self.nav_history.record(location);
+        }
+        let target_namespace = if reference.kind.is_namespaced() {
+            if self.selected_namespace.is_some() {
+                reference
+                    .namespace
+                    .clone()
+                    .or_else(|| self.selected_namespace.clone())
+            } else {
+                None
+            }
+        } else {
+            self.selected_namespace.clone()
+        };
+        let client = self.kube_client.clone();
+        let generation = self.context_generation;
+        let weak = cx.entity().downgrade();
+        let reference_clone = reference.clone();
+        cx.spawn(async move |_this, cx| {
+            let result = client
+                .get_resource(
+                    &reference_clone.kind,
+                    &reference_clone.name,
+                    reference_clone.namespace.as_deref(),
+                )
+                .await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(resource) => {
+                        app.remember_resource(resource.clone());
+                        app.navigate_to(
+                            NavLocation::Resources {
+                                kind: resource.kind.clone(),
+                                namespace: target_namespace,
+                                resource: Some(resource),
+                            },
+                            cx,
+                        );
+                    }
+                    Err(error) => {
+                        app.last_error = Some(format!(
+                            "Could not open {} '{}': {error:#}",
+                            reference_clone.kind.display_name().trim_end_matches('s'),
+                            reference_clone.name
+                        ));
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    // ------------------------------------------------------------------
+    // Clipboard, clean YAML export and plain-English diagnostics
+    // ------------------------------------------------------------------
+
+    fn copy_text(&mut self, text: String, label: &str, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        self.notice = Some(format!("Copied {label} to clipboard"));
+        cx.notify();
+    }
+
+    fn copy_clean_yaml(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        match clean_resource_yaml(&resource) {
+            Ok(yaml) => self.copy_text(yaml, "clean YAML", cx),
+            Err(error) => {
+                self.last_error = Some(format!("Could not render YAML: {error}"));
+                cx.notify();
+            }
+        }
+    }
+
+    fn export_yaml(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        let yaml = match clean_resource_yaml(&resource) {
+            Ok(yaml) => yaml,
+            Err(error) => {
+                self.last_error = Some(format!("Could not render YAML: {error}"));
+                cx.notify();
+                return;
+            }
+        };
+        let filename = export_filename(&resource);
+        let dir = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let path = dir.join(filename);
+        let target = path.clone();
+        let generation = self.context_generation;
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            if let Some(parent) = target.parent() {
+                let _ = tokio::fs::create_dir_all(parent).await;
+            }
+            let result = tokio::fs::write(&target, yaml).await;
+            let _ = weak.update(cx, |app, cx| {
+                if app.context_generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(()) => {
+                        app.notice = Some(format!("Exported manifest to {}", target.display()));
+                        app.last_error = None;
+                    }
+                    Err(error) => {
+                        app.last_error = Some(format!("Export failed: {error}"));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    // ------------------------------------------------------------------
+    // Kubeconfig auto-watch, auth refresh and pinned clusters/namespaces
+    // ------------------------------------------------------------------
+
+    fn spawn_auth_refresh(&mut self, cx: &mut Context<Self>) {
+        let path = self
+            .settings_manager
+            .get_settings()
+            .kubernetes
+            .kubeconfig_path;
+        let context = if self.current_context.is_empty()
+            || self.current_context == "Loading..."
+            || self.current_context == "No Context"
+        {
+            None
+        } else {
+            Some(self.current_context.clone())
+        };
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| {
+            let result = tokio::task::spawn_blocking(move || -> Option<AuthReport> {
+                let explicit = (!path.trim().is_empty()).then_some(path.as_str());
+                let kubeconfig = crate::kubernetes::client::read_kubeconfig(explicit).ok()?;
+                Some(auth::inspect_kubeconfig(
+                    &kubeconfig,
+                    context.as_deref(),
+                    chrono::Utc::now().timestamp_millis(),
+                ))
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(report) = result {
+                let _ = weak.update(cx, |app, cx| {
+                    if app.auth_report.as_ref() != Some(&report) {
+                        app.auth_report = Some(report);
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn start_kubeconfig_watcher(&mut self, cx: &mut Context<Self>) {
+        if self.kubeconfig_task.is_some() {
+            return;
+        }
+        let weak = cx.entity().downgrade();
+        let task = cx.spawn(async move |_this, cx| {
+            let mut last_stamp: Option<auth::FileStamp> = None;
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                let state = weak.update(cx, |app, _| {
+                    if app.shutdown {
+                        None
+                    } else {
+                        let settings = app.settings_manager.get_settings().kubernetes;
+                        Some((
+                            settings.auto_reload_kubeconfig,
+                            settings.kubeconfig_path,
+                            app.current_context.clone(),
+                        ))
+                    }
+                });
+                let Ok(Some((enabled, path, context))) = state else {
+                    break;
+                };
+                let path_buf = auth::active_kubeconfig_path(&path);
+                let stamp = path_buf.as_deref().and_then(auth::file_stamp);
+                let stamp_changed = last_stamp != stamp;
+                last_stamp = stamp.clone();
+                let context_opt = if context.is_empty()
+                    || context == "Loading..."
+                    || context == "No Context"
+                {
+                    None
+                } else {
+                    Some(context)
+                };
+                let read_path = path.clone();
+                let data = tokio::task::spawn_blocking(move || {
+                    let explicit = (!read_path.trim().is_empty()).then_some(read_path.as_str());
+                    let kubeconfig = crate::kubernetes::client::read_kubeconfig(explicit).ok()?;
+                    let contexts =
+                        crate::kubernetes::provider::build_context_infos(&kubeconfig);
+                    let report = auth::inspect_kubeconfig(
+                        &kubeconfig,
+                        context_opt.as_deref(),
+                        chrono::Utc::now().timestamp_millis(),
+                    );
+                    Some((contexts, report))
+                })
+                .await
+                .ok()
+                .flatten();
+                if let Some((contexts, report)) = data {
+                    let stamp_for_app = stamp.clone();
+                    let _ = weak.update(cx, |app, cx| {
+                        if app.shutdown {
+                            return;
+                        }
+                        let report_changed = app.auth_report.as_ref() != Some(&report);
+                        if report_changed {
+                            app.auth_report = Some(report);
+                        }
+                        if stamp_changed {
+                            app.kubeconfig_stamp = stamp_for_app;
+                            let current_context = app.current_context.clone();
+                            let current_still = current_context.is_empty()
+                                || current_context == "Loading..."
+                                || current_context == "No Context"
+                                || contexts
+                                    .iter()
+                                    .any(|context| context.name == current_context);
+                            if enabled {
+                                app.available_contexts = contexts;
+                                if !current_still {
+                                    let message = format!(
+                                        "Current context '{}' was removed from kubeconfig. Pick another cluster or update kubeconfig.",
+                                        current_context
+                                    );
+                                    app.connection_status =
+                                        ConnectionStatus::Error(message.clone());
+                                    app.last_error = Some(message);
+                                } else {
+                                    app.notice = Some(
+                                        "Kubeconfig changed — reloaded credentials".to_string(),
+                                    );
+                                    app.reconnect_credentials(cx);
+                                }
+                            } else {
+                                app.available_contexts = contexts;
+                            }
+                        }
+                        if report_changed || stamp_changed {
+                            cx.notify();
+                        }
+                    });
+                }
+            }
+        });
+        self.kubeconfig_task = Some(task);
+    }
+
+    fn reconnect_current_context(&mut self, cx: &mut Context<Self>) {
+        self.reconnect_credentials(cx);
+    }
+
+    fn reconnect_credentials(&mut self, cx: &mut Context<Self>) {
+        let context_name = self.current_context.clone();
+        if context_name.is_empty() || context_name == "Loading..." || context_name == "No Context" {
+            return;
+        }
+        self.connection_status = ConnectionStatus::Connecting;
+        let client = self.kube_client.clone();
+        let settings = self.settings_manager.get_settings().kubernetes;
+        let kubeconfig_path = (!settings.kubeconfig_path.trim().is_empty())
+            .then_some(settings.kubeconfig_path.clone());
+        let mut cx_async = cx.to_async();
+        cx.notify();
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = client
+                    .connect_with_context_and_path(&context_name, kubeconfig_path.as_deref())
+                    .await;
+                let namespaces = if result.is_ok() {
+                    client.list_namespaces().await.ok()
+                } else {
+                    None
+                };
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.shutdown || app.current_context != context_name {
+                        return;
+                    }
+                    match result {
+                        Ok(()) => {
+                            app.connection_status = ConnectionStatus::Connected;
+                            app.last_error = None;
+                            if let Some(namespaces) = namespaces {
+                                app.available_namespaces = namespaces;
+                            }
+                            if let Some(target) = app.selected_resource.clone() {
+                                app.pending_focus = Some(target);
+                            }
+                            app.stop_watchers();
+                            let active = app.active_view.clone();
+                            match active {
+                                ActiveView::Dashboard => {
+                                    app.refresh_dashboard(cx);
+                                    app.start_overview_watcher(cx);
+                                    app.start_cluster_events_watcher(cx);
+                                }
+                                ActiveView::Resources(kind) => {
+                                    app.refresh(cx);
+                                    app.start_resource_watcher(kind, cx);
+                                }
+                                ActiveView::Logs(_) => {
+                                    app.reload_logs(cx);
+                                }
+                                view @ (ActiveView::Accelerators
+                                | ActiveView::Inference
+                                | ActiveView::Training
+                                | ActiveView::Data
+                                | ActiveView::VirtualMachines) => {
+                                    if let Some(kind) = view.extension_kind() {
+                                        app.start_extension_watcher(kind, cx);
+                                    }
+                                }
+                            }
+                            app.start_observability_watcher(cx);
+                            app.spawn_auth_refresh(cx);
+                            cx.notify();
+                        }
+                        Err(error) => {
+                            let msg = format!("Reconnect failed: {error:#}");
+                            app.connection_status = ConnectionStatus::Error(msg.clone());
+                            app.last_error = Some(msg);
+                            cx.notify();
+                        }
+                    }
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn toggle_pin_context(&mut self, context: String, cx: &mut Context<Self>) {
+        let was_pinned = self
+            .settings_manager
+            .get_settings()
+            .kubernetes
+            .pinned_contexts
+            .contains(&context);
+        let target = context.clone();
+        let _ = self.settings_manager.update_settings(move |settings| {
+            if let Some(index) = settings
+                .kubernetes
+                .pinned_contexts
+                .iter()
+                .position(|name| name == &target)
+            {
+                settings.kubernetes.pinned_contexts.remove(index);
+            } else {
+                settings.kubernetes.pinned_contexts.push(target);
+            }
+        });
+        self.notice = Some(if was_pinned {
+            format!("Unpinned cluster '{context}'")
+        } else {
+            format!("Pinned cluster '{context}'")
+        });
+        cx.notify();
+    }
+
+    fn toggle_pin_namespace(&mut self, namespace: String, cx: &mut Context<Self>) {
+        let was_pinned = self
+            .settings_manager
+            .get_settings()
+            .kubernetes
+            .pinned_namespaces
+            .contains(&namespace);
+        let target = namespace.clone();
+        let _ = self.settings_manager.update_settings(move |settings| {
+            if let Some(index) = settings
+                .kubernetes
+                .pinned_namespaces
+                .iter()
+                .position(|name| name == &target)
+            {
+                settings.kubernetes.pinned_namespaces.remove(index);
+            } else {
+                settings.kubernetes.pinned_namespaces.push(target);
+            }
+        });
+        self.notice = Some(if was_pinned {
+            format!("Unpinned namespace '{namespace}'")
+        } else {
+            format!("Pinned namespace '{namespace}'")
+        });
+        cx.notify();
+    }
+
+    // ------------------------------------------------------------------
+    // ConfigMap/Secret key-value editor and container image updates
+    // ------------------------------------------------------------------
+
+    fn open_kv_editor(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
+        if !matches!(
+            resource.kind,
+            ResourceKind::ConfigMap | ResourceKind::Secret
+        ) {
+            self.last_error =
+                Some("Key-value editing is available for ConfigMaps and Secrets.".to_string());
+            cx.notify();
+            return;
+        }
+        let is_secret = resource.kind == ResourceKind::Secret;
+        let entries = data_for_resource(&resource);
+        let original_keys: Vec<String> = entries.keys().cloned().collect();
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::KeyValues(KvEditor {
+            id,
+            resource,
+            is_secret,
+            entries,
+            original_keys,
+            selected_key: None,
+            is_busy: false,
+            error: None,
+            message: None,
+        });
+        cx.notify();
+    }
+
+    fn kv_commit_entry(&mut self, cx: &mut Context<Self>) {
+        let key = self.kv_key_input.read(cx).value().trim().to_string();
+        let value = self.kv_value_input.read(cx).value().to_string();
+        let Overlay::KeyValues(editor) = &mut self.overlay else {
+            return;
+        };
+        if key.is_empty() {
+            editor.error = Some("Key cannot be empty.".to_string());
+            cx.notify();
+            return;
+        }
+        if key.chars().any(char::is_whitespace) {
+            editor.error = Some("Keys cannot contain whitespace.".to_string());
+            cx.notify();
+            return;
+        }
+        editor.entries.insert(key.clone(), value);
+        editor.selected_key = Some(key.clone());
+        editor.error = None;
+        editor.message = Some(format!("Staged key '{key}'. Click Apply Changes to save."));
+        cx.notify();
+    }
+
+    fn kv_select_entry(&mut self, key: String, window: &mut Window, cx: &mut Context<Self>) {
+        let value = match &mut self.overlay {
+            Overlay::KeyValues(editor) => {
+                editor.selected_key = Some(key.clone());
+                editor.entries.get(&key).cloned().unwrap_or_default()
+            }
+            _ => return,
+        };
+        let key_input = self.kv_key_input.clone();
+        key_input.update(cx, |state, cx| state.set_value(key.clone(), window, cx));
+        let value_input = self.kv_value_input.clone();
+        value_input.update(cx, |state, cx| state.set_value(value, window, cx));
+        cx.notify();
+    }
+
+    fn kv_remove_selected(&mut self, cx: &mut Context<Self>) {
+        let Overlay::KeyValues(editor) = &mut self.overlay else {
+            return;
+        };
+        let Some(key) = editor.selected_key.take() else {
+            editor.error = Some("Select a key row to remove it.".to_string());
+            cx.notify();
+            return;
+        };
+        editor.entries.remove(&key);
+        editor.error = None;
+        editor.message = Some(format!("Removed key '{key}'. Click Apply Changes to save."));
+        cx.notify();
+    }
+
+    fn submit_kv_editor(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
+        let Overlay::KeyValues(editor) = &mut self.overlay else {
+            return;
+        };
+        if editor.is_busy {
+            return;
+        }
+        editor.is_busy = true;
+        editor.error = None;
+        editor.message = None;
+        let id = editor.id;
+        let resource = editor.resource.clone();
+        let is_secret = editor.is_secret;
+        let values = editor.entries.clone();
+        let removed: Vec<String> = editor
+            .original_keys
+            .iter()
+            .filter(|key| !editor.entries.contains_key(*key))
+            .cloned()
+            .collect();
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let dry_run = client
+                    .patch_config_data(
+                        &resource.kind,
+                        &resource.name,
+                        resource.namespace.as_deref(),
+                        is_secret,
+                        &values,
+                        &removed,
+                        true,
+                    )
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    let unsupported = dry_run
+                        .as_ref()
+                        .err()
+                        .map(|error| dry_run_unsupported(&format!("{error:#}")))
+                        .unwrap_or(false);
+                    if dry_run.is_ok() || unsupported {
+                        let note = if unsupported {
+                            " Server-side dry-run is not supported for this endpoint."
+                        } else {
+                            " The server-side dry run succeeded."
+                        };
+                        let message = format!(
+                            "Apply {} key-value change(s) ({} keys total, {} removed) to {} '{}'?{}",
+                            values.len(),
+                            values.len(),
+                            removed.len(),
+                            resource.kind.display_name().trim_end_matches('s'),
+                            resource.name,
+                            note
+                        );
+                        app.open_command_confirm(
+                            format!("Edit Keys · {}", resource.name),
+                            message,
+                            "Apply Keys".to_string(),
+                            PendingCommand::ConfigData {
+                                resource: resource.clone(),
+                                is_secret,
+                                values: values.clone(),
+                                removed: removed.clone(),
+                            },
+                            cx,
+                        );
+                    } else {
+                        if let Overlay::KeyValues(editor) = &mut app.overlay {
+                            editor.is_busy = false;
+                            editor.error = Some(
+                                dry_run
+                                    .err()
+                                    .map(|error| format!("{error:#}"))
+                                    .unwrap_or_default(),
+                            );
+                        }
+                        cx.notify();
+                    }
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn open_image_editor(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
+        let containers = container_images(&resource);
+        if containers.is_empty() {
+            self.last_error = Some(format!(
+                "No containers with images found on {} '{}'.",
+                resource.kind.display_name().trim_end_matches('s'),
+                resource.name
+            ));
+            cx.notify();
+            return;
+        }
+        let id = self.next_overlay_id();
+        self.overlay = Overlay::ImageUpdate(ImageEditor {
+            id,
+            resource,
+            containers,
+            selected: 0,
+            is_busy: false,
+            error: None,
+            message: None,
+        });
+        cx.notify();
+    }
+
+    fn image_select_container(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let image = {
+            let Overlay::ImageUpdate(editor) = &mut self.overlay else {
+                return;
+            };
+            let Some(container) = editor.containers.get(index) else {
+                return;
+            };
+            editor.selected = index;
+            container.image.clone()
+        };
+        let input = self.image_input.clone();
+        input.update(cx, |state, cx| state.set_value(image, window, cx));
+        cx.notify();
+    }
+
+    fn submit_image_editor(&mut self, cx: &mut Context<Self>) {
+        if self.read_only_guard(cx) {
+            return;
+        }
+        let image = self.image_input.read(cx).value().trim().to_string();
+        let Overlay::ImageUpdate(editor) = &mut self.overlay else {
+            return;
+        };
+        if editor.is_busy {
+            return;
+        }
+        if image.is_empty() {
+            editor.error = Some("Enter a container image (for example nginx:1.27).".to_string());
+            cx.notify();
+            return;
+        }
+        let Some(container) = editor.containers.get(editor.selected).cloned() else {
+            editor.error = Some("Select a container.".to_string());
+            cx.notify();
+            return;
+        };
+        if container.image == image {
+            editor.error = Some("The new image is identical to the current image.".to_string());
+            cx.notify();
+            return;
+        }
+        editor.is_busy = true;
+        editor.error = None;
+        editor.message = None;
+        let id = editor.id;
+        let resource = editor.resource.clone();
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let dry_run = client
+                    .patch_container_image(
+                        &resource.kind,
+                        &resource.name,
+                        resource.namespace.as_deref(),
+                        &container.name,
+                        &image,
+                        true,
+                    )
+                    .await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if app.context_generation != generation || app.overlay.id() != Some(id) {
+                        return;
+                    }
+                    let unsupported = dry_run
+                        .as_ref()
+                        .err()
+                        .map(|error| dry_run_unsupported(&format!("{error:#}")))
+                        .unwrap_or(false);
+                    if dry_run.is_ok() || unsupported {
+                        let message = format!(
+                            "Update container '{}' image on {} '{}' from {} to {}?{}",
+                            container.name,
+                            resource.kind.display_name().trim_end_matches('s'),
+                            resource.name,
+                            container.image,
+                            image,
+                            if unsupported {
+                                " Server-side dry-run is not supported for this endpoint."
+                            } else {
+                                " The server-side dry run succeeded."
+                            }
+                        );
+                        app.open_command_confirm(
+                            format!("Update Image · {}", resource.name),
+                            message,
+                            "Update Image".to_string(),
+                            PendingCommand::ImageUpdate {
+                                resource: resource.clone(),
+                                container: container.name.clone(),
+                                image: image.clone(),
+                            },
+                            cx,
+                        );
+                    } else {
+                        if let Overlay::ImageUpdate(editor) = &mut app.overlay {
+                            editor.is_busy = false;
+                            editor.error = Some(
+                                dry_run
+                                    .err()
+                                    .map(|error| format!("{error:#}"))
+                                    .unwrap_or_default(),
+                            );
+                        }
+                        cx.notify();
+                    }
+                });
+            },
+        )
+        .detach();
+    }
+
     fn render_overlay(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.overlay {
             Overlay::None => None,
@@ -7433,9 +9242,16 @@ impl KubeSparkApp {
                         .into_any_element(),
                 );
 
+                let pinned_namespaces = self
+                    .settings_manager
+                    .get_settings()
+                    .kubernetes
+                    .pinned_namespaces;
                 for (index, namespace) in picker.namespaces.iter().enumerate() {
                     let selected = picker.current.as_deref() == Some(namespace.as_str());
+                    let pinned = pinned_namespaces.contains(namespace);
                     let target = namespace.clone();
+                    let pin_target = namespace.clone();
                     rows.push(
                         div()
                             .id(SharedString::from(format!("namespace-row-{index}")))
@@ -7460,7 +9276,28 @@ impl KubeSparkApp {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.select_namespace(Some(target.clone()), cx);
                             }))
-                            .child(namespace.clone())
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(namespace.clone())
+                                    .child(
+                                        div()
+                                            .id(SharedString::from(format!("pin-ns-{}", namespace)))
+                                            .px_1()
+                                            .text_color(if pinned {
+                                                colors.status_warning
+                                            } else {
+                                                colors.text_muted
+                                            })
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.toggle_pin_namespace(pin_target.clone(), cx);
+                                            }))
+                                            .child(if pinned { "★" } else { "☆" }),
+                                    ),
+                            )
                             .child(if selected { "✓" } else { "" })
                             .into_any_element(),
                     );
@@ -8749,6 +10586,309 @@ impl KubeSparkApp {
                     }),
                 ))
             }
+            Overlay::KeyValues(editor) => {
+                let should_reload_keys = editor.entries.keys().cloned().collect::<Vec<_>>();
+                let selected_key = editor.selected_key.clone();
+                let mut list = div().flex().flex_col().gap_1().w_full();
+                if should_reload_keys.is_empty() {
+                    list = list.child(
+                        div()
+                            .p_3()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("No keys yet. Add a key and value below."),
+                    );
+                }
+                for key in should_reload_keys {
+                    let value = editor.entries.get(&key).cloned().unwrap_or_default();
+                    let is_selected = selected_key.as_deref() == Some(key.as_str());
+                    let shown_value = if editor.is_secret {
+                        "••••••••".to_string()
+                    } else if value.chars().count() > 80 {
+                        format!("{}…", value.chars().take(80).collect::<String>())
+                    } else {
+                        value.clone()
+                    };
+                    let key_for_click = key.clone();
+                    list = list.child(
+                        div()
+                            .id(SharedString::from(format!("kv-row-{key}")))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .px_2p5()
+                            .py_1p5()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if is_selected {
+                                colors.accent
+                            } else {
+                                colors.border
+                            })
+                            .when(is_selected, |el| el.bg(colors.accent_subtle))
+                            .cursor(CursorStyle::PointingHand)
+                            .text_xs()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.kv_select_entry(key_for_click.clone(), window, cx);
+                            }))
+                            .child(
+                                div()
+                                    .w(px(180.0))
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_family(crate::theme::FONT_MONO)
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(key.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_family(crate::theme::FONT_MONO)
+                                    .text_color(colors.text_secondary)
+                                    .child(shown_value),
+                            ),
+                    );
+                }
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .w_full()
+                            .child(
+                                div().w(px(180.0)).child(
+                                    Input::new(&self.kv_key_input)
+                                        .id("kv-key-input")
+                                        .h(px(32.0))
+                                        .w_full()
+                                        .bg(colors.bg_app)
+                                        .text_color(colors.text_primary)
+                                        .border_color(colors.border),
+                                ),
+                            )
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    Input::new(&self.kv_value_input)
+                                        .id("kv-value-input")
+                                        .h(px(32.0))
+                                        .w_full()
+                                        .bg(colors.bg_app)
+                                        .text_color(colors.text_primary)
+                                        .border_color(colors.border),
+                                ),
+                            )
+                            .child(ui_secondary_button(
+                                "kv-stage-entry",
+                                "Add / Update",
+                                colors,
+                                cx.listener(|this, _, _, cx| this.kv_commit_entry(cx)),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(div().text_xs().text_color(colors.text_muted).child(format!(
+                                "{} keys staged · Click a row to edit it, then Add / Update.",
+                                editor.entries.len()
+                            )))
+                            .child(ui_secondary_button(
+                                "kv-remove-entry",
+                                "Remove Selected",
+                                colors,
+                                cx.listener(|this, _, _, cx| this.kv_remove_selected(cx)),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .id("kv-entry-list")
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .max_h(px(240.0))
+                            .overflow_y_scroll()
+                            .child(list),
+                    );
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .w_full()
+                    .child(ui_secondary_button(
+                        "kv-cancel",
+                        "Cancel",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(ui_button(
+                        "kv-apply",
+                        if editor.is_busy {
+                            "Previewing…".to_string()
+                        } else {
+                            "Preview & Apply".to_string()
+                        },
+                        ButtonVariant::Primary,
+                        colors,
+                        cx.listener(|this, _, _, cx| this.submit_kv_editor(cx)),
+                    ));
+                Some(self.modal_shell(
+                    format!(
+                        "Edit Keys · {} {}",
+                        editor.resource.kind.display_name().trim_end_matches('s'),
+                        editor.resource.name
+                    ),
+                    if editor.is_secret {
+                        "Secret values are decoded in memory for editing and re-encoded as base64 when saved."
+                            .to_string()
+                    } else {
+                        "ConfigMap values are edited as plain strings and saved with a server-side dry run first."
+                            .to_string()
+                    },
+                    620.0,
+                    None,
+                    colors,
+                    overlay_status(editor.message.as_deref(), editor.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
+            Overlay::ImageUpdate(editor) => {
+                let containers = editor.containers.clone();
+                let selected = editor.selected;
+                let mut list = div().flex().flex_col().gap_1().w_full();
+                for (index, container) in containers.iter().enumerate() {
+                    let is_selected = index == selected;
+                    list = list.child(
+                        div()
+                            .id(SharedString::from(format!("image-row-{index}")))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .px_2p5()
+                            .py_1p5()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if is_selected {
+                                colors.accent
+                            } else {
+                                colors.border
+                            })
+                            .when(is_selected, |el| el.bg(colors.accent_subtle))
+                            .cursor(CursorStyle::PointingHand)
+                            .text_xs()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.image_select_container(index, window, cx);
+                            }))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(container.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_right()
+                                    .font_family(crate::theme::FONT_MONO)
+                                    .text_color(colors.text_secondary)
+                                    .child(container.image.clone()),
+                            ),
+                    );
+                }
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w_full()
+                    .child(list)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("New image reference (tag or digest)"),
+                    )
+                    .child(
+                        Input::new(&self.image_input)
+                            .id("image-update-input")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("KubeSpark runs a server-side dry run, then asks for confirmation before updating the live object."),
+                    );
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap_2()
+                    .w_full()
+                    .child(ui_secondary_button(
+                        "image-cancel",
+                        "Cancel",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(ui_button(
+                        "image-apply",
+                        if editor.is_busy {
+                            "Dry-running…".to_string()
+                        } else {
+                            "Dry-run & Update".to_string()
+                        },
+                        ButtonVariant::Primary,
+                        colors,
+                        cx.listener(|this, _, _, cx| this.submit_image_editor(cx)),
+                    ));
+                Some(self.modal_shell(
+                    format!(
+                        "Update Image · {} {}",
+                        editor.resource.kind.display_name().trim_end_matches('s'),
+                        editor.resource.name
+                    ),
+                    "Pick a container and enter the new image. Existing container fields are preserved with a strategic merge patch."
+                        .to_string(),
+                    560.0,
+                    None,
+                    colors,
+                    overlay_status(editor.message.as_deref(), editor.error.as_deref()),
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
         }
     }
 
@@ -8828,6 +10968,27 @@ impl KubeSparkApp {
             Overlay::SmokeTest(_) => {
                 let input = self.smoke_prompt_input.clone();
                 input.update(cx, |state, cx| state.focus(window, cx));
+            }
+            Overlay::KeyValues(_) => {
+                let key_input = self.kv_key_input.clone();
+                key_input.update(cx, |state, cx| {
+                    state.set_value("", window, cx);
+                    state.focus(window, cx);
+                });
+                let value_input = self.kv_value_input.clone();
+                value_input.update(cx, |state, cx| state.set_value("", window, cx));
+            }
+            Overlay::ImageUpdate(editor) => {
+                let image = editor
+                    .containers
+                    .get(editor.selected)
+                    .map(|container| container.image.clone())
+                    .unwrap_or_default();
+                let input = self.image_input.clone();
+                input.update(cx, |state, cx| {
+                    state.set_value(image, window, cx);
+                    state.focus(window, cx);
+                });
             }
             Overlay::RankLogs(_) | Overlay::SerialConsole(_) | Overlay::VncBridge(_) => {}
             Overlay::None => {}
@@ -9343,7 +11504,14 @@ impl KubeSparkApp {
         colors: &ThemeColors,
     ) -> Option<impl IntoElement> {
         let err = self.last_error.clone()?;
+        let diagnosis = diagnose_error(&err);
         let err_tint: Hsla = colors.status_error.into();
+        let is_auth = auth::is_auth_error(&err);
+        let steps = diagnosis.steps.join(" · ");
+        let copy_text = format!(
+            "{}\n{}\n{}\n\nRaw error:\n{}",
+            diagnosis.title, diagnosis.explanation, steps, err
+        );
 
         Some(
             div()
@@ -9360,17 +11528,19 @@ impl KubeSparkApp {
                     ..err_tint
                 })
                 .flex()
-                .items_center()
+                .items_start()
                 .justify_between()
                 .gap_3()
                 .child(
                     div()
                         .flex()
-                        .items_center()
+                        .items_start()
                         .gap_2p5()
                         .flex_1()
+                        .min_w_0()
                         .child(
                             div()
+                                .mt(px(4.0))
                                 .w(px(7.0))
                                 .h(px(7.0))
                                 .rounded_full()
@@ -9379,17 +11549,97 @@ impl KubeSparkApp {
                         )
                         .child(
                             div()
-                                .text_xs()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(colors.text_primary)
-                                .child(err),
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(colors.text_primary)
+                                        .child(diagnosis.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(colors.text_secondary)
+                                        .child(diagnosis.explanation.clone()),
+                                )
+                                .when(!steps.is_empty(), |el| {
+                                    el.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(format!("Try: {steps}")),
+                                    )
+                                })
+                                .when(diagnosis.detail.is_some(), |el| {
+                                    el.child(
+                                        div()
+                                            .font_family(crate::theme::FONT_MONO)
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(err.clone()),
+                                    )
+                                }),
                         ),
                 )
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
+                        .justify_end()
                         .gap_1p5()
+                        .when(is_auth, |el| {
+                            el.child(
+                                div()
+                                    .id("reauth-btn")
+                                    .h(px(24.0))
+                                    .px_2p5()
+                                    .flex()
+                                    .items_center()
+                                    .rounded_md()
+                                    .bg(colors.accent_subtle)
+                                    .border_1()
+                                    .border_color(colors.accent)
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.accent)
+                                    .cursor(CursorStyle::PointingHand)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.last_error = None;
+                                        this.reconnect_current_context(cx);
+                                        cx.notify();
+                                    }))
+                                    .child("Re-authenticate"),
+                            )
+                        })
+                        .child(
+                            div()
+                                .id("copy-error-btn")
+                                .h(px(24.0))
+                                .px_2p5()
+                                .flex()
+                                .items_center()
+                                .rounded_md()
+                                .bg(colors.bg_panel)
+                                .border_1()
+                                .border_color(colors.border)
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_primary)
+                                .cursor(CursorStyle::PointingHand)
+                                .hover({
+                                    let hover_bg = colors.bg_element_hover;
+                                    move |s| s.bg(hover_bg)
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.copy_text(copy_text.clone(), "error diagnosis", cx);
+                                }))
+                                .child("Copy"),
+                        )
                         .child(
                             div()
                                 .id("retry-error-btn")
@@ -9440,6 +11690,592 @@ impl KubeSparkApp {
                 ),
         )
     }
+
+    fn render_notice_banner(
+        &self,
+        colors: &ThemeColors,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
+        let notice = self.notice.clone()?;
+        let tint: Hsla = colors.status_ok.into();
+        Some(
+            div()
+                .w_full()
+                .px_5()
+                .py_1p5()
+                .bg(Hsla { a: 0.10, ..tint })
+                .border_b_1()
+                .border_color(Hsla { a: 0.25, ..tint })
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .w(px(6.0))
+                                .h(px(6.0))
+                                .rounded_full()
+                                .bg(colors.status_ok),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_primary)
+                                .truncate()
+                                .child(notice),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("dismiss-notice-btn")
+                        .w(px(20.0))
+                        .h(px(20.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_md()
+                        .cursor(CursorStyle::PointingHand)
+                        .hover({
+                            let hover_bg = colors.bg_element_hover;
+                            move |s| s.bg(hover_bg)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.notice = None;
+                            cx.notify();
+                        }))
+                        .child(icons::icon(icons::CLOSE, 10.0, colors.text_secondary)),
+                ),
+        )
+    }
+
+    fn render_tab_strip(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> impl IntoElement {
+        let active_id = self.tabs.active_id();
+        let active_title = self.current_tab_title();
+        let entries: Vec<(u64, String, bool)> = self
+            .tabs
+            .entries()
+            .iter()
+            .map(|entry| {
+                let is_active = Some(entry.id) == active_id;
+                (
+                    entry.id,
+                    if is_active {
+                        active_title.clone()
+                    } else {
+                        entry.title.clone()
+                    },
+                    is_active,
+                )
+            })
+            .collect();
+        let can_back = self.nav_history.can_go_back();
+        let can_forward = self.nav_history.can_go_forward();
+        let can_close = self.tabs.len() > 1;
+        let split_active = self.split_pane.is_some();
+        let hover_bg = colors.bg_element_hover;
+
+        let mut strip = div()
+            .flex()
+            .items_center()
+            .h(px(36.0))
+            .px_2()
+            .gap_1()
+            .w_full()
+            .bg(colors.bg_panel)
+            .border_b_1()
+            .border_color(colors.border);
+
+        strip = strip
+            .child(
+                div()
+                    .id("nav-back-btn")
+                    .w(px(26.0))
+                    .h(px(26.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_md()
+                    .text_sm()
+                    .text_color(if can_back {
+                        colors.text_secondary
+                    } else {
+                        colors.text_muted
+                    })
+                    .when(can_back, |el| {
+                        el.cursor(CursorStyle::PointingHand)
+                            .hover(move |s| s.bg(hover_bg))
+                            .on_click(cx.listener(|this, _, _, cx| this.navigate_back(cx)))
+                    })
+                    .child("‹"),
+            )
+            .child(
+                div()
+                    .id("nav-forward-btn")
+                    .w(px(26.0))
+                    .h(px(26.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_md()
+                    .text_sm()
+                    .text_color(if can_forward {
+                        colors.text_secondary
+                    } else {
+                        colors.text_muted
+                    })
+                    .when(can_forward, |el| {
+                        el.cursor(CursorStyle::PointingHand)
+                            .hover(move |s| s.bg(hover_bg))
+                            .on_click(cx.listener(|this, _, _, cx| this.navigate_forward(cx)))
+                    })
+                    .child("›"),
+            );
+
+        let mut tabs_row = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .flex_1()
+            .min_w_0()
+            .overflow_x_hidden();
+        for (id, title, is_active) in entries {
+            let tab_bg = if is_active {
+                colors.bg_element
+            } else {
+                colors.bg_panel
+            };
+            let tab_fg = if is_active {
+                colors.text_primary
+            } else {
+                colors.text_secondary
+            };
+            let mut tab = div()
+                .id(SharedString::from(format!("workspace-tab-{id}")))
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .h(px(28.0))
+                .px_2p5()
+                .rounded_md()
+                .bg(tab_bg)
+                .text_xs()
+                .when(is_active, |el| el.font_weight(FontWeight::SEMIBOLD))
+                .text_color(tab_fg)
+                .cursor(CursorStyle::PointingHand)
+                .when(!is_active, |el| {
+                    el.hover({
+                        let hover_bg = colors.bg_element_hover;
+                        move |s| s.bg(hover_bg)
+                    })
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.switch_tab(id, cx)))
+                .child(div().max_w(px(190.0)).truncate().child(title));
+            if can_close {
+                let close_title = format!("Close tab {id}");
+                tab = tab.child(
+                    div()
+                        .id(SharedString::from(format!("close-tab-{id}")))
+                        .w(px(16.0))
+                        .h(px(16.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_sm()
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .hover({
+                            let hover_bg = colors.bg_element_hover;
+                            let fg = colors.text_primary;
+                            move |s| s.bg(hover_bg).text_color(fg)
+                        })
+                        .tooltip_content("Close tab", close_title, colors)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.save_active_tab_state();
+                            if let Some(active) = this.tabs.active_id() {
+                                if id == active {
+                                    this.close_active_tab(cx);
+                                } else {
+                                    this.tabs.remove(id);
+                                    cx.notify();
+                                }
+                            }
+                        }))
+                        .child("×"),
+                );
+            }
+            tabs_row = tabs_row.child(tab);
+        }
+        strip = strip.child(tabs_row).child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(
+                    div()
+                        .id("new-tab-btn")
+                        .w(px(26.0))
+                        .h(px(26.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_md()
+                        .cursor(CursorStyle::PointingHand)
+                        .text_color(colors.text_secondary)
+                        .hover(move |s| s.bg(hover_bg))
+                        .tooltip_content("New tab", "Open a new workspace tab (⌘T)", colors)
+                        .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx)))
+                        .child("+"),
+                )
+                .child(
+                    div()
+                        .id("toggle-split-btn")
+                        .h(px(26.0))
+                        .px_2p5()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_md()
+                        .cursor(CursorStyle::PointingHand)
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .when(split_active, |el| {
+                            el.bg(colors.accent_subtle).text_color(colors.accent)
+                        })
+                        .when(!split_active, |el| el.text_color(colors.text_secondary))
+                        .hover(move |s| s.bg(hover_bg))
+                        .tooltip_content(
+                            if split_active {
+                                "Close split pane"
+                            } else {
+                                "Split view side by side"
+                            },
+                            "Keep a second copy of this view visible while you navigate (⌘\\)",
+                            colors,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_split(cx)))
+                        .child(if split_active { "Unsplit" } else { "Split" }),
+                ),
+        );
+
+        strip
+    }
+
+    fn render_split_pane(
+        &self,
+        split: &SplitPane,
+        glass_style: GlassStyle,
+        colors: &ThemeColors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let title = match &split.view {
+            ActiveView::Dashboard => "Cluster Overview".to_string(),
+            ActiveView::Resources(kind) => kind.display_name().to_string(),
+            ActiveView::Logs(log) => format!("Logs · {}", log.pod_name),
+            ActiveView::Accelerators => "Accelerators".to_string(),
+            ActiveView::Inference => "Inference".to_string(),
+            ActiveView::Training => "Training".to_string(),
+            ActiveView::Data => "Data & Streaming".to_string(),
+            ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+        };
+        let header = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(px(34.0))
+            .px_3()
+            .gap_2()
+            .border_b_1()
+            .border_color(colors.border)
+            .bg(colors.bg_panel)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(colors.text_primary)
+                            .truncate()
+                            .child(format!("Split · {title}")),
+                    )
+                    .when(split.is_loading, |el| {
+                        el.child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_muted)
+                                .child("Loading…"),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id("split-reload-btn")
+                            .h(px(24.0))
+                            .px_2()
+                            .flex()
+                            .items_center()
+                            .rounded_md()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .cursor(CursorStyle::PointingHand)
+                            .hover({
+                                let hover_bg = colors.bg_element_hover;
+                                move |s| s.bg(hover_bg)
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh_split_pane(cx)))
+                            .child("Reload"),
+                    )
+                    .child(
+                        div()
+                            .id("split-close-btn")
+                            .w(px(24.0))
+                            .h(px(24.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .cursor(CursorStyle::PointingHand)
+                            .hover({
+                                let hover_bg = colors.bg_element_hover;
+                                move |s| s.bg(hover_bg)
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.close_split(cx)))
+                            .child(icons::icon(icons::CLOSE, 11.0, colors.text_secondary)),
+                    ),
+            );
+
+        let body: AnyElement = match &split.view {
+            ActiveView::Dashboard => DashboardView::new(
+                glass_style,
+                colors,
+                self.current_context.clone(),
+                self.overview.clone(),
+                self.is_dashboard_loading,
+                self.pod_metrics.clone(),
+                self.node_metrics.clone(),
+                self.usage_history.clone(),
+                self.observability.clone(),
+                self.observability_loading,
+            )
+            .render()
+            .into_any_element(),
+            ActiveView::Resources(kind) => {
+                let mut list = div()
+                    .id("split-resource-list")
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .p_2()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .w_full();
+                if split.resources.is_empty() {
+                    list = list.child(div().p_3().text_xs().text_color(colors.text_muted).child(
+                        if split.is_loading {
+                            "Loading resources…"
+                        } else {
+                            "No resources in this pane yet."
+                        },
+                    ));
+                }
+                for resource in split.resources.iter().take(300) {
+                    let is_selected = split.selected_resource.as_ref().is_some_and(|selected| {
+                        selected.kind == resource.kind
+                            && selected.name == resource.name
+                            && selected.namespace == resource.namespace
+                    });
+                    let click_resource = resource.clone();
+                    list = list.child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "split-row-{}-{}",
+                                resource.name,
+                                resource.namespace.as_deref().unwrap_or("")
+                            )))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .px_2()
+                            .py_1p5()
+                            .rounded_md()
+                            .cursor(CursorStyle::PointingHand)
+                            .text_xs()
+                            .when(is_selected, |el| el.bg(colors.accent_subtle))
+                            .when(!is_selected, |el| {
+                                let hover_bg = colors.bg_element_hover;
+                                el.hover(move |s| s.bg(hover_bg))
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.inspect_split_resource(click_resource.clone(), cx);
+                            }))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child(resource.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .max_w(px(90.0))
+                                    .truncate()
+                                    .text_color(colors.text_muted)
+                                    .child(
+                                        resource
+                                            .namespace
+                                            .clone()
+                                            .unwrap_or_else(|| "—".to_string()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .max_w(px(90.0))
+                                    .truncate()
+                                    .text_color(colors.text_secondary)
+                                    .child(resource.status.clone()),
+                            ),
+                    );
+                }
+                let mut pane = div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(list);
+                if let Some(selected) = &split.selected_resource {
+                    let yaml = clean_resource_yaml(selected)
+                        .unwrap_or_else(|error| format!("Unable to render YAML: {error}"));
+                    pane = pane.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .p_3()
+                            .max_h(px(240.0))
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .bg(colors.bg_app)
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .truncate()
+                                            .child(selected.name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(selected.status.clone()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .id("split-preview")
+                                    .flex_1()
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .font_family(crate::theme::FONT_MONO)
+                                    .text_xs()
+                                    .text_color(colors.text_secondary)
+                                    .whitespace_normal()
+                                    .child(yaml),
+                            ),
+                    );
+                }
+                let _ = kind;
+                pane.into_any_element()
+            }
+            ActiveView::Logs(log_view) => {
+                let visible = crate::core::log_tools::filtered_indices(
+                    &log_view.parsed,
+                    &log_view.query,
+                    log_view.errors_only,
+                );
+                let mut lines = div()
+                    .id("split-logs")
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .p_3()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .font_family(crate::theme::FONT_MONO)
+                    .text_xs()
+                    .text_color(colors.text_secondary);
+                for index in visible
+                    .into_iter()
+                    .rev()
+                    .take(500)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                {
+                    lines = lines.child(
+                        div()
+                            .whitespace_normal()
+                            .child(log_view.parsed[index].display_text(log_view.show_timestamps)),
+                    );
+                }
+                lines.into_any_element()
+            }
+            _ => div()
+                .p_4()
+                .text_xs()
+                .text_color(colors.text_muted)
+                .child("Open this extension view in the active tab.")
+                .into_any_element(),
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .border_l_1()
+            .border_color(colors.border)
+            .child(header)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .child(body),
+            )
+            .into_any_element()
+    }
 }
 
 impl Render for KubeSparkApp {
@@ -9457,6 +12293,13 @@ impl Render for KubeSparkApp {
             self.pending_filter_clear = false;
             cx.defer_in(window, |this, window, cx| {
                 let input = this.filter.clone();
+                input.update(cx, |state, cx| state.set_value("", window, cx));
+            });
+        }
+        if self.pending_log_filter_clear {
+            self.pending_log_filter_clear = false;
+            cx.defer_in(window, |this, window, cx| {
+                let input = this.log_filter_input.clone();
                 input.update(cx, |state, cx| state.set_value("", window, cx));
             });
         }
@@ -9578,6 +12421,8 @@ impl Render for KubeSparkApp {
                     is_sidebar_collapsed,
                     self.current_context.clone(),
                     self.available_contexts.clone(),
+                    settings.kubernetes.pinned_contexts.clone(),
+                    settings.kubernetes.pinned_namespaces.clone(),
                     self.show_context_menu,
                     match self.connection_status {
                         ConnectionStatus::Connected => colors.status_ok,
@@ -9585,6 +12430,12 @@ impl Render for KubeSparkApp {
                         ConnectionStatus::Error(_) => colors.status_error,
                     },
                     connection_label,
+                    self.auth_report
+                        .as_ref()
+                        .filter(|report| report.needs_attention())
+                        .map(|report| {
+                            (report.summary(chrono::Utc::now().timestamp_millis()), true)
+                        }),
                     move |_win, cx| {
                         let _ = weak_refresh.update(cx, |this, cx| {
                             this.manual_refresh(cx);
@@ -9636,8 +12487,252 @@ impl Render for KubeSparkApp {
                             this.open_cloud_connect(cx);
                         });
                     },
+                    {
+                        let weak_pin = cx.entity().downgrade();
+                        move |context, _win, cx| {
+                            let _ = weak_pin.update(cx, |this, cx| {
+                                this.toggle_pin_context(context, cx);
+                            });
+                        }
+                    },
+                    {
+                        let weak_pin = cx.entity().downgrade();
+                        move |namespace, _win, cx| {
+                            let _ = weak_pin.update(cx, |this, cx| {
+                                this.toggle_pin_namespace(namespace, cx);
+                            });
+                        }
+                    },
+                    {
+                        let weak_ns = cx.entity().downgrade();
+                        move |namespace, _win, cx| {
+                            let _ = weak_ns.update(cx, |this, cx| {
+                                this.select_namespace(namespace, cx);
+                            });
+                        }
+                    },
                 )
             });
+        let split_element: Option<AnyElement> = self
+            .split_pane
+            .clone()
+            .map(|split| self.render_split_pane(&split, glass_style, &colors, cx));
+        let view_element: AnyElement = match active_view {
+            ActiveView::Dashboard => DashboardView::new(
+                glass_style,
+                &colors,
+                self.current_context.clone(),
+                self.overview.clone(),
+                self.is_dashboard_loading,
+                self.pod_metrics.clone(),
+                self.node_metrics.clone(),
+                self.usage_history.clone(),
+                self.observability.clone(),
+                self.observability_loading,
+            )
+            .render()
+            .into_any_element(),
+            ActiveView::Accelerators => self.render_extension_screen(
+                ExtensionViewKind::Accelerators,
+                &colors,
+                glass_style,
+                cx,
+            ),
+            ActiveView::Inference => {
+                self.render_extension_screen(ExtensionViewKind::Inference, &colors, glass_style, cx)
+            }
+            ActiveView::Training => {
+                self.render_extension_screen(ExtensionViewKind::Training, &colors, glass_style, cx)
+            }
+            ActiveView::Data => {
+                self.render_extension_screen(ExtensionViewKind::Data, &colors, glass_style, cx)
+            }
+            ActiveView::VirtualMachines => self.render_extension_screen(
+                ExtensionViewKind::VirtualMachines,
+                &colors,
+                glass_style,
+                cx,
+            ),
+            ActiveView::Resources(kind) => {
+                let detail_width = if show_detail { detail_width } else { px(0.0) };
+                let available =
+                    (window.viewport_size().width - sidebar_width - detail_width).max(px(420.0));
+                self.update_resource_table_width(available, cx);
+                let count_label = {
+                    let table = self.resource_table.read(cx);
+                    let delegate = table.delegate();
+                    if delegate.has_query() {
+                        format!("{} of {}", delegate.visible_row_count(), delegate.total())
+                    } else {
+                        format!("{}", delegate.total())
+                    }
+                };
+                ResourceListView::new(
+                    kind,
+                    &self.resource_table,
+                    count_label,
+                    glass_style,
+                    &self.filter,
+                    &colors,
+                )
+                .into_any_element()
+            }
+            ActiveView::Logs(log_view) => {
+                let weak_close = cx.entity().downgrade();
+                let weak_toggle = cx.entity().downgrade();
+                let weak_cycle = cx.entity().downgrade();
+                let weak_previous = cx.entity().downgrade();
+                let weak_timestamps = cx.entity().downgrade();
+                let weak_wrap = cx.entity().downgrade();
+                let weak_errors = cx.entity().downgrade();
+                let weak_download = cx.entity().downgrade();
+                let weak_copy = cx.entity().downgrade();
+                let filter_input = self.log_filter_input.clone();
+
+                log_view
+                    .render(
+                        move |_event, _win, cx| {
+                            let _ = weak_close.update(cx, |this, cx| {
+                                this.log_follow_handles.clear();
+                                this.active_view = ActiveView::Resources(ResourceKind::Pod);
+                                this.sync_active_tab_title();
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_toggle.update(cx, |this, cx| {
+                                let mut start_follow = None;
+                                let mut stop_follow = false;
+                                if let ActiveView::Logs(view) = &mut this.active_view {
+                                    let new_following = !view.is_following;
+                                    if new_following && view.previous {
+                                        view.set_previous(false);
+                                    }
+                                    view.set_following(new_following);
+                                    view.set_message(None);
+                                    if new_following {
+                                        start_follow = Some((
+                                            view.pod_name.clone(),
+                                            view.namespace.clone(),
+                                            view.selected_container.clone(),
+                                            view.previous,
+                                            view.show_timestamps,
+                                        ));
+                                    } else {
+                                        stop_follow = true;
+                                    }
+                                }
+                                if stop_follow {
+                                    this.log_follow_handles.clear();
+                                }
+                                if let Some((pod, ns, container, previous, timestamps)) =
+                                    start_follow
+                                {
+                                    this.start_log_follow(
+                                        pod, ns, container, previous, timestamps, cx,
+                                    );
+                                }
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_cycle.update(cx, |this, cx| {
+                                this.handle_log_cycle_container(cx);
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_previous.update(cx, |this, cx| {
+                                if let ActiveView::Logs(view) = &mut this.active_view {
+                                    let next = !view.previous;
+                                    view.set_previous(next);
+                                    if next {
+                                        view.set_following(false);
+                                        if view.selected_container.is_none() {
+                                            if let Some(container) =
+                                                view.containers.first().cloned()
+                                            {
+                                                view.set_container(Some(container));
+                                            }
+                                        }
+                                    }
+                                }
+                                this.log_follow_handles.clear();
+                                this.reload_logs(cx);
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_timestamps.update(cx, |this, cx| {
+                                let mut restart_follow = None;
+                                if let ActiveView::Logs(view) = &mut this.active_view {
+                                    let next = !view.show_timestamps;
+                                    view.set_timestamps(next);
+                                    if view.is_following {
+                                        restart_follow = Some((
+                                            view.pod_name.clone(),
+                                            view.namespace.clone(),
+                                            view.selected_container.clone(),
+                                            view.previous,
+                                            view.show_timestamps,
+                                        ));
+                                    }
+                                }
+                                if let Some((pod, ns, container, previous, timestamps)) =
+                                    restart_follow
+                                {
+                                    this.start_log_follow(
+                                        pod, ns, container, previous, timestamps, cx,
+                                    );
+                                } else {
+                                    this.log_follow_handles.clear();
+                                    this.reload_logs(cx);
+                                }
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_wrap.update(cx, |this, cx| {
+                                if let ActiveView::Logs(view) = &mut this.active_view {
+                                    let next = !view.wrap;
+                                    view.set_wrap(next);
+                                }
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_errors.update(cx, |this, cx| {
+                                if let ActiveView::Logs(view) = &mut this.active_view {
+                                    let next = !view.errors_only;
+                                    view.set_errors_only(next);
+                                }
+                                cx.notify();
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_download.update(cx, |this, cx| {
+                                this.download_logs(cx);
+                            });
+                        },
+                        move |_event, _win, cx| {
+                            let _ = weak_copy.update(cx, |this, cx| {
+                                let command = match &this.active_view {
+                                    ActiveView::Logs(view) => kubectl::kubectl_logs(
+                                        &view.namespace,
+                                        &view.pod_name,
+                                        view.selected_container.as_deref(),
+                                        view.previous,
+                                    ),
+                                    _ => return,
+                                };
+                                this.copy_text(command, "kubectl logs command", cx);
+                            });
+                        },
+                        filter_input,
+                        &colors,
+                    )
+                    .into_any_element()
+            }
+        };
         let main_content = div()
             .flex()
             .flex_col()
@@ -9648,191 +12743,26 @@ impl Render for KubeSparkApp {
             .when(self.is_time_traveling(), |el| {
                 el.border_2().border_color(colors.status_warning)
             })
+            .child(self.render_tab_strip(&colors, cx))
             .children(self.render_error_banner(cx, &colors))
+            .children(self.render_notice_banner(&colors, cx))
             .child(
                 div()
+                    .flex()
+                    .flex_row()
                     .flex_1()
+                    .min_h_0()
                     .w_full()
                     .overflow_hidden()
-                    .child(match active_view {
-                        ActiveView::Dashboard => DashboardView::new(
-                            glass_style,
-                            &colors,
-                            self.current_context.clone(),
-                            self.overview.clone(),
-                            self.is_dashboard_loading,
-                            self.pod_metrics.clone(),
-                            self.node_metrics.clone(),
-                            self.usage_history.clone(),
-                            self.observability.clone(),
-                            self.observability_loading,
-                        )
-                        .render()
-                        .into_any_element(),
-                        ActiveView::Accelerators => self.render_extension_screen(
-                            ExtensionViewKind::Accelerators,
-                            &colors,
-                            glass_style,
-                            cx,
-                        ),
-                        ActiveView::Inference => self.render_extension_screen(
-                            ExtensionViewKind::Inference,
-                            &colors,
-                            glass_style,
-                            cx,
-                        ),
-                        ActiveView::Training => self.render_extension_screen(
-                            ExtensionViewKind::Training,
-                            &colors,
-                            glass_style,
-                            cx,
-                        ),
-                        ActiveView::Data => self.render_extension_screen(
-                            ExtensionViewKind::Data,
-                            &colors,
-                            glass_style,
-                            cx,
-                        ),
-                        ActiveView::VirtualMachines => self.render_extension_screen(
-                            ExtensionViewKind::VirtualMachines,
-                            &colors,
-                            glass_style,
-                            cx,
-                        ),
-                        ActiveView::Resources(kind) => {
-                            let detail_width = if show_detail { detail_width } else { px(0.0) };
-                            let available =
-                                (window.viewport_size().width - sidebar_width - detail_width)
-                                    .max(px(420.0));
-                            self.update_resource_table_width(available, cx);
-                            let count_label = {
-                                let table = self.resource_table.read(cx);
-                                let delegate = table.delegate();
-                                if delegate.has_query() {
-                                    format!(
-                                        "{} of {}",
-                                        delegate.visible_row_count(),
-                                        delegate.total()
-                                    )
-                                } else {
-                                    format!("{}", delegate.total())
-                                }
-                            };
-                            ResourceListView::new(
-                                kind,
-                                &self.resource_table,
-                                count_label,
-                                glass_style,
-                                &self.filter,
-                                &colors,
-                            )
-                            .into_any_element()
-                        }
-                        ActiveView::Logs(log_view) => {
-                            let weak_close = cx.entity().downgrade();
-                            let weak_toggle = cx.entity().downgrade();
-                            let weak_cycle = cx.entity().downgrade();
-                            let pod_name = log_view.pod_name.clone();
-
-                            // Get containers for this pod
-                            let containers: Vec<String> = if let Some(selected) =
-                                &self.selected_resource
-                            {
-                                if selected.kind == ResourceKind::Pod && selected.name == pod_name {
-                                    selected
-                                        .metadata
-                                        .get("spec")
-                                        .and_then(|s| s.get("containers"))
-                                        .and_then(|c| c.as_array())
-                                        .map(|arr| {
-                                            arr.iter()
-                                                .filter_map(|c| {
-                                                    c.get("name")
-                                                        .and_then(|n| n.as_str())
-                                                        .map(|s| s.to_string())
-                                                })
-                                                .collect()
-                                        })
-                                        .unwrap_or_default()
-                                } else {
-                                    Vec::new()
-                                }
-                            } else {
-                                Vec::new()
-                            };
-
-                            log_view
-                                .render(
-                                    move |_event, _win, cx| {
-                                        let _ = weak_close.update(cx, |this, cx| {
-                                            this.active_view =
-                                                ActiveView::Resources(ResourceKind::Pod);
-                                            cx.notify();
-                                        });
-                                    },
-                                    move |_event, _win, cx| {
-                                        let _ = weak_toggle.update(cx, |this, cx| {
-                                            if let ActiveView::Logs(view) = &mut this.active_view {
-                                                let new_following = !view.is_following;
-                                                let pod_name = view.pod_name.clone();
-                                                let namespace = view.namespace.clone();
-                                                let container = view.selected_container.clone();
-                                                view.set_following(new_following);
-                                                if new_following {
-                                                    this.start_log_follow(
-                                                        pod_name, namespace, container, cx,
-                                                    );
-                                                }
-                                                cx.notify();
-                                            }
-                                        });
-                                    },
-                                    move |_event, _win, cx| {
-                                        let _ = weak_cycle.update(cx, |this, cx| {
-                                            if let ActiveView::Logs(view) = &mut this.active_view {
-                                                if view.selected_container.is_some() {
-                                                    let containers: Vec<String> = this
-                                                        .selected_resource
-                                                        .as_ref()
-                                                        .and_then(|s| {
-                                                            s.metadata
-                                                                .get("spec")
-                                                                .and_then(|sp| sp.get("containers"))
-                                                                .and_then(|c| c.as_array())
-                                                        })
-                                                        .map(|arr| {
-                                                            arr.iter()
-                                                                .filter_map(|c| {
-                                                                    c.get("name")
-                                                                        .and_then(|n| n.as_str())
-                                                                        .map(|s| s.to_string())
-                                                                })
-                                                                .collect()
-                                                        })
-                                                        .unwrap_or_default();
-                                                    let current_idx = containers
-                                                        .iter()
-                                                        .position(|c| {
-                                                            Some(c.clone())
-                                                                == view.selected_container
-                                                        })
-                                                        .unwrap_or(0);
-                                                    let next_idx =
-                                                        (current_idx + 1) % containers.len();
-                                                    view.set_container(Some(
-                                                        containers[next_idx].clone(),
-                                                    ));
-                                                }
-                                                cx.notify();
-                                            }
-                                        });
-                                    },
-                                    containers,
-                                    &colors,
-                                )
-                                .into_any_element()
-                        }
-                    }),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .overflow_hidden()
+                            .child(view_element),
+                    )
+                    .children(split_element),
             );
         let detail = if show_detail {
             let weak = cx.entity().downgrade();
@@ -9860,15 +12790,25 @@ impl Render for KubeSparkApp {
                 flow_dropped_only: self.hubble_dropped_only,
                 flow_status: self.hubble_status.clone(),
                 flow_error: self.hubble_error.clone(),
+                events: self
+                    .overview
+                    .as_ref()
+                    .map(|overview| overview.recent_events.clone())
+                    .unwrap_or_default(),
             };
 
             let weak_close = weak.clone();
             let weak_tab = weak.clone();
             let weak_restart = weak.clone();
             let weak_delete = weak.clone();
+            let weak_force_delete = weak.clone();
             let weak_confirm_delete = weak.clone();
             let weak_cancel_delete = weak.clone();
             let weak_admin = weak.clone();
+            let weak_ref = weak.clone();
+            let weak_copy_kubectl = weak.clone();
+            let weak_copy_yaml = weak.clone();
+            let weak_export_yaml = weak.clone();
             div().w(detail_width).h_full().child(DetailView::new(
                 selected_resource.clone(),
                 self.inspector_tab,
@@ -9903,14 +12843,43 @@ impl Render for KubeSparkApp {
                         cx.notify();
                     });
                 },
+                move |res, _win, cx| {
+                    let _ = weak_force_delete.update(cx, |this, cx| {
+                        this.request_delete(res);
+                        this.pending_force_delete = true;
+                        cx.notify();
+                    });
+                },
                 move |action, res, _win, cx| {
                     let _ = weak_admin.update(cx, |this, cx| {
                         this.handle_admin_action(action, res, cx);
                         cx.notify();
                     });
                 },
+                move |reference, _win, cx| {
+                    let _ = weak_ref.update(cx, |this, cx| {
+                        this.navigate_to_reference(reference, cx);
+                    });
+                },
+                move |res, _win, cx| {
+                    let _ = weak_copy_kubectl.update(cx, |this, cx| {
+                        let command = kubectl::kubectl_resource(&res);
+                        this.copy_text(command, "kubectl command", cx);
+                    });
+                },
+                move |res, _win, cx| {
+                    let _ = weak_copy_yaml.update(cx, |this, cx| {
+                        this.copy_clean_yaml(res, cx);
+                    });
+                },
+                move |res, _win, cx| {
+                    let _ = weak_export_yaml.update(cx, |this, cx| {
+                        this.export_yaml(res, cx);
+                    });
+                },
                 self.pending_delete.clone(),
                 self.is_deleting,
+                self.pending_force_delete,
                 move |_, _win, cx| {
                     let _ = weak_confirm_delete.update(cx, |this, cx| {
                         this.confirm_delete(cx);

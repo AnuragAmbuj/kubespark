@@ -9,7 +9,7 @@ pub use provider::{ClusterProvider, ContextInfo};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceKind {
     Namespace,
     Pod,
@@ -208,7 +208,7 @@ impl ResourceKind {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResourceItem {
     pub kind: ResourceKind,
     pub name: String,

@@ -22,6 +22,7 @@ pub use sidebar::Sidebar;
 use crate::kubernetes::ResourceKind;
 
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ActiveView {
     Dashboard,
     Resources(ResourceKind),

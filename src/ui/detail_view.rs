@@ -1,7 +1,11 @@
 use gpui::prelude::*;
 use gpui::*;
 
-use crate::kubernetes::{ResourceItem, ResourceKind};
+use crate::core::clean_yaml::clean_resource_yaml;
+use crate::core::diagnose::{diagnose_resource, Diagnosis};
+use crate::core::kv::container_images;
+use crate::core::references::{extract_references, ResourceRef};
+use crate::kubernetes::{ClusterEvent, ResourceItem, ResourceKind};
 use crate::modules::extensions::gitops::GitOpsOwner;
 use crate::modules::extensions::hubble::{FlowDirection, FlowRow, FlowVerdict};
 use crate::observability::{
@@ -32,6 +36,7 @@ pub struct InspectorExtras {
     pub flow_dropped_only: bool,
     pub flow_status: Option<String>,
     pub flow_error: Option<String>,
+    pub events: Vec<ClusterEvent>,
 }
 
 /// Administrative operations offered by the inspector. The app turns these into
@@ -45,6 +50,8 @@ pub enum AdminAction {
     Cordon,
     Drain,
     RolloutUndo,
+    EditKeys,
+    UpdateImage,
 }
 
 pub struct DetailView;
@@ -60,9 +67,15 @@ impl DetailView {
         on_view_logs: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
         on_restart: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         on_delete: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_force_delete: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         on_admin: impl Fn(AdminAction, ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_open_ref: impl Fn(ResourceRef, &mut Window, &mut App) + 'static + Clone,
+        on_copy_kubectl: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_copy_yaml: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_export_yaml: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         pending_delete: Option<ResourceItem>,
         is_deleting: bool,
+        force_delete_pending: bool,
         on_confirm_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -111,12 +124,17 @@ impl DetailView {
                                 on_view_logs,
                                 on_restart,
                                 on_delete,
+                                on_force_delete,
                                 on_admin,
+                                on_open_ref,
+                                on_copy_kubectl,
                                 pending_delete.as_ref(),
                                 is_deleting,
+                                force_delete_pending,
                                 on_confirm_delete,
                                 on_cancel_delete,
                                 extras.read_only,
+                                &extras.events,
                                 colors,
                             )
                             .into_any_element(),
@@ -124,6 +142,9 @@ impl DetailView {
                                 &resource,
                                 extras.gitops_owner.as_ref(),
                                 glass_style,
+                                on_copy_yaml,
+                                on_export_yaml,
+                                on_copy_kubectl,
                                 colors,
                             )
                             .into_any_element(),
@@ -314,15 +335,21 @@ impl DetailView {
         on_view_logs: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
         on_restart: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         on_delete: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_force_delete: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         on_admin: impl Fn(AdminAction, ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_open_ref: impl Fn(ResourceRef, &mut Window, &mut App) + 'static + Clone,
+        on_copy_kubectl: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         pending_delete: Option<&ResourceItem>,
         is_deleting: bool,
+        force_delete_pending: bool,
         on_confirm_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_cancel_delete: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         read_only: bool,
+        events: &[ClusterEvent],
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let status_color = crate::theme::status_color(&resource.status, colors);
+        let diagnosis = diagnose_resource(resource, events);
 
         let mut card = div()
             .flex()
@@ -493,6 +520,31 @@ impl DetailView {
                 AdminAction::Drain,
             ));
         }
+        if matches!(
+            resource.kind,
+            ResourceKind::ConfigMap | ResourceKind::Secret
+        ) {
+            admin_buttons.push((
+                "inspector-edit-keys-btn",
+                if resource.kind == ResourceKind::Secret {
+                    icons::SECRET
+                } else {
+                    icons::CONFIG
+                },
+                "Edit Keys".to_string(),
+                "Add, update or remove key-value data",
+                AdminAction::EditKeys,
+            ));
+        }
+        if !container_images(resource).is_empty() {
+            admin_buttons.push((
+                "inspector-update-image-btn",
+                icons::EDIT,
+                "Update Image".to_string(),
+                "Change a container image tag with a dry-run first",
+                AdminAction::UpdateImage,
+            ));
+        }
         admin_buttons.push((
             "inspector-edit-yaml-btn",
             icons::EDIT,
@@ -512,6 +564,19 @@ impl DetailView {
                 ButtonVariant::Secondary,
                 colors,
                 move |_, win, app| on_admin(action, res.clone(), win, app),
+            ));
+        }
+        {
+            let res = resource.clone();
+            let on_copy = on_copy_kubectl.clone();
+            action_row = action_row.child(ui_symbol_button(
+                "inspector-copy-kubectl-btn",
+                icons::icon(icons::TERMINAL, 16.0, colors.text_secondary),
+                "Copy as kubectl",
+                "Copy the kubectl command for this resource",
+                ButtonVariant::Secondary,
+                colors,
+                move |_, win, app| on_copy(res.clone(), win, app),
             ));
         }
 
@@ -546,16 +611,31 @@ impl DetailView {
                 .rounded_lg()
                 .border_1()
                 .border_color(colors.status_error)
-                .child(ui_section_header("Confirm deletion", colors))
+                .child(ui_section_header(
+                    if force_delete_pending {
+                        "Confirm force deletion"
+                    } else {
+                        "Confirm deletion"
+                    },
+                    colors,
+                ))
                 .child(
                     div()
                         .text_xs()
                         .text_color(colors.text_secondary)
-                        .child(format!(
-                            "Delete {} '{}'? This action cannot be undone.",
-                            resource.kind.display_name(),
-                            resource.name
-                        )),
+                        .child(if force_delete_pending {
+                            format!(
+                                "Force delete {} '{}'? This sets gracePeriodSeconds=0 and removes the object immediately, skipping graceful termination.",
+                                resource.kind.display_name(),
+                                resource.name
+                            )
+                        } else {
+                            format!(
+                                "Delete {} '{}'? This action cannot be undone.",
+                                resource.kind.display_name(),
+                                resource.name
+                            )
+                        }),
                 );
 
             if is_deleting {
@@ -566,25 +646,36 @@ impl DetailView {
                         .child("Deleting resource…"),
                 );
             } else {
-                confirmation = confirmation.child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(ui_button(
-                            "inspector-confirm-delete-btn",
-                            "Confirm Delete",
-                            ButtonVariant::Danger,
-                            colors,
-                            on_confirm_delete,
-                        ))
-                        .child(ui_button(
-                            "inspector-cancel-delete-btn",
-                            "Cancel",
-                            ButtonVariant::Secondary,
-                            colors,
-                            on_cancel_delete,
-                        )),
-                );
+                let mut buttons = div().flex().flex_wrap().gap_2().child(ui_button(
+                    "inspector-confirm-delete-btn",
+                    if force_delete_pending {
+                        "Confirm Force Delete"
+                    } else {
+                        "Confirm Delete"
+                    },
+                    ButtonVariant::Danger,
+                    colors,
+                    on_confirm_delete,
+                ));
+                if !force_delete_pending {
+                    let res_force = resource.clone();
+                    let on_force = on_force_delete.clone();
+                    buttons = buttons.child(ui_button(
+                        "inspector-force-delete-btn",
+                        "Force Delete",
+                        ButtonVariant::Secondary,
+                        colors,
+                        move |_, win, app| on_force(res_force.clone(), win, app),
+                    ));
+                }
+                buttons = buttons.child(ui_button(
+                    "inspector-cancel-delete-btn",
+                    "Cancel",
+                    ButtonVariant::Secondary,
+                    colors,
+                    on_cancel_delete,
+                ));
+                confirmation = confirmation.child(buttons);
             }
             actions = actions.child(action_row).child(confirmation);
         } else {
@@ -601,7 +692,133 @@ impl DetailView {
             actions = actions.child(action_row);
         }
 
-        div().flex().flex_col().gap_4().child(card).child(actions)
+        let related = extract_references(resource);
+        let mut content = div().flex().flex_col().gap_4();
+        if let Some(diagnosis) = diagnosis {
+            content = content.child(Self::render_diagnosis_banner(&diagnosis, colors));
+        }
+        content = content.child(card);
+        if !related.is_empty() {
+            content = content.child(Self::render_related_card(
+                &related,
+                on_open_ref,
+                glass_style,
+                colors,
+            ));
+        }
+        content.child(actions)
+    }
+
+    fn render_diagnosis_banner(diagnosis: &Diagnosis, colors: &ThemeColors) -> AnyElement {
+        let tint: Hsla = colors.status_error.into();
+        div()
+            .flex()
+            .flex_col()
+            .gap_1p5()
+            .p_3()
+            .rounded_lg()
+            .border_1()
+            .border_color(Hsla { a: 0.45, ..tint })
+            .bg(Hsla { a: 0.10, ..tint })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .w(px(7.0))
+                            .h(px(7.0))
+                            .rounded_full()
+                            .bg(colors.status_error),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(colors.text_primary)
+                            .child(diagnosis.title.clone()),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(diagnosis.explanation.clone()),
+            )
+            .children(diagnosis.steps.iter().map(|step| {
+                div()
+                    .text_xs()
+                    .text_color(colors.text_secondary)
+                    .child(format!("• {step}"))
+            }))
+            .when_some(diagnosis.detail.clone(), |el, detail| {
+                el.child(
+                    div()
+                        .mt_1()
+                        .font_family(crate::theme::FONT_MONO)
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .child(detail),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn render_related_card(
+        references: &[ResourceRef],
+        on_open_ref: impl Fn(ResourceRef, &mut Window, &mut App) + 'static + Clone,
+        glass_style: GlassStyle,
+        colors: &ThemeColors,
+    ) -> AnyElement {
+        let card = div()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_2()
+            .glass_card(glass_style, colors)
+            .child(ui_section_header("Related resources", colors))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.text_muted)
+                    .child("Cmd/Ctrl-click a reference to jump to it. Back/forward history is in the tab strip."),
+            );
+        let mut chips = div().flex().flex_wrap().gap_1p5();
+        for (index, reference) in references.iter().enumerate() {
+            let reference_clone = reference.clone();
+            let on_open = on_open_ref.clone();
+            let label = format!(
+                "{} · {}",
+                reference.kind.display_name().trim_end_matches('s'),
+                reference.qualified_name()
+            );
+            let hover_bg = colors.bg_element_hover;
+            let border = colors.border;
+            let accent = colors.accent;
+            chips = chips.child(
+                div()
+                    .id(SharedString::from(format!("related-ref-{index}")))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_2p5()
+                    .py_1()
+                    .rounded_md()
+                    .bg(colors.bg_element)
+                    .border_1()
+                    .border_color(border)
+                    .cursor(CursorStyle::PointingHand)
+                    .text_xs()
+                    .text_color(colors.text_primary)
+                    .hover(move |style| style.bg(hover_bg).border_color(accent))
+                    .on_click(move |_event, win, app| {
+                        on_open(reference_clone.clone(), win, app);
+                    })
+                    .child(label),
+            );
+        }
+        card.child(chips).into_any_element()
     }
 
     fn render_flows_tab(
@@ -778,10 +995,14 @@ impl DetailView {
         resource: &ResourceItem,
         gitops_owner: Option<&GitOpsOwner>,
         glass_style: GlassStyle,
+        on_copy_yaml: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_export_yaml: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
+        on_copy_kubectl: impl Fn(ResourceItem, &mut Window, &mut App) + 'static + Clone,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        let yaml_preview = if let Ok(yaml) = crate::kubernetes::KubeClient::resource_yaml(resource)
-        {
+        let yaml_preview = if let Ok(yaml) = clean_resource_yaml(resource) {
+            yaml
+        } else if let Ok(yaml) = crate::kubernetes::KubeClient::resource_yaml(resource) {
             yaml
         } else if !resource.metadata.is_null() && resource.metadata != serde_json::json!({}) {
             serde_yaml::to_string(&resource.metadata).unwrap_or_else(|_| {
@@ -802,6 +1023,9 @@ impl DetailView {
             )
         };
 
+        let res_copy_yaml = resource.clone();
+        let res_export = resource.clone();
+        let res_copy_kubectl = resource.clone();
         div()
             .flex()
             .flex_col()
@@ -809,7 +1033,43 @@ impl DetailView {
             .p_4()
             .gap_2()
             .glass_card(glass_style, colors)
-            .child(ui_section_header("Manifest Preview", colors))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(ui_section_header("Clean Manifest", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(ui_button(
+                                "yaml-copy-btn",
+                                "Copy YAML",
+                                ButtonVariant::Secondary,
+                                colors,
+                                move |_, win, app| on_copy_yaml(res_copy_yaml.clone(), win, app),
+                            ))
+                            .child(ui_button(
+                                "yaml-export-btn",
+                                "Export .yaml",
+                                ButtonVariant::Secondary,
+                                colors,
+                                move |_, win, app| on_export_yaml(res_export.clone(), win, app),
+                            ))
+                            .child(ui_button(
+                                "yaml-kubectl-btn",
+                                "Copy kubectl",
+                                ButtonVariant::Secondary,
+                                colors,
+                                move |_, win, app| {
+                                    on_copy_kubectl(res_copy_kubectl.clone(), win, app)
+                                },
+                            )),
+                    ),
+            )
             .when_some(gitops_owner, |tab, owner| {
                 tab.child(
                     div()
@@ -834,6 +1094,7 @@ impl DetailView {
                     .font_family(crate::theme::FONT_MONO)
                     .text_xs()
                     .text_color(colors.text_secondary)
+                    .whitespace_normal()
                     .child(yaml_preview),
             )
     }

@@ -12,7 +12,14 @@ gpui::actions!(
         DvrForward10,
         DvrBack60,
         DvrForward60,
-        DvrReturnLive
+        DvrReturnLive,
+        NewTab,
+        CloseTab,
+        NextTab,
+        PrevTab,
+        ToggleSplit,
+        NavigateBack,
+        NavigateForward
     ]
 );
 

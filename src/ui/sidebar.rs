@@ -22,9 +22,12 @@ impl Sidebar {
         is_collapsed: bool,
         current_context: String,
         available_contexts: Vec<ContextInfo>,
+        pinned_contexts: Vec<String>,
+        pinned_namespaces: Vec<String>,
         show_context_menu: bool,
         connection_color: Rgba,
         connection_label: String,
+        auth_status: Option<(String, bool)>,
         on_refresh: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
@@ -32,6 +35,9 @@ impl Sidebar {
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch_context: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
         on_connect_cluster: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        on_toggle_pin_context: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
+        on_toggle_pin_namespace: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
+        on_select_namespace: impl Fn(Option<String>, &mut Window, &mut App) + 'static + Clone,
     ) -> impl IntoElement {
         let colors = settings.theme.colors();
         let show_icons = settings.show_sidebar_icons;
@@ -46,14 +52,36 @@ impl Sidebar {
             items = items.child(Self::render_context_picker(
                 current_context,
                 available_contexts,
+                pinned_contexts,
                 show_context_menu,
                 connection_color,
                 on_toggle_context_menu,
                 on_switch_context,
                 on_connect_cluster,
+                on_toggle_pin_context,
                 glass_style,
                 &colors,
             ));
+            if let Some((label, warning)) = auth_status {
+                items = items.child(
+                    div()
+                        .px_2p5()
+                        .py_1()
+                        .rounded_md()
+                        .bg(if warning {
+                            Hsla::from(colors.status_warning).alpha(0.14)
+                        } else {
+                            Hsla::from(colors.bg_element).alpha(0.4)
+                        })
+                        .text_xs()
+                        .text_color(if warning {
+                            colors.status_warning
+                        } else {
+                            colors.text_muted
+                        })
+                        .child(label),
+                );
+            }
         }
 
         // Overview item
@@ -84,6 +112,68 @@ impl Sidebar {
             move |_, win, app| on_open_catalog(win, app),
             &colors,
         ));
+
+        if !is_collapsed && !pinned_namespaces.is_empty() {
+            items = items.child(
+                div()
+                    .px_2p5()
+                    .pt_2()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.text_muted)
+                    .child("Pinned Namespaces"),
+            );
+            let mut pinned_group = div().flex().flex_col().gap_0p5();
+            for namespace in &pinned_namespaces {
+                let target = namespace.clone();
+                let on_select_ns = on_select_namespace.clone();
+                let unpin_name = namespace.clone();
+                let on_unpin = on_toggle_pin_namespace.clone();
+                pinned_group = pinned_group.child(
+                    div()
+                        .id(SharedString::from(format!("pinned-ns-{}", namespace)))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .h(px(28.0))
+                        .px_2p5()
+                        .rounded_md()
+                        .cursor(CursorStyle::PointingHand)
+                        .text_sm()
+                        .text_color(colors.text_secondary)
+                        .hover({
+                            let hover_bg = colors.bg_element_hover;
+                            let hover_fg = colors.text_primary;
+                            move |s| s.bg(hover_bg).text_color(hover_fg)
+                        })
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(icons::icon(icons::NAMESPACE, 14.0, colors.text_muted))
+                                .child(namespace.clone()),
+                        )
+                        .on_click(move |_, win, app| {
+                            on_select_ns(Some(target.clone()), win, app);
+                        })
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("unpin-ns-{}", namespace)))
+                                .px_1()
+                                .text_xs()
+                                .text_color(colors.status_warning)
+                                .cursor(CursorStyle::PointingHand)
+                                .on_click(move |_, win, app| {
+                                    app.stop_propagation();
+                                    on_unpin(unpin_name.clone(), win, app);
+                                })
+                                .child("★"),
+                        ),
+                );
+            }
+            items = items.child(pinned_group);
+        }
 
         let extension_rows: Vec<(
             ActiveView,
@@ -402,15 +492,23 @@ impl Sidebar {
     #[allow(clippy::too_many_arguments)]
     fn render_context_picker(
         current_context: String,
-        available_contexts: Vec<ContextInfo>,
+        mut available_contexts: Vec<ContextInfo>,
+        pinned_contexts: Vec<String>,
         show_menu: bool,
         connection_color: Rgba,
         on_toggle: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
         on_connect: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        on_toggle_pin: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
         glass_style: GlassStyle,
         colors: &ThemeColors,
     ) -> impl IntoElement {
+        available_contexts.sort_by_key(|context| {
+            let pinned = pinned_contexts
+                .iter()
+                .position(|name| name == &context.name);
+            (pinned.is_none(), pinned.unwrap_or(usize::MAX))
+        });
         let current_provider = available_contexts
             .iter()
             .find(|context| context.name == current_context)
@@ -487,15 +585,19 @@ impl Sidebar {
 
             for ctx in available_contexts {
                 let is_current = ctx.name == current_context;
+                let is_pinned = pinned_contexts.iter().any(|name| name == &ctx.name);
                 let ctx_name = ctx.name.clone();
                 let provider = ctx.provider;
                 let tooltip = context_tooltip(&ctx);
                 let on_sw = on_switch.clone();
+                let pin_name = ctx.name.clone();
+                let on_pin = on_toggle_pin.clone();
                 menu = menu.child(
                     div()
                         .id(SharedString::from(format!("ctx-{}", ctx.name)))
                         .flex()
                         .items_center()
+                        .gap_1()
                         .h(px(26.0))
                         .px_2()
                         .rounded_md()
@@ -521,6 +623,22 @@ impl Sidebar {
                                 .child(provider.short_label()),
                         )
                         .child(div().flex_1().min_w_0().truncate().child(ctx.name.clone()))
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("pin-ctx-{}", ctx.name)))
+                                .px_1()
+                                .text_color(if is_pinned {
+                                    colors.status_warning
+                                } else {
+                                    colors.text_muted
+                                })
+                                .cursor(CursorStyle::PointingHand)
+                                .on_click(move |_, win, app| {
+                                    app.stop_propagation();
+                                    on_pin(pin_name.clone(), win, app);
+                                })
+                                .child(if is_pinned { "★" } else { "☆" }),
+                        )
                         .tooltip_content(ctx.provider.display_name(), tooltip, colors),
                 );
             }

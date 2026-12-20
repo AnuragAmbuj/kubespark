@@ -1047,7 +1047,20 @@ impl KubeClient {
         pod_name: &str,
         container: Option<&str>,
     ) -> Result<String> {
-        self.get_pod_logs_internal(namespace, pod_name, container, false)
+        self.get_pod_logs_internal(namespace, pod_name, container, false, false, false)
+            .await
+    }
+
+    /// Get pod logs with previous-container and timestamp options.
+    pub async fn get_pod_logs_with_options(
+        &self,
+        namespace: &str,
+        pod_name: &str,
+        container: Option<&str>,
+        previous: bool,
+        timestamps: bool,
+    ) -> Result<String> {
+        self.get_pod_logs_internal(namespace, pod_name, container, false, previous, timestamps)
             .await
     }
 
@@ -1058,7 +1071,20 @@ impl KubeClient {
         pod_name: &str,
         container: Option<&str>,
     ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
-        self.get_pod_logs_stream(namespace, pod_name, container, true)
+        self.get_pod_logs_stream(namespace, pod_name, container, true, false, false)
+            .await
+    }
+
+    /// Stream pod logs with previous-container and timestamp options.
+    pub async fn follow_pod_logs_with_options(
+        &self,
+        namespace: &str,
+        pod_name: &str,
+        container: Option<&str>,
+        previous: bool,
+        timestamps: bool,
+    ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
+        self.get_pod_logs_stream(namespace, pod_name, container, true, previous, timestamps)
             .await
     }
 
@@ -1068,20 +1094,24 @@ impl KubeClient {
         pod_name: &str,
         container: Option<&str>,
         follow: bool,
+        previous: bool,
+        timestamps: bool,
     ) -> Result<String> {
         let client = self.get_client().await?;
         let api: Api<Pod> = Api::namespaced(client, namespace);
 
         let mut log_params = LogParams {
             follow,
+            previous,
+            timestamps,
             ..Default::default()
         };
         if let Some(container_name) = container {
             log_params.container = Some(container_name.to_string());
         }
-        // Limit to last 1000 lines for snapshot
+        // Bound snapshots to the viewer's line buffer.
         if !follow {
-            log_params.tail_lines = Some(1000);
+            log_params.tail_lines = Some(10_000);
         }
 
         let logs = api.logs(pod_name, &log_params).await?;
@@ -1094,12 +1124,16 @@ impl KubeClient {
         pod_name: &str,
         container: Option<&str>,
         follow: bool,
+        previous: bool,
+        timestamps: bool,
     ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
         let client = self.get_client().await?;
         let api: Api<Pod> = Api::namespaced(client, namespace);
 
         let mut log_params = LogParams {
             follow,
+            previous,
+            timestamps,
             ..Default::default()
         };
         if let Some(container_name) = container {
@@ -1123,8 +1157,24 @@ impl KubeClient {
         name: &str,
         namespace: Option<&str>,
     ) -> Result<()> {
+        self.delete_resource_with_force(kind, name, namespace, false)
+            .await
+    }
+
+    /// Delete a resource, optionally forcing immediate deletion with a zero
+    /// grace period (same semantics as kubectl delete --force --grace-period=0).
+    pub async fn delete_resource_with_force(
+        &self,
+        kind: ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+        force: bool,
+    ) -> Result<()> {
         let client = self.get_client().await?;
-        let dp = DeleteParams::default();
+        let dp = DeleteParams {
+            grace_period_seconds: force.then_some(0),
+            ..Default::default()
+        };
         let ns = namespace.unwrap_or("default");
 
         match kind {
@@ -1218,6 +1268,18 @@ impl KubeClient {
         name: &str,
         namespace: Option<&str>,
     ) -> Result<()> {
+        self.restart_workload_with_options(kind, name, namespace, false)
+            .await
+    }
+
+    /// Restart a workload rollout, optionally as a server-side dry-run.
+    pub async fn restart_workload_with_options(
+        &self,
+        kind: ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+        dry_run: bool,
+    ) -> Result<()> {
         let client = self.get_client().await?;
         let ns = namespace.unwrap_or("default");
         let now = chrono::Utc::now().to_rfc3339();
@@ -1232,7 +1294,11 @@ impl KubeClient {
                 }
             }
         });
-        let pp = PatchParams::apply("kubespark");
+        let pp = if dry_run {
+            PatchParams::apply("kubespark").dry_run()
+        } else {
+            PatchParams::apply("kubespark")
+        };
 
         match kind {
             ResourceKind::Deployment => {
@@ -2066,6 +2132,143 @@ pub(crate) fn format_age(timestamp: &chrono::DateTime<chrono::Utc>) -> String {
         format!("{}m", duration.num_minutes())
     } else {
         format!("{}s", duration.num_seconds())
+    }
+}
+
+impl KubeClient {
+    /// Fetch a single resource through the dynamic API and convert it to a
+    /// ResourceItem suitable for navigation and inspection.
+    pub async fn get_resource(
+        &self,
+        kind: &ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+    ) -> Result<ResourceItem> {
+        let client = self.get_client().await?;
+        let api = Self::dynamic_api(client, kind, namespace);
+        let object = api.get(name).await?;
+        let mut value = serde_json::to_value(&object).context("Failed to serialize resource")?;
+        let (group, version, api_kind) = kind.group_version_kind();
+        if let Some(map) = value.as_object_mut() {
+            map.entry("apiVersion").or_insert_with(|| {
+                serde_json::Value::String(if group.is_empty() {
+                    version.to_string()
+                } else {
+                    format!("{group}/{version}")
+                })
+            });
+            map.entry("kind")
+                .or_insert_with(|| serde_json::Value::String(api_kind.to_string()));
+        }
+        Self::resource_to_item(kind, value, name.to_string(), namespace.map(str::to_string))
+            .ok_or_else(|| anyhow!("Unable to decode {} {}", kind.display_name(), name))
+    }
+
+    /// Update one container image using a strategic merge patch so sibling
+    /// containers and fields are preserved. Supports server-side dry-run.
+    pub async fn patch_container_image(
+        &self,
+        kind: &ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+        container: &str,
+        image: &str,
+        dry_run: bool,
+    ) -> Result<()> {
+        let client = self.get_client().await?;
+        let ns = namespace.unwrap_or("default");
+        let body = crate::core::kv::image_patch_body(kind, container, image);
+        let params = if dry_run {
+            PatchParams::default().dry_run()
+        } else {
+            PatchParams::default()
+        };
+        let patch = Patch::Strategic(&body);
+        match kind {
+            ResourceKind::Pod => {
+                Api::<Pod>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::Deployment => {
+                Api::<Deployment>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::StatefulSet => {
+                Api::<StatefulSet>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::DaemonSet => {
+                Api::<DaemonSet>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::ReplicaSet => {
+                Api::<ReplicaSet>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::Job => {
+                Api::<Job>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            ResourceKind::CronJob => {
+                Api::<CronJob>::namespaced(client, ns)
+                    .patch(name, &params, &patch)
+                    .await?;
+            }
+            _ => {
+                return Err(anyhow!(
+                    "Image updates are not supported for {}",
+                    kind.display_name()
+                ))
+            }
+        }
+        Ok(())
+    }
+
+    /// Replace ConfigMap/Secret data keys with a JSON merge patch. Supports
+    /// server-side dry-run.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn patch_config_data(
+        &self,
+        kind: &ResourceKind,
+        name: &str,
+        namespace: Option<&str>,
+        is_secret: bool,
+        values: &std::collections::BTreeMap<String, String>,
+        removed_keys: &[String],
+        dry_run: bool,
+    ) -> Result<()> {
+        let client = self.get_client().await?;
+        let ns = namespace.unwrap_or("default");
+        let body = crate::core::kv::data_patch_body(is_secret, values, removed_keys);
+        let params = if dry_run {
+            PatchParams::default().dry_run()
+        } else {
+            PatchParams::default()
+        };
+        match (kind, is_secret) {
+            (ResourceKind::Secret, true) => {
+                Api::<Secret>::namespaced(client, ns)
+                    .patch(name, &params, &Patch::Merge(&body))
+                    .await?;
+            }
+            (ResourceKind::ConfigMap, false) => {
+                Api::<ConfigMap>::namespaced(client, ns)
+                    .patch(name, &params, &Patch::Merge(&body))
+                    .await?;
+            }
+            _ => {
+                return Err(anyhow!(
+                    "Key-value editing is only supported for ConfigMaps and Secrets"
+                ))
+            }
+        }
+        Ok(())
     }
 }
 

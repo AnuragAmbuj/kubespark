@@ -36,6 +36,7 @@
   <h1>Every feature, explained for everyone on the team.</h1>
   <p class="lead">This guide walks through every part of KubeSpark in plain language: what it does, when to use it, what makes it different, and what appears only when your cluster supports it. No Kubernetes background beyond the basics is assumed.</p>
   <div class="feature-jump">
+    <a href="#workflow">Everyday workflow upgrades</a>
     <a href="#dvr">Incident DVR</a>
     <a href="#finops">FinOps Cost Lens</a>
     <a href="#ai-gpu">GPU, inference and training</a>
@@ -48,6 +49,7 @@
 <a href="#resources">Resource browser and tables</a>
 <a href="#inspector">Inspector, YAML, logs and telemetry</a>
 <a href="#actions">Resource actions and everyday operations</a>
+<a href="#workflow">Tabs, navigation and workflow upgrades</a>
 <a href="#manifests">Manifest editor and API Catalog</a>
 <a href="#palette">Command palette, search and keyboard flow</a>
 <a href="#contexts">Contexts, namespaces and cloud clusters</a>
@@ -133,6 +135,21 @@
     </tbody>
   </table></div>
   <p class="callout">Every mutating action respects Read-only mode and Time-Travel Mode. New API mutations are also validated with a server-side dry-run where the endpoint supports it, and the confirmation shows a plain-language summary before anything changes.</p>
+</section>
+
+<section id="workflow">
+  <h2>Tabs, navigation and everyday workflow upgrades</h2>
+  <p>Daily Kubernetes work is mostly jumping between related objects, reading logs and making small corrections. These upgrades make that loop faster without leaving the keyboard.</p>
+  <div class="card-grid two-col">
+    <article class="card"><h3>Cmd/Ctrl+Click references and history</h3><p>The inspector lists every related resource it can see &mdash; owner references, ConfigMaps, Secrets, PVCs, Services, ServiceAccounts and more. Click a chip (or Cmd/Ctrl-click) to open it, then move back and forward with the tab-strip arrows or Cmd/Ctrl+[ and Cmd/Ctrl+].</p></article>
+    <article class="card"><h3>Tabs and split panes</h3><p>Open multiple workspace tabs with Cmd/Ctrl+T, close with Cmd/Ctrl+W, switch with Cmd/Ctrl+Shift+[ and ], and split the current view side by side with Cmd/Ctrl+\ to keep a second list, dashboard or log stream visible while you navigate.</p></article>
+    <article class="card"><h3>Upgraded log viewer</h3><p>Follow live or load the previous container's logs, parse JSON lines into level, timestamp, message and fields, filter by text or any JSON field, show Errors only, toggle timestamps and wrapping, and download every filtered line. The buffer stays bounded at 10,000 lines.</p></article>
+    <article class="card"><h3>Clean YAML and Copy as kubectl</h3><p>Copy or export clean manifests with status, managedFields, resourceVersion, uid, creationTimestamp, generation, last-applied annotations and server-assigned Service IPs removed. Copy ready-to-paste kubectl commands from the YAML tab, summary, logs and row context menu.</p></article>
+    <article class="card"><h3>Plain-English failure banners</h3><p>Authentication expiry, RBAC denials, missing resources, unreachable API servers, TLS problems, quota limits, CrashLoopBackOff, ImagePullBackOff, OOMKilled, scheduling failures and more become a short explanation with concrete next steps instead of a raw API string.</p></article>
+    <article class="card"><h3>Quick actions with a safety net</h3><p>Restart rollouts with a server-side dry run and confirmation, update a container image tag through a strategic merge patch, edit ConfigMap and Secret keys in a key-value editor (Secrets decode in memory and re-encode as base64), and force-delete with grace period 0 when a pod refuses to terminate.</p></article>
+    <article class="card"><h3>Global fuzzy resource jump</h3><p>Open the Command Palette to fuzzy-search every resource KubeSpark has cached in the current context alongside views, namespaces, contexts and actions. Exact substrings rank above loose subsequence matches.</p></article>
+    <article class="card"><h3>Painless kubeconfig and auth</h3><p>KubeSpark watches kubeconfig on disk and automatically reloads contexts and credentials when a provider rewrites it. Expired or soon-to-expire JWT and auth-provider tokens show a clear warning with Re-authenticate, and clusters and namespaces can be pinned from the context picker, namespace picker or palette.</p></article>
+  </div>
 </section>
 
 <section id="manifests">

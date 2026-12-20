@@ -6,8 +6,9 @@ use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
 use kubespark::{
-    DvrBack10, DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, OpenCommandPalette, Quit,
-    ToggleCommandPalette, ToggleCostLens, ToggleSettings,
+    CloseTab, DvrBack10, DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, NavigateBack,
+    NavigateForward, NewTab, NextTab, OpenCommandPalette, PrevTab, Quit, ToggleCommandPalette,
+    ToggleCostLens, ToggleSettings, ToggleSplit,
 };
 use std::sync::Arc;
 
@@ -73,6 +74,34 @@ fn main() {
                     ShowCompletions,
                     Some("Input && mode == editor"),
                 ),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-t", NewTab, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-w", CloseTab, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-shift-]", NextTab, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-shift-[", PrevTab, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-\\", ToggleSplit, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-[", NavigateBack, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-]", NavigateForward, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-t", NewTab, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-w", CloseTab, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-shift-]", NextTab, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-shift-[", PrevTab, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-\\", ToggleSplit, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-[", NavigateBack, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-]", NavigateForward, None),
             ]);
 
             let mut options = TitleBar::window_options();

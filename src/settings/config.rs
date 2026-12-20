@@ -302,6 +302,15 @@ pub struct KubernetesSettings {
 
     /// Run the GPU idle detector in the background even when not on the view.
     pub background_gpu_watcher: bool,
+
+    /// Watch kubeconfig on disk and reconnect when credentials change.
+    pub auto_reload_kubeconfig: bool,
+
+    /// Contexts pinned to the top of the cluster picker and palette.
+    pub pinned_contexts: Vec<String>,
+
+    /// Namespaces pinned to the sidebar and picker.
+    pub pinned_namespaces: Vec<String>,
 }
 
 impl Default for KubernetesSettings {
@@ -320,6 +329,9 @@ impl Default for KubernetesSettings {
             gpu_idle_threshold_pct: 5.0,
             gpu_idle_duration_minutes: 15,
             background_gpu_watcher: false,
+            auto_reload_kubeconfig: true,
+            pinned_contexts: Vec::new(),
+            pinned_namespaces: Vec::new(),
         }
     }
 }
@@ -430,6 +442,17 @@ mod tests {
         assert!(partial.auto_discover);
         assert_eq!(partial.refresh_seconds, 30);
         assert!(partial.prometheus_url.is_empty());
+    }
+
+    #[test]
+    fn kubeconfig_management_settings_default_and_migrate() {
+        let settings = KubernetesSettings::default();
+        assert!(settings.auto_reload_kubeconfig);
+        assert!(settings.pinned_contexts.is_empty());
+        assert!(settings.pinned_namespaces.is_empty());
+
+        let migrated: KubernetesSettings = serde_json::from_str("{}").unwrap();
+        assert!(migrated.auto_reload_kubeconfig);
     }
 
     #[test]

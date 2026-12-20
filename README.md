@@ -40,6 +40,18 @@ Bring CloudNativePG, Strimzi Kafka, Valkey and Redis, ArgoCD and Flux, KubeVirt 
 
 KubeSpark installs nothing in your cluster. There are no Helm charts, DaemonSets, operators or CRDs. It uses your kubeconfig, temporary localhost port-forwards and direct Kubernetes API calls. Read-only mode, dry-run validation, clear confirmations and a dedicated Time-Travel lock help prevent accidental changes, while your cluster data stays on your machine.
 
+## Everyday workflow upgrades
+
+- **Clickable references and history** &mdash; Cmd/Ctrl-click any related resource in the inspector to jump straight to it, then move back and forward with the tab-strip arrows or Cmd/Ctrl+[ and Cmd/Ctrl+].
+- **Tabs and split panes** &mdash; keep several views open in workspace tabs and split the current view side by side to compare resource lists, logs or overviews while you work.
+- **A real log viewer** &mdash; follow live logs or inspect the previous container, parse JSON logs with level badges and fields, filter by text or JSON fields, show errors only, toggle timestamps and wrapping, and download all filtered lines (10,000-line bounded buffer).
+- **Clean YAML and Copy as kubectl everywhere** &mdash; copy or export manifests without status, managed fields, resource versions or server-assigned Service IPs, and copy ready-to-paste kubectl commands from the inspector, YAML tab, logs, and row menu.
+- **Plain-English failure banners** &mdash; API errors and unhealthy Pods, Deployments and Nodes are translated into a clear cause and next steps, with Re-authenticate for expired credentials.
+- **Quick actions** &mdash; scale, restart (dry-run then confirm), update a container image tag, edit ConfigMap and Secret keys in a key-value editor, and force-delete with grace period 0.
+- **Global fuzzy resource jump** &mdash; open the Command Palette and fuzzy-search every resource KubeSpark has cached in the current context, alongside views, namespaces and contexts.
+- **Painless kubeconfig and auth** &mdash; KubeSpark watches kubeconfig, reloads contexts and credentials automatically, warns when tokens are expiring or expired, and remembers pinned clusters and namespaces.
+- **Keyboard shortcuts** &mdash; Cmd/Ctrl+T new tab, Cmd/Ctrl+W close tab, Cmd/Ctrl+Shift+[ and ] switch tabs, Cmd/Ctrl+\ split view, and Cmd/Ctrl+[ and ] back/forward.
+
 ## Essential features
 
 - **Cluster overview** with health gauges, usage trends, top pods and nodes, recent events and connected observability.

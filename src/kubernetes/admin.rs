@@ -222,7 +222,7 @@ impl KubeClient {
         }
     }
 
-    fn dynamic_api(
+    pub(crate) fn dynamic_api(
         client: Client,
         kind: &ResourceKind,
         namespace: Option<&str>,
