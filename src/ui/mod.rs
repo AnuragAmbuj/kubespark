@@ -6,6 +6,7 @@ pub mod icons;
 pub mod logs;
 pub mod resource_list;
 pub mod sidebar;
+pub mod sparkline;
 pub mod yaml_completion;
 pub mod yaml_schema;
 

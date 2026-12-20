@@ -1,4 +1,4 @@
-use crate::kubernetes::ResourceKind;
+use crate::kubernetes::{ClusterProvider, ContextInfo, ResourceKind};
 use crate::settings::AppearanceSettings;
 use crate::theme::{ThemeColors, ThemeExt};
 use crate::ui::components::TooltipExt;
@@ -19,7 +19,7 @@ impl Sidebar {
         active_view: &ActiveView,
         is_collapsed: bool,
         current_context: String,
-        available_contexts: Vec<String>,
+        available_contexts: Vec<ContextInfo>,
         show_context_menu: bool,
         connection_color: Rgba,
         connection_label: String,
@@ -29,6 +29,7 @@ impl Sidebar {
         on_open_catalog: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch_context: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
+        on_connect_cluster: impl Fn(&mut Window, &mut App) + 'static + Clone,
     ) -> impl IntoElement {
         let colors = settings.theme.colors();
         let show_icons = settings.show_sidebar_icons;
@@ -47,6 +48,7 @@ impl Sidebar {
                 connection_color,
                 on_toggle_context_menu,
                 on_switch_context,
+                on_connect_cluster,
                 glass_style,
                 &colors,
             ));
@@ -304,14 +306,19 @@ impl Sidebar {
     #[allow(clippy::too_many_arguments)]
     fn render_context_picker(
         current_context: String,
-        available_contexts: Vec<String>,
+        available_contexts: Vec<ContextInfo>,
         show_menu: bool,
         connection_color: Rgba,
         on_toggle: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_switch: impl Fn(String, &mut Window, &mut App) + 'static + Clone,
+        on_connect: impl Fn(&mut Window, &mut App) + 'static + Clone,
         glass_style: GlassStyle,
         colors: &ThemeColors,
     ) -> impl IntoElement {
+        let current_provider = available_contexts
+            .iter()
+            .find(|context| context.name == current_context)
+            .map(|context| context.provider);
         let mut container = div().flex().flex_col().gap_1().relative();
 
         container = container.child(
@@ -342,6 +349,15 @@ impl Sidebar {
                                 .rounded_full()
                                 .bg(connection_color),
                         )
+                        .when_some(current_provider, |el, provider| {
+                            el.child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(provider_badge_color(provider, colors))
+                                    .child(provider.short_label()),
+                            )
+                        })
                         .child(
                             div()
                                 .text_xs()
@@ -361,7 +377,7 @@ impl Sidebar {
                 )),
         );
 
-        if show_menu && !available_contexts.is_empty() {
+        if show_menu {
             let mut menu = div()
                 .flex()
                 .flex_col()
@@ -374,12 +390,14 @@ impl Sidebar {
                 .shadow_md();
 
             for ctx in available_contexts {
-                let is_current = ctx == current_context;
-                let ctx_name = ctx.clone();
+                let is_current = ctx.name == current_context;
+                let ctx_name = ctx.name.clone();
+                let provider = ctx.provider;
+                let tooltip = context_tooltip(&ctx);
                 let on_sw = on_switch.clone();
                 menu = menu.child(
                     div()
-                        .id(SharedString::from(format!("ctx-{}", ctx)))
+                        .id(SharedString::from(format!("ctx-{}", ctx.name)))
                         .flex()
                         .items_center()
                         .h(px(26.0))
@@ -398,9 +416,47 @@ impl Sidebar {
                             move |s| s.bg(hover_bg)
                         })
                         .on_click(move |_, win, app| on_sw(ctx_name.clone(), win, app))
-                        .child(ctx),
+                        .child(
+                            div()
+                                .w(px(35.0))
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(provider_badge_color(provider, colors))
+                                .child(provider.short_label()),
+                        )
+                        .child(div().flex_1().min_w_0().truncate().child(ctx.name.clone()))
+                        .tooltip_content(ctx.provider.display_name(), tooltip, colors),
                 );
             }
+            let on_connect = on_connect.clone();
+            menu = menu.child(
+                div()
+                    .mt_1()
+                    .pt_1()
+                    .border_t_1()
+                    .border_color(colors.border)
+                    .child(
+                        div()
+                            .id("context-connect-cluster")
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .h(px(28.0))
+                            .px_2()
+                            .rounded_md()
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(colors.accent)
+                            .cursor(CursorStyle::PointingHand)
+                            .hover({
+                                let hover = colors.bg_element_hover;
+                                move |s| s.bg(hover)
+                            })
+                            .on_click(move |_, win, app| on_connect(win, app))
+                            .child(icons::icon(icons::PLUS, 12.0, colors.accent))
+                            .child("Connect cluster…"),
+                    ),
+            );
             container = container.child(menu);
         }
 
@@ -574,6 +630,30 @@ impl Sidebar {
             ),
         ]
     }
+}
+
+fn provider_badge_color(provider: ClusterProvider, colors: &ThemeColors) -> Rgba {
+    match provider {
+        ClusterProvider::AwsEks => colors.status_warning,
+        ClusterProvider::GoogleGke => colors.status_info,
+        ClusterProvider::AzureAks => colors.accent,
+        ClusterProvider::DigitalOcean => colors.status_info,
+        ClusterProvider::OracleCloud => colors.destructive,
+        ClusterProvider::OtherCloud => colors.text_secondary,
+        ClusterProvider::Local => colors.status_ok,
+        ClusterProvider::Kubernetes => colors.text_muted,
+    }
+}
+
+fn context_tooltip(context: &ContextInfo) -> String {
+    let mut details = vec![context.provider.display_name().to_string()];
+    if !context.cluster.is_empty() && context.cluster != context.name {
+        details.push(format!("cluster {}", context.cluster));
+    }
+    if let Some(server) = &context.server {
+        details.push(server.clone());
+    }
+    details.join(" · ")
 }
 
 #[cfg(test)]

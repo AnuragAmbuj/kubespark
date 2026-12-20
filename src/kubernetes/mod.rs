@@ -1,8 +1,11 @@
 pub mod admin;
 pub mod client;
+pub mod cloud;
+pub mod provider;
 pub mod resources;
 
 pub use client::KubeClient;
+pub use provider::{ClusterProvider, ContextInfo};
 
 use serde::{Deserialize, Serialize};
 

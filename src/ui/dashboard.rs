@@ -1684,6 +1684,7 @@ mod tests {
             namespace: namespace.to_string(),
             cpu_millicores: cpu,
             memory_bytes: memory,
+            ..Default::default()
         }
     }
 

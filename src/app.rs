@@ -10,9 +10,12 @@ use std::sync::Arc;
 use crate::kubernetes::admin::{
     ApiType, DrainReport, DynamicSummary, ExecOutput, NodeMetric, PodMetric, PortForwardSession,
 };
+use crate::kubernetes::cloud::{
+    self, CloudCluster, CloudImportRequest, CloudListOptions, CloudProvider,
+};
 use crate::kubernetes::{
     cluster_event_from_item, event_age_ms, event_timestamp_ms, sort_event_items, ClusterEvent,
-    ClusterOverview, KubeClient, ResourceItem, ResourceKind,
+    ClusterOverview, ContextInfo, KubeClient, ResourceItem, ResourceKind,
 };
 use crate::observability::ObservabilitySnapshot;
 use crate::settings::manager::SettingsManager;
@@ -22,6 +25,9 @@ use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
 use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
 use crate::ui::dashboard::{UsageSample, MAX_USAGE_SAMPLES};
 use crate::ui::detail_view::AdminAction;
+use crate::ui::resource_list::{
+    push_row_sample, NodeRowMetrics, PodRowMetrics, ResourceRowMetrics, RowSample,
+};
 use crate::ui::{
     icons, ActiveView, DashboardView, DetailView, GlassStyle, InspectorTab, LogView,
     ResourceListView, Sidebar,
@@ -55,7 +61,7 @@ pub struct KubeSparkApp {
     show_detail: bool,
     settings_manager: Arc<SettingsManager>,
     show_settings: bool,
-    available_contexts: Vec<String>,
+    available_contexts: Vec<ContextInfo>,
     available_namespaces: Vec<String>,
     current_context: String,
     show_context_menu: bool,
@@ -77,10 +83,18 @@ pub struct KubeSparkApp {
     port_input: Entity<InputState>,
     catalog_input: Entity<InputState>,
     palette_input: Entity<InputState>,
+    settings_kubeconfig_input: Entity<InputState>,
+    cloud_cluster_input: Entity<InputState>,
+    cloud_region_input: Entity<InputState>,
+    cloud_profile_input: Entity<InputState>,
+    cloud_project_input: Entity<InputState>,
+    cloud_resource_group_input: Entity<InputState>,
     pending_filter_clear: bool,
     _subscriptions: Vec<Subscription>,
     pod_metrics: Vec<PodMetric>,
     node_metrics: Vec<NodeMetric>,
+    pod_metric_history: std::collections::HashMap<String, Vec<RowSample>>,
+    node_metric_history: std::collections::HashMap<String, Vec<RowSample>>,
     usage_history: Vec<UsageSample>,
     port_forwards: Vec<PortForwardSession>,
     observability: ObservabilitySnapshot,
@@ -106,6 +120,7 @@ enum Overlay {
     Namespace(NamespacePicker),
     Catalog(CatalogBrowser),
     Palette(CommandPalette),
+    CloudConnect(CloudConnect),
 }
 
 impl Overlay {
@@ -120,6 +135,7 @@ impl Overlay {
             Overlay::Namespace(editor) => Some(editor.id),
             Overlay::Catalog(editor) => Some(editor.id),
             Overlay::Palette(editor) => Some(editor.id),
+            Overlay::CloudConnect(editor) => Some(editor.id),
         }
     }
 }
@@ -223,6 +239,7 @@ enum PaletteAction {
     Settings,
     Namespace(Option<String>),
     Context(String),
+    CloudConnect,
 }
 
 struct PaletteEntry {
@@ -279,6 +296,17 @@ struct NamespacePicker {
     namespaces: Vec<String>,
 }
 
+struct CloudConnect {
+    id: u64,
+    provider: CloudProvider,
+    clusters: Vec<CloudCluster>,
+    is_loading: bool,
+    is_busy: bool,
+    error: Option<String>,
+    message: Option<String>,
+    selected_cluster: Option<String>,
+}
+
 struct ConfirmDialog {
     id: u64,
     focus: FocusHandle,
@@ -301,6 +329,12 @@ impl KubeSparkApp {
 
         info!("Initializing KubeSparkApp");
 
+        // Settings determine which kubeconfig and context to use from startup.
+        let settings_manager = Arc::new(SettingsManager::new());
+        let startup_settings = settings_manager.get_settings();
+        let startup_kubeconfig_path = startup_settings.kubernetes.kubeconfig_path.clone();
+        let startup_context = startup_settings.kubernetes.context.clone();
+        let startup_kubeconfig_for_input = startup_kubeconfig_path.clone();
         // Spawn initialization task
         let client_clone = kube_client.clone();
         let mut cx_async = cx.to_async();
@@ -308,14 +342,17 @@ impl KubeSparkApp {
 
         tokio::spawn(async move {
             let mut err_msg: Option<String> = None;
-            let contexts = match KubeClient::list_contexts().await {
+            let kubeconfig_path = (!startup_kubeconfig_path.trim().is_empty())
+                .then_some(startup_kubeconfig_path.as_str());
+            let contexts = match KubeClient::list_context_infos(kubeconfig_path).await {
                 Ok(c) => c,
                 Err(e) => {
                     err_msg = Some(format!("Kubeconfig error: {}", e));
                     Vec::new()
                 }
             };
-            let current = match KubeClient::get_current_context().await {
+            let current = match KubeClient::get_current_context_with_path(kubeconfig_path).await {
+                Ok(_) if !startup_context.trim().is_empty() => startup_context.clone(),
                 Ok(c) => c,
                 Err(e) => {
                     if err_msg.is_none() {
@@ -324,7 +361,15 @@ impl KubeSparkApp {
                     "No Context".to_string()
                 }
             };
-            if let Err(e) = client_clone.connect().await {
+            let connect_result = if !startup_context.trim().is_empty() {
+                client_clone
+                    .connect_with_context_and_path(&startup_context, kubeconfig_path)
+                    .await
+            } else {
+                client_clone.connect_with_path(kubeconfig_path).await
+            };
+            let contexts_after_connect = KubeClient::list_context_infos(kubeconfig_path).await.ok();
+            if let Err(e) = connect_result {
                 if err_msg.is_none() {
                     err_msg = Some(format!("Cluster connection failed: {}", e));
                 }
@@ -343,6 +388,7 @@ impl KubeSparkApp {
             };
             let _ = tx.send((
                 contexts,
+                contexts_after_connect,
                 current,
                 namespaces,
                 overview,
@@ -353,14 +399,21 @@ impl KubeSparkApp {
 
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                if let Ok((contexts, current, namespaces, overview, err_msg, overview_error)) =
-                    rx.await
+                if let Ok((
+                    contexts,
+                    contexts_after_connect,
+                    current,
+                    namespaces,
+                    overview,
+                    err_msg,
+                    overview_error,
+                )) = rx.await
                 {
                     let _ = this.update(&mut cx_async, |app, cx| {
                         if app.context_generation != 0 {
                             return;
                         }
-                        app.available_contexts = contexts;
+                        app.available_contexts = contexts_after_connect.unwrap_or(contexts);
                         app.available_namespaces = namespaces;
                         app.current_context = current;
                         app.overview = overview;
@@ -415,7 +468,6 @@ impl KubeSparkApp {
         });
 
         // 6. Return Initial State
-        let settings_manager = Arc::new(SettingsManager::new());
         let initial_appearance = settings_manager.get_settings().appearance;
         sync_component_theme(initial_appearance.theme, &mut *cx);
         let is_sidebar_collapsed = initial_appearance.sidebar_collapsed;
@@ -454,6 +506,21 @@ impl KubeSparkApp {
         let palette_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Search resources, namespaces and contexts")
         });
+        let settings_kubeconfig_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Default kubeconfig"));
+        settings_kubeconfig_input.update(cx, |state, cx| {
+            state.set_value(startup_kubeconfig_for_input.clone(), window, cx);
+        });
+        let cloud_cluster_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Cluster name"));
+        let cloud_region_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Region / location"));
+        let cloud_profile_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("AWS profile (optional)"));
+        let cloud_project_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Google Cloud project (optional)"));
+        let cloud_resource_group_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Azure resource group"));
 
         let filter_subscription = cx.subscribe(&filter, |_this, _input, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -512,6 +579,27 @@ impl KubeSparkApp {
                 _ => {}
             },
         );
+        let kubeconfig_subscription = cx.subscribe(
+            &settings_kubeconfig_input,
+            |this, input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let path = input.read(cx).value().trim().to_string();
+                    if this
+                        .settings_manager
+                        .get_settings()
+                        .kubernetes
+                        .kubeconfig_path
+                        != path
+                    {
+                        let saved = path.clone();
+                        let _ = this.settings_manager.update_settings(move |settings| {
+                            settings.kubernetes.kubeconfig_path = saved;
+                        });
+                    }
+                    cx.notify();
+                }
+            },
+        );
 
         Self {
             kube_client,
@@ -554,6 +642,12 @@ impl KubeSparkApp {
             port_input,
             catalog_input,
             palette_input,
+            settings_kubeconfig_input,
+            cloud_cluster_input,
+            cloud_region_input,
+            cloud_profile_input,
+            cloud_project_input,
+            cloud_resource_group_input,
             pending_filter_clear: false,
             _subscriptions: vec![
                 resizable_subscription,
@@ -564,9 +658,12 @@ impl KubeSparkApp {
                 port_subscription,
                 catalog_subscription,
                 palette_subscription,
+                kubeconfig_subscription,
             ],
             pod_metrics: Vec::new(),
             node_metrics: Vec::new(),
+            pod_metric_history: std::collections::HashMap::new(),
+            node_metric_history: std::collections::HashMap::new(),
             usage_history: Vec::new(),
             port_forwards: Vec::new(),
             observability: ObservabilitySnapshot::default(),
@@ -652,6 +749,10 @@ impl KubeSparkApp {
         self.resources.clear();
         self.overview = None;
         self.usage_history.clear();
+        self.pod_metrics.clear();
+        self.node_metrics.clear();
+        self.pod_metric_history.clear();
+        self.node_metric_history.clear();
         if matches!(self.active_view, ActiveView::Logs(_)) {
             self.active_view = ActiveView::Dashboard;
         }
@@ -667,20 +768,32 @@ impl KubeSparkApp {
         self.is_dashboard_loading = matches!(self.active_view, ActiveView::Dashboard);
 
         let client = self.kube_client.clone();
+        let settings = self.settings_manager.get_settings().kubernetes;
+        let kubeconfig_path = (!settings.kubeconfig_path.trim().is_empty())
+            .then_some(settings.kubeconfig_path.clone());
         let mut cx_async = cx.to_async();
         cx.notify();
 
         cx.spawn(
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
-                match client.connect_with_context(&ctx_name).await {
+                match client
+                    .connect_with_context_and_path(&ctx_name, kubeconfig_path.as_deref())
+                    .await
+                {
                     Ok(_) => {
                         let namespaces = client.list_namespaces().await;
+                        let contexts = KubeClient::list_context_infos(kubeconfig_path.as_deref())
+                            .await
+                            .ok();
                         let connected_context = ctx_name.clone();
                         let _ = this.update(&mut cx_async, |app, cx| {
                             if app.context_generation != generation {
                                 return;
                             }
                             app.current_context = connected_context.clone();
+                            if let Some(contexts) = contexts {
+                                app.available_contexts = contexts;
+                            }
                             app.connection_status = ConnectionStatus::Connected;
                             match namespaces {
                                 Ok(namespaces) => {
@@ -981,6 +1094,8 @@ impl KubeSparkApp {
         let namespace = self.selected_namespace.clone();
         let client = self.kube_client.clone();
         let weak = cx.entity().downgrade();
+        let is_metrics_kind = matches!(kind, ResourceKind::Pod | ResourceKind::Node);
+        let is_pod = kind == ResourceKind::Pod;
 
         let handle = cx.spawn(async move |_this, cx| {
             use futures::StreamExt;
@@ -1024,6 +1139,56 @@ impl KubeSparkApp {
         });
 
         self.watch_streams.push(handle);
+
+        if is_metrics_kind {
+            let generation = self.context_generation;
+            let client = self.kube_client.clone();
+            let settings = self.settings_manager.clone();
+            let namespace = self.selected_namespace.clone();
+            let weak = cx.entity().downgrade();
+            let handle = cx.spawn(async move |_this, cx| loop {
+                if is_pod {
+                    if let Ok(metrics) = client.top_pods(namespace.as_deref()).await {
+                        let still_current = weak
+                            .update(cx, |app, cx| {
+                                if app.context_generation != generation {
+                                    return false;
+                                }
+                                app.record_row_samples(&metrics, &[]);
+                                app.pod_metrics = metrics;
+                                cx.notify();
+                                true
+                            })
+                            .unwrap_or(false);
+                        if !still_current {
+                            break;
+                        }
+                    }
+                } else if let Ok(metrics) = client.top_nodes().await {
+                    let still_current = weak
+                        .update(cx, |app, cx| {
+                            if app.context_generation != generation {
+                                return false;
+                            }
+                            app.record_row_samples(&[], &metrics);
+                            app.node_metrics = metrics;
+                            cx.notify();
+                            true
+                        })
+                        .unwrap_or(false);
+                    if !still_current {
+                        break;
+                    }
+                }
+                let interval = settings
+                    .get_settings()
+                    .kubernetes
+                    .auto_refresh_interval
+                    .max(5);
+                tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
+            });
+            self.watch_streams.push(handle);
+        }
     }
 
     fn start_overview_watcher(&mut self, cx: &mut Context<Self>) {
@@ -1053,6 +1218,7 @@ impl KubeSparkApp {
                         return false;
                     }
                     app.overview = Some(overview);
+                    app.record_row_samples(&pod_metrics, &node_metrics);
                     app.pod_metrics = pod_metrics;
                     app.node_metrics = node_metrics;
                     app.record_usage_sample();
@@ -1184,6 +1350,72 @@ impl KubeSparkApp {
         }
     }
 
+    fn record_row_samples(&mut self, pods: &[PodMetric], nodes: &[NodeMetric]) {
+        for metric in pods {
+            let history = self.pod_metric_history.entry(metric.key()).or_default();
+            push_row_sample(
+                history,
+                RowSample {
+                    cpu_millicores: metric.cpu_millicores,
+                    memory_bytes: metric.memory_bytes,
+                },
+            );
+        }
+        for metric in nodes {
+            let history = self
+                .node_metric_history
+                .entry(metric.name.clone())
+                .or_default();
+            push_row_sample(
+                history,
+                RowSample {
+                    cpu_millicores: metric.cpu_millicores,
+                    memory_bytes: metric.memory_bytes,
+                },
+            );
+        }
+    }
+
+    fn resource_row_metrics(&self) -> ResourceRowMetrics {
+        let show = self.settings_manager.get_settings().kubernetes.show_metrics;
+        let pods = self
+            .pod_metrics
+            .iter()
+            .map(|metric| {
+                let key = metric.key();
+                (
+                    key.clone(),
+                    PodRowMetrics {
+                        metric: metric.clone(),
+                        history: self
+                            .pod_metric_history
+                            .get(&key)
+                            .cloned()
+                            .unwrap_or_default(),
+                    },
+                )
+            })
+            .collect();
+        let nodes = self
+            .node_metrics
+            .iter()
+            .map(|metric| {
+                (
+                    metric.name.clone(),
+                    NodeRowMetrics {
+                        metric: metric.clone(),
+                        history: self
+                            .node_metric_history
+                            .get(&metric.name)
+                            .cloned()
+                            .unwrap_or_default(),
+                    },
+                )
+            })
+            .collect();
+        ResourceRowMetrics { show, pods, nodes }
+    }
+
     pub fn refresh_dashboard(&mut self, cx: &mut Context<Self>) {
         self.dashboard_request_id = self.dashboard_request_id.wrapping_add(1);
         let request_id = self.dashboard_request_id;
@@ -1206,6 +1438,7 @@ impl KubeSparkApp {
                                 return;
                             }
                             app.overview = Some(overview);
+                            app.record_row_samples(&pod_metrics, &node_metrics);
                             app.pod_metrics = pod_metrics;
                             app.node_metrics = node_metrics;
                             app.record_usage_sample();
@@ -1577,8 +1810,238 @@ impl KubeSparkApp {
         cx.notify();
     }
 
+    fn open_cloud_connect(&mut self, cx: &mut Context<Self>) {
+        let id = self.next_overlay_id();
+        self.show_context_menu = false;
+        self.overlay = Overlay::CloudConnect(CloudConnect {
+            id,
+            provider: CloudProvider::AwsEks,
+            clusters: Vec::new(),
+            is_loading: false,
+            is_busy: false,
+            error: None,
+            message: None,
+            selected_cluster: None,
+        });
+        cx.notify();
+    }
+
+    fn connect_from_kubeconfig(&mut self, cx: &mut Context<Self>) {
+        let path = self
+            .settings_kubeconfig_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if path.is_empty() {
+            if let Overlay::CloudConnect(dialog) = &mut self.overlay {
+                dialog.error = Some("Enter a kubeconfig file path first".to_string());
+            }
+            cx.notify();
+            return;
+        }
+        if let Overlay::CloudConnect(dialog) = &mut self.overlay {
+            dialog.is_busy = true;
+            dialog.error = None;
+            dialog.message = None;
+        }
+        let settings_manager = self.settings_manager.clone();
+        let client = self.kube_client.clone();
+        let path_for_task = path.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let path_option = Some(path_for_task.as_str());
+                let result = async {
+                    let context = KubeClient::get_current_context_with_path(path_option).await?;
+                    client
+                        .connect_with_context_and_path(&context, path_option)
+                        .await?;
+                    let contexts = KubeClient::list_context_infos(path_option).await?;
+                    let namespaces = client.list_namespaces().await.unwrap_or_default();
+                    Ok::<_, anyhow::Error>((context, contexts, namespaces))
+                }
+                .await;
+                let _ = this.update(&mut cx_async, |app, cx| match result {
+                    Ok((context, contexts, namespaces)) => {
+                        settings_manager
+                            .update_settings(move |settings| {
+                                settings.kubernetes.kubeconfig_path = path;
+                            })
+                            .ok();
+                        app.available_contexts = contexts;
+                        app.available_namespaces = namespaces;
+                        app.selected_namespace = None;
+                        app.close_overlay();
+                        app.switch_context(context, cx);
+                    }
+                    Err(error) => {
+                        if let Overlay::CloudConnect(dialog) = &mut app.overlay {
+                            dialog.is_busy = false;
+                            dialog.error = Some(format!("Failed to load kubeconfig: {error:#}"));
+                        }
+                        cx.notify();
+                    }
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn load_cloud_clusters(&mut self, cx: &mut Context<Self>) {
+        let (provider, options) = {
+            let Overlay::CloudConnect(dialog) = &mut self.overlay else {
+                return;
+            };
+            dialog.is_loading = true;
+            dialog.error = None;
+            dialog.message = None;
+            (
+                dialog.provider,
+                CloudListOptions {
+                    region: self.cloud_region_input.read(cx).value().to_string(),
+                    profile: self.cloud_profile_input.read(cx).value().to_string(),
+                    project: self.cloud_project_input.read(cx).value().to_string(),
+                },
+            )
+        };
+        let mut cx_async = cx.to_async();
+        cx.notify();
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = cloud::list_clusters(provider, &options).await;
+                let _ = this.update(&mut cx_async, |app, cx| {
+                    if let Overlay::CloudConnect(dialog) = &mut app.overlay {
+                        dialog.is_loading = false;
+                        match result {
+                            Ok(clusters) => {
+                                dialog.error = None;
+                                dialog.message =
+                                    Some(format!("{} clusters available", clusters.len()));
+                                dialog.clusters = clusters;
+                                if dialog.selected_cluster.as_ref().is_some_and(|selected| {
+                                    !dialog
+                                        .clusters
+                                        .iter()
+                                        .any(|cluster| &cluster.name == selected)
+                                }) {
+                                    dialog.selected_cluster = None;
+                                }
+                            }
+                            Err(error) => {
+                                dialog.error = Some(format!("{error:#}"));
+                                dialog.clusters.clear();
+                            }
+                        }
+                    }
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn import_cloud_cluster(&mut self, cx: &mut Context<Self>) {
+        let (provider, selected_cluster) = match &mut self.overlay {
+            Overlay::CloudConnect(dialog) if !dialog.is_busy => {
+                let selected = dialog.selected_cluster.clone();
+                if selected.is_none() {
+                    dialog.error = Some("Select a cluster to connect".to_string());
+                    cx.notify();
+                    return;
+                }
+                dialog.is_busy = true;
+                dialog.error = None;
+                (dialog.provider, selected.unwrap())
+            }
+            _ => return,
+        };
+        let settings = self.settings_manager.get_settings().kubernetes;
+        let kubeconfig_path =
+            (!settings.kubeconfig_path.trim().is_empty()).then_some(settings.kubeconfig_path);
+        let request = CloudImportRequest {
+            provider,
+            cluster: selected_cluster,
+            region: self.cloud_region_input.read(cx).value().to_string(),
+            profile: self.cloud_profile_input.read(cx).value().to_string(),
+            project: self.cloud_project_input.read(cx).value().to_string(),
+            resource_group: self.cloud_resource_group_input.read(cx).value().to_string(),
+        };
+        let client = self.kube_client.clone();
+        let mut cx_async = cx.to_async();
+        cx.notify();
+        cx.spawn(
+            move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
+                let result = cloud::import_cluster(&request, kubeconfig_path.as_deref()).await;
+                match result {
+                    Ok(outcome) => {
+                        let context_name = outcome.context_name;
+                        match client
+                            .connect_with_context_and_path(
+                                &context_name,
+                                kubeconfig_path.as_deref(),
+                            )
+                            .await
+                        {
+                            Ok(()) => {
+                                let contexts =
+                                    KubeClient::list_context_infos(kubeconfig_path.as_deref())
+                                        .await
+                                        .ok();
+                                let namespaces = client.list_namespaces().await.unwrap_or_default();
+                                let _ = this.update(&mut cx_async, |app, cx| {
+                                    if let Some(contexts) = contexts {
+                                        app.available_contexts = contexts;
+                                    }
+                                    app.current_context = context_name.clone();
+                                    app.available_namespaces = namespaces;
+                                    app.selected_namespace = None;
+                                    let saved_context = context_name.clone();
+                                    app.settings_manager
+                                        .update_settings(move |settings| {
+                                            settings.kubernetes.context = saved_context;
+                                        })
+                                        .ok();
+                                    app.close_overlay();
+                                    app.switch_context(context_name, cx);
+                                    cx.notify();
+                                });
+                            }
+                            Err(error) => {
+                                let _ = this.update(&mut cx_async, |app, cx| {
+                                    if let Overlay::CloudConnect(dialog) = &mut app.overlay {
+                                        dialog.is_busy = false;
+                                        dialog.error = Some(format!(
+                                            "Imported kubeconfig, but connection failed: {error:#}"
+                                        ));
+                                    }
+                                    cx.notify();
+                                });
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        let _ = this.update(&mut cx_async, |app, cx| {
+                            if let Overlay::CloudConnect(dialog) = &mut app.overlay {
+                                dialog.is_busy = false;
+                                dialog.error = Some(format!("{error:#}"));
+                            }
+                            cx.notify();
+                        });
+                    }
+                }
+            },
+        )
+        .detach();
+    }
+
     fn select_namespace(&mut self, namespace: Option<String>, cx: &mut Context<Self>) {
         self.selected_namespace = namespace;
+        self.pod_metrics.clear();
+        self.node_metrics.clear();
+        self.pod_metric_history.clear();
+        self.node_metric_history.clear();
         self.close_overlay();
         self.stop_watchers();
         self.refresh(cx);
@@ -1717,7 +2180,11 @@ impl KubeSparkApp {
             Overlay::Exec(_) => self.submit_exec(cx),
             Overlay::PortForward(_) => self.submit_port_forward(cx),
             Overlay::Confirm(_) => self.submit_confirm(cx),
-            Overlay::Namespace(_) | Overlay::Catalog(_) | Overlay::Palette(_) | Overlay::None => {}
+            Overlay::Namespace(_)
+            | Overlay::Catalog(_)
+            | Overlay::Palette(_)
+            | Overlay::CloudConnect(_)
+            | Overlay::None => {}
         }
     }
 
@@ -2357,6 +2824,12 @@ impl KubeSparkApp {
             "settings preferences appearance fonts",
             PaletteAction::Settings,
         ));
+        entries.push(PaletteEntry::new(
+            "Connect Cluster…".to_string(),
+            "Cloud",
+            "connect cluster cloud aws eks gke aks kubeconfig import",
+            PaletteAction::CloudConnect,
+        ));
 
         entries.push(PaletteEntry::new(
             "All Namespaces".to_string(),
@@ -2374,14 +2847,18 @@ impl KubeSparkApp {
         }
 
         for context in &self.available_contexts {
-            if context == &self.current_context {
+            if context.name == self.current_context {
                 continue;
             }
             entries.push(PaletteEntry::new(
-                context.clone(),
-                "Switch context",
-                format!("context cluster {context}"),
-                PaletteAction::Context(context.clone()),
+                context.name.clone(),
+                context.provider.short_label(),
+                format!(
+                    "context cluster {} {}",
+                    context.name,
+                    context.provider.display_name()
+                ),
+                PaletteAction::Context(context.name.clone()),
             ));
         }
 
@@ -2428,6 +2905,7 @@ impl KubeSparkApp {
             PaletteAction::Settings => self.show_settings = true,
             PaletteAction::Namespace(namespace) => self.select_namespace(namespace, cx),
             PaletteAction::Context(context) => self.switch_context(context, cx),
+            PaletteAction::CloudConnect => self.open_cloud_connect(cx),
         }
         cx.notify();
     }
@@ -2668,7 +3146,7 @@ impl KubeSparkApp {
                                 let hover = colors.bg_element_hover;
                                 move |style| style.bg(hover)
                             })
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_click(cx.listener(move |this, _, _window, cx| {
                                 if let Overlay::Exec(editor) = &mut this.overlay {
                                     editor.container = Some(selected_name.clone());
                                 }
@@ -3455,6 +3933,278 @@ impl KubeSparkApp {
                     }),
                 ))
             }
+            Overlay::CloudConnect(dialog) => {
+                let provider = dialog.provider;
+                let mut body = div().flex().flex_col().gap_2().w_full();
+                let mut provider_row = div().flex().items_center().gap_2();
+                for option in CloudProvider::all() {
+                    let selected = option == provider;
+                    provider_row = provider_row.child(
+                        div()
+                            .id(SharedString::from(format!("cloud-provider-{:?}", option)))
+                            .px_2p5()
+                            .py_1p5()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if selected {
+                                colors.accent
+                            } else {
+                                colors.border
+                            })
+                            .bg(if selected {
+                                colors.accent_subtle
+                            } else {
+                                colors.bg_app
+                            })
+                            .text_xs()
+                            .text_color(if selected {
+                                colors.text_primary
+                            } else {
+                                colors.text_secondary
+                            })
+                            .cursor(CursorStyle::PointingHand)
+                            .on_click(cx.listener(move |this, _, _window, cx| {
+                                if let Overlay::CloudConnect(dialog) = &mut this.overlay {
+                                    dialog.provider = option;
+                                    dialog.clusters.clear();
+                                    dialog.selected_cluster = None;
+                                    dialog.error = None;
+                                    dialog.message = None;
+                                }
+                                cx.notify();
+                            }))
+                            .child(option.label()),
+                    );
+                }
+                body = body.child(provider_row);
+                if provider == CloudProvider::AwsEks || provider == CloudProvider::Gke {
+                    body = body.child(
+                        Input::new(&self.cloud_region_input)
+                            .id("cloud-region")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    );
+                }
+                if provider == CloudProvider::AwsEks {
+                    body = body.child(
+                        Input::new(&self.cloud_profile_input)
+                            .id("cloud-profile")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    );
+                }
+                if provider == CloudProvider::Gke {
+                    body = body.child(
+                        Input::new(&self.cloud_project_input)
+                            .id("cloud-project")
+                            .h(px(34.0))
+                            .w_full()
+                            .bg(colors.bg_app)
+                            .text_color(colors.text_primary)
+                            .border_color(colors.border),
+                    );
+                }
+                if provider == CloudProvider::Aks {
+                    body = body
+                        .child(
+                            Input::new(&self.cloud_resource_group_input)
+                                .id("cloud-resource-group")
+                                .h(px(34.0))
+                                .w_full()
+                                .bg(colors.bg_app)
+                                .text_color(colors.text_primary)
+                                .border_color(colors.border),
+                        )
+                        .child(div().text_xs().text_color(colors.text_muted).child(
+                            "AKS clusters are listed using your current Azure subscription.",
+                        ));
+                }
+                let cluster_input = div().flex().items_center().gap_2().child(
+                    Input::new(&self.cloud_cluster_input)
+                        .id("cloud-cluster-name")
+                        .h(px(34.0))
+                        .w_full()
+                        .bg(colors.bg_app)
+                        .text_color(colors.text_primary)
+                        .border_color(colors.border),
+                );
+                body = body.child(cluster_input).child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_muted)
+                                .child("Choose a listed cluster or enter its exact name."),
+                        )
+                        .child(ui_secondary_button(
+                            "cloud-list-clusters",
+                            if dialog.is_loading {
+                                "Listing…"
+                            } else {
+                                "List clusters"
+                            },
+                            colors,
+                            cx.listener(|this, _, _, cx| this.load_cloud_clusters(cx)),
+                        )),
+                );
+                if !dialog.clusters.is_empty() {
+                    let selected_cluster = dialog.selected_cluster.clone();
+                    let rows: Vec<AnyElement> = dialog
+                        .clusters
+                        .iter()
+                        .enumerate()
+                        .map(|(index, cluster)| {
+                            let name = cluster.name.clone();
+                            let is_selected = selected_cluster.as_deref() == Some(name.as_str());
+                            div()
+                                .id(SharedString::from(format!("cloud-cluster-{index}")))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .px_2p5()
+                                .py_2()
+                                .rounded_md()
+                                .cursor(CursorStyle::PointingHand)
+                                .when(is_selected, |el| el.bg(colors.accent_subtle))
+                                .when(!is_selected, |el| {
+                                    let hover = colors.bg_element_hover;
+                                    el.hover(move |s| s.bg(hover))
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    if let Overlay::CloudConnect(dialog) = &mut this.overlay {
+                                        dialog.selected_cluster = Some(name.clone());
+                                        let input = this.cloud_cluster_input.clone();
+                                        input.update(cx, |state, cx| {
+                                            state.set_value(name.clone(), window, cx)
+                                        });
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_0p5()
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(colors.text_primary)
+                                                .child(cluster.name.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(colors.text_muted)
+                                                .child(cluster.detail()),
+                                        ),
+                                )
+                                .child(if is_selected { "✓" } else { "" })
+                                .into_any_element()
+                        })
+                        .collect();
+                    body = body.child(
+                        div()
+                            .id("cloud-cluster-list")
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .max_h(px(180.0))
+                            .overflow_y_scroll()
+                            .children(rows),
+                    );
+                }
+                body = body.child(
+                    div()
+                        .mt_2()
+                        .pt_2p5()
+                        .border_t_1()
+                        .border_color(colors.border)
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_secondary)
+                                .child("Or connect an existing kubeconfig (local, other cloud, or custom path)"),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    Input::new(&self.settings_kubeconfig_input)
+                                        .id("cloud-kubeconfig-path")
+                                        .h(px(34.0))
+                                        .w_full()
+                                        .bg(colors.bg_app)
+                                        .text_color(colors.text_primary)
+                                        .border_color(colors.border),
+                                )
+                                .child(ui_secondary_button(
+                                    "cloud-use-kubeconfig",
+                                    "Use kubeconfig",
+                                    colors,
+                                    cx.listener(|this, _, _, cx| this.connect_from_kubeconfig(cx)),
+                                )),
+                        ),
+                );
+                let cli_note = format!("Requires {} installed, authenticated, and available in PATH. Kubeconfig paths support ~ expansion; leave empty to use KUBECONFIG or ~/.kube/config.", provider.cli_label());
+                body = body.child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .child(cli_note),
+                );
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .w_full()
+                    .child(ui_secondary_button(
+                        "cloud-connect-cancel",
+                        "Cancel",
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(ui_button(
+                        "cloud-connect-import",
+                        if dialog.is_busy {
+                            "Connecting…"
+                        } else {
+                            "Connect"
+                        },
+                        ButtonVariant::Primary,
+                        colors,
+                        cx.listener(|this, _, _, cx| this.import_cloud_cluster(cx)),
+                    ));
+                let status = overlay_status(dialog.message.as_deref(), dialog.error.as_deref());
+                Some(self.modal_shell(
+                    "Connect Cluster".to_string(),
+                    "Add a cloud cluster to kubeconfig, then connect with its native exec credential plugin.".to_string(),
+                    560.0,
+                    None,
+                    colors,
+                    status,
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| { this.close_overlay(); cx.notify(); }),
+                ))
+            }
             Overlay::Confirm(dialog) => {
                 let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" {
@@ -3569,6 +4319,25 @@ impl KubeSparkApp {
                     state.set_value("", window, cx);
                     state.focus(window, cx);
                 });
+            }
+            Overlay::CloudConnect(dialog) => {
+                let provider = dialog.provider;
+                self.cloud_cluster_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                self.cloud_region_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                self.cloud_profile_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                self.cloud_project_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                self.cloud_resource_group_input
+                    .update(cx, |state, cx| state.set_value("", window, cx));
+                let input = match provider {
+                    CloudProvider::AwsEks => self.cloud_region_input.clone(),
+                    CloudProvider::Gke => self.cloud_project_input.clone(),
+                    CloudProvider::Aks => self.cloud_resource_group_input.clone(),
+                };
+                input.update(cx, |state, cx| state.focus(window, cx));
             }
             Overlay::Namespace(picker) => {
                 window.focus(&picker.focus, cx);
@@ -4180,6 +4949,7 @@ impl Render for KubeSparkApp {
                 let weak = cx.entity().downgrade();
                 let weak_catalog = weak.clone();
                 let weak_ctx_menu = weak.clone();
+                let weak_cloud_connect = weak.clone();
                 let weak_switch = weak.clone();
 
                 let connection_label = match &self.connection_status {
@@ -4240,6 +5010,11 @@ impl Render for KubeSparkApp {
                             this.switch_context(ctx, cx);
                             this.show_context_menu = false;
                             cx.notify();
+                        });
+                    },
+                    move |_win, cx| {
+                        let _ = weak_cloud_connect.update(cx, |this, cx| {
+                            this.open_cloud_connect(cx);
                         });
                     },
                 )
@@ -4313,6 +5088,7 @@ impl Render for KubeSparkApp {
                                 glass_style,
                                 &self.filter,
                                 !query.is_empty(),
+                                self.resource_row_metrics(),
                                 move |resource, _win, cx| {
                                     let _ = weak.update(cx, |this, cx| {
                                         this.selected_resource = Some(resource);

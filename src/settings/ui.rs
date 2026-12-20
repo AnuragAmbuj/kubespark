@@ -305,6 +305,16 @@ impl SettingsPanel {
     ) -> impl IntoElement {
         let show_system = settings.kubernetes.show_system_namespaces;
         let refresh = settings.kubernetes.auto_refresh_interval;
+        let kubeconfig_path = if settings.kubernetes.kubeconfig_path.trim().is_empty() {
+            "KUBECONFIG or ~/.kube/config".to_string()
+        } else {
+            settings.kubernetes.kubeconfig_path.clone()
+        };
+        let context = if settings.kubernetes.context.trim().is_empty() {
+            "Current kubeconfig context".to_string()
+        } else {
+            settings.kubernetes.context.clone()
+        };
 
         let mgr_sys = settings_manager.clone();
         let cb_sys = on_change.clone();
@@ -403,6 +413,41 @@ impl SettingsPanel {
                                             })
                                             .child(label)
                                     })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .px_4()
+                            .py_3()
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.text_primary)
+                                    .child("Kubeconfig & Context"),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(format!("Kubeconfig: {kubeconfig_path}")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child(format!("Context: {context}")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child("Open the context picker or Command Palette → Connect cluster… to import an EKS, GKE or AKS cluster, or to choose another kubeconfig."),
                             ),
                     ),
             )

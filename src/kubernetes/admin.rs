@@ -42,13 +42,123 @@ pub struct ExecOutput {
     pub success: bool,
 }
 
-/// A point-in-time CPU/memory sample for one pod.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// Utilization at or above this fraction of a memory limit is treated as
+/// imminent OOMKill risk and highlighted in Pod rows.
+pub const MEMORY_PRESSURE_THRESHOLD: f32 = 0.90;
+
+/// A point-in-time CPU/memory sample for one pod, joined with its requests and
+/// limits from the Pod spec when available.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PodMetric {
     pub name: String,
     pub namespace: String,
     pub cpu_millicores: u64,
     pub memory_bytes: u64,
+    #[serde(default)]
+    pub cpu_request_millicores: Option<u64>,
+    #[serde(default)]
+    pub cpu_limit_millicores: Option<u64>,
+    #[serde(default)]
+    pub memory_request_bytes: Option<u64>,
+    #[serde(default)]
+    pub memory_limit_bytes: Option<u64>,
+    #[serde(default)]
+    pub missing_cpu_request: bool,
+    #[serde(default)]
+    pub missing_memory_request: bool,
+}
+
+impl PodMetric {
+    /// Stable lookup key used to join metrics and Sparkline history to Pod rows.
+    pub fn key(&self) -> String {
+        if self.namespace.is_empty() {
+            self.name.clone()
+        } else {
+            format!("{}/{}", self.namespace, self.name)
+        }
+    }
+
+    pub fn memory_utilization(&self) -> Option<f32> {
+        let limit = self.memory_limit_bytes?;
+        (limit > 0).then(|| self.memory_bytes as f32 / limit as f32)
+    }
+
+    /// True once memory usage reaches 90% of the configured limit.
+    pub fn memory_pressure(&self) -> bool {
+        self.memory_utilization()
+            .is_some_and(|utilization| utilization >= MEMORY_PRESSURE_THRESHOLD)
+    }
+
+    pub fn missing_any_request(&self) -> bool {
+        self.missing_cpu_request || self.missing_memory_request
+    }
+}
+
+/// Aggregated container requests and limits parsed from a Pod spec.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PodResources {
+    pub cpu_request_millicores: Option<u64>,
+    pub cpu_limit_millicores: Option<u64>,
+    pub memory_request_bytes: Option<u64>,
+    pub memory_limit_bytes: Option<u64>,
+}
+
+impl PodResources {
+    /// Parse a Pod from its full JSON manifest and extract resource requirements.
+    pub fn from_metadata(value: &serde_json::Value) -> Option<Self> {
+        let pod: Pod = serde_json::from_value(value.clone()).ok()?;
+        Some(Self::from_pod(&pod))
+    }
+
+    /// Sum regular container requests and limits; a missing or zero entry is
+    /// reported as `None` so rows can flag workloads without resource requests.
+    pub fn from_pod(pod: &Pod) -> Self {
+        let Some(spec) = pod.spec.as_ref() else {
+            return Self::default();
+        };
+        let mut resources = Self::default();
+        let mut cpu_request = (false, 0u64);
+        let mut cpu_limit = (false, 0u64);
+        let mut memory_request = (false, 0u64);
+        let mut memory_limit = (false, 0u64);
+        for container in &spec.containers {
+            let Some(requirements) = container.resources.as_ref() else {
+                continue;
+            };
+            if let Some(requests) = requirements.requests.as_ref() {
+                if let Some(value) = requests.get("cpu").map(|q| parse_cpu(&q.0)) {
+                    cpu_request = (true, cpu_request.1 + value);
+                }
+                if let Some(value) = requests.get("memory").map(|q| parse_memory(&q.0)) {
+                    memory_request = (true, memory_request.1 + value);
+                }
+            }
+            if let Some(limits) = requirements.limits.as_ref() {
+                if let Some(value) = limits.get("cpu").map(|q| parse_cpu(&q.0)) {
+                    cpu_limit = (true, cpu_limit.1 + value);
+                }
+                if let Some(value) = limits.get("memory").map(|q| parse_memory(&q.0)) {
+                    memory_limit = (true, memory_limit.1 + value);
+                }
+            }
+        }
+        resources.cpu_request_millicores =
+            (cpu_request.0 && cpu_request.1 > 0).then_some(cpu_request.1);
+        resources.cpu_limit_millicores = (cpu_limit.0 && cpu_limit.1 > 0).then_some(cpu_limit.1);
+        resources.memory_request_bytes =
+            (memory_request.0 && memory_request.1 > 0).then_some(memory_request.1);
+        resources.memory_limit_bytes =
+            (memory_limit.0 && memory_limit.1 > 0).then_some(memory_limit.1);
+        resources
+    }
+
+    pub fn missing_cpu_request(&self) -> bool {
+        self.cpu_request_millicores.is_none()
+    }
+
+    pub fn missing_memory_request(&self) -> bool {
+        self.memory_request_bytes.is_none()
+    }
 }
 
 /// A point-in-time CPU/memory sample for one node.
@@ -750,27 +860,65 @@ impl KubeClient {
     /// CPU and memory usage for pods (kubectl top pods). Requires metrics-server.
     pub async fn top_pods(&self, namespace: Option<&str>) -> Result<Vec<PodMetric>> {
         let client = self.get_client().await?;
-        let list = if let Some(ns) = namespace {
-            let ar = Self::api_resource_for_metrics("pods", "PodMetrics");
-            Api::<DynamicObject>::namespaced_with(client, ns, &ar)
-                .list(&ListParams::default())
-                .await?
-        } else {
-            Self::resource_metrics_api(client, "pods")
-                .list(&ListParams::default())
-                .await?
+        let metrics_client = client.clone();
+        let namespace_owned = namespace.map(str::to_string);
+        let metrics_future = async {
+            if let Some(ns) = namespace_owned.as_deref() {
+                let ar = Self::api_resource_for_metrics("pods", "PodMetrics");
+                Api::<DynamicObject>::namespaced_with(metrics_client, ns, &ar)
+                    .list(&ListParams::default())
+                    .await
+            } else {
+                Self::resource_metrics_api(metrics_client, "pods")
+                    .list(&ListParams::default())
+                    .await
+            }
         };
+        let pods_future = async {
+            match namespace_owned.as_deref() {
+                Some(ns) => {
+                    Api::<Pod>::namespaced(client, ns)
+                        .list(&ListParams::default())
+                        .await
+                }
+                None => Api::<Pod>::all(client).list(&ListParams::default()).await,
+            }
+        };
+        let (list, pods) = tokio::join!(metrics_future, pods_future);
+        let list = list?;
+        let resources: std::collections::HashMap<(String, String), PodResources> = pods
+            .map(|pods| {
+                pods.items
+                    .iter()
+                    .filter_map(|pod| {
+                        let name = pod.metadata.name.clone()?;
+                        let namespace = pod.metadata.namespace.clone().unwrap_or_default();
+                        Some(((namespace, name), PodResources::from_pod(pod)))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
 
         let mut metrics = Vec::new();
         for item in list.items {
             let name = item.metadata.name.clone().unwrap_or_default();
             let namespace = item.metadata.namespace.clone().unwrap_or_default();
             let (cpu, memory) = sum_container_usage(&item.data);
+            let requirements = resources
+                .get(&(namespace.clone(), name.clone()))
+                .copied()
+                .unwrap_or_default();
             metrics.push(PodMetric {
                 name,
                 namespace,
                 cpu_millicores: cpu,
                 memory_bytes: memory,
+                cpu_request_millicores: requirements.cpu_request_millicores,
+                cpu_limit_millicores: requirements.cpu_limit_millicores,
+                memory_request_bytes: requirements.memory_request_bytes,
+                memory_limit_bytes: requirements.memory_limit_bytes,
+                missing_cpu_request: requirements.missing_cpu_request(),
+                missing_memory_request: requirements.missing_memory_request(),
             });
         }
         metrics.sort_by_key(|metric| std::cmp::Reverse(metric.cpu_millicores));
@@ -1508,5 +1656,80 @@ mod tests {
         assert_eq!(format_cpu(250), "250m");
         assert_eq!(format_cpu(1500), "1.50 cores");
         assert_eq!(format_memory(512 * 1024 * 1024), "512 MiB");
+    }
+
+    fn pod_from_json(value: serde_json::Value) -> Pod {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn derives_pod_requests_and_limits_from_containers() {
+        let pod = pod_from_json(serde_json::json!({
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {
+                "containers": [
+                    {
+                        "name": "app",
+                        "image": "nginx",
+                        "resources": {
+                            "requests": {"cpu": "250m", "memory": "128Mi"},
+                            "limits": {"cpu": "1", "memory": "512Mi"}
+                        }
+                    },
+                    {
+                        "name": "sidecar",
+                        "image": "envoy",
+                        "resources": {
+                            "requests": {"cpu": "100m", "memory": "64Mi"},
+                            "limits": {"cpu": "500m", "memory": "256Mi"}
+                        }
+                    }
+                ]
+            }
+        }));
+        let resources = PodResources::from_pod(&pod);
+        assert_eq!(resources.cpu_request_millicores, Some(350));
+        assert_eq!(resources.cpu_limit_millicores, Some(1500));
+        assert_eq!(resources.memory_request_bytes, Some(192 * 1024 * 1024));
+        assert_eq!(resources.memory_limit_bytes, Some(768 * 1024 * 1024));
+        assert!(!resources.missing_cpu_request());
+        assert!(!resources.missing_memory_request());
+    }
+
+    #[test]
+    fn flags_pods_without_requests_and_high_memory_use() {
+        let pod = pod_from_json(serde_json::json!({
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "metadata": {"name": "bare", "namespace": "default"},
+            "spec": {
+                "containers": [{"name": "app", "image": "nginx"}]
+            }
+        }));
+        let resources = PodResources::from_pod(&pod);
+        assert!(resources.missing_cpu_request());
+        assert!(resources.missing_memory_request());
+
+        let mut metric = PodMetric {
+            name: "api".into(),
+            namespace: "prod".into(),
+            cpu_millicores: 420,
+            memory_bytes: 490 * 1024 * 1024,
+            cpu_request_millicores: Some(250),
+            cpu_limit_millicores: Some(1000),
+            memory_request_bytes: Some(256 * 1024 * 1024),
+            memory_limit_bytes: Some(512 * 1024 * 1024),
+            missing_cpu_request: false,
+            missing_memory_request: false,
+        };
+        assert_eq!(metric.key(), "prod/api");
+        assert!(metric.memory_pressure());
+        assert!(!metric.missing_any_request());
+        metric.memory_bytes = 256 * 1024 * 1024;
+        assert!(!metric.memory_pressure());
+        metric.memory_limit_bytes = None;
+        assert!(!metric.memory_pressure());
     }
 }

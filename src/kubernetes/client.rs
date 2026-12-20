@@ -19,12 +19,46 @@ use kube::{
     Api, Client, Config,
 };
 use log::{error, info};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
 use super::admin::{parse_cpu, parse_memory};
+use super::provider::{build_context_infos, ContextInfo};
 use super::{ClusterOverview, ResourceItem, ResourceKind, WatchEvent};
+
+/// Expand a user-supplied kubeconfig path (`~`, `~/...` or an absolute/relative path).
+pub fn resolve_kubeconfig_path(path: &str) -> PathBuf {
+    let trimmed = path.trim();
+    if trimmed == "~" {
+        if let Some(home) = dirs::home_dir() {
+            return home;
+        }
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        if let Some(home) = dirs::home_dir() {
+            return home.join(rest);
+        }
+    }
+    PathBuf::from(trimmed)
+}
+
+/// Read a kubeconfig from an explicit path, or use KUBECONFIG/default lookup.
+pub(crate) fn read_kubeconfig(kubeconfig_path: Option<&str>) -> Result<Kubeconfig> {
+    let explicit = kubeconfig_path
+        .map(str::trim)
+        .filter(|path| !path.is_empty());
+    match explicit {
+        Some(path) => {
+            let resolved = resolve_kubeconfig_path(path);
+            Kubeconfig::read_from(&resolved)
+                .with_context(|| format!("Failed to read kubeconfig {}", resolved.display()))
+        }
+        None => Kubeconfig::read()
+            .context("Failed to read kubeconfig. Check KUBECONFIG or ~/.kube/config."),
+    }
+}
 
 #[derive(Clone)]
 pub struct KubeClient {
@@ -45,26 +79,41 @@ impl KubeClient {
     }
 
     pub async fn connect(&self) -> Result<()> {
-        let client = Client::try_default().await.context(
+        self.connect_with_path(None).await.context(
             "Failed to create Kubernetes client. Make sure kubeconfig is properly configured.",
-        )?;
+        )
+    }
 
-        *self.client.write().await = Some(client);
-        Ok(())
+    /// Connect using an explicit kubeconfig file (empty = KUBECONFIG/default).
+    pub async fn connect_with_path(&self, kubeconfig_path: Option<&str>) -> Result<()> {
+        self.connect_client(kubeconfig_path, None).await
     }
 
     pub async fn list_contexts() -> Result<Vec<String>> {
+        Ok(Self::list_context_infos(None)
+            .await?
+            .into_iter()
+            .map(|context| context.name)
+            .collect())
+    }
+
+    /// List contexts together with cluster provider metadata.
+    pub async fn list_context_infos(kubeconfig_path: Option<&str>) -> Result<Vec<ContextInfo>> {
         info!("Listing contexts from Kubeconfig");
-        let kubeconfig = Kubeconfig::read().map_err(|e| {
+        let kubeconfig = read_kubeconfig(kubeconfig_path).map_err(|e| {
             error!("Failed to read kubeconfig: {}", e);
             e
         })?;
-        Ok(kubeconfig.contexts.into_iter().map(|c| c.name).collect())
+        Ok(build_context_infos(&kubeconfig))
     }
 
     pub async fn get_current_context() -> Result<String> {
+        Self::get_current_context_with_path(None).await
+    }
+
+    pub async fn get_current_context_with_path(kubeconfig_path: Option<&str>) -> Result<String> {
         info!("Getting current context from Kubeconfig");
-        let kubeconfig = Kubeconfig::read().map_err(|e| {
+        let kubeconfig = read_kubeconfig(kubeconfig_path).map_err(|e| {
             error!("Failed to read kubeconfig: {}", e);
             e
         })?;
@@ -76,14 +125,34 @@ impl KubeClient {
     }
 
     pub async fn connect_with_context(&self, context_name: &str) -> Result<()> {
+        self.connect_with_context_and_path(context_name, None).await
+    }
+
+    /// Connect to a specific context from an optional custom kubeconfig file.
+    pub async fn connect_with_context_and_path(
+        &self,
+        context_name: &str,
+        kubeconfig_path: Option<&str>,
+    ) -> Result<()> {
+        self.connect_client(kubeconfig_path, Some(context_name))
+            .await
+    }
+
+    async fn connect_client(
+        &self,
+        kubeconfig_path: Option<&str>,
+        context: Option<&str>,
+    ) -> Result<()> {
+        let config = read_kubeconfig(kubeconfig_path)?;
         let options = KubeConfigOptions {
-            context: Some(context_name.to_owned()),
+            context: context
+                .map(str::trim)
+                .filter(|context| !context.is_empty())
+                .map(str::to_owned),
             ..Default::default()
         };
-        let config = Kubeconfig::read()?;
         let client_config = Config::from_custom_kubeconfig(config, &options).await?;
         let client = Client::try_from(client_config)?;
-
         *self.client.write().await = Some(client);
         Ok(())
     }
