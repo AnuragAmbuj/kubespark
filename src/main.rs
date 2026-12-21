@@ -7,8 +7,8 @@ use kubespark::app::KubeSparkApp;
 use kubespark::ui;
 use kubespark::{
     CloseTab, DvrBack10, DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, NavigateBack,
-    NavigateForward, NewTab, NextTab, OpenCommandPalette, PrevTab, Quit, ToggleCommandPalette,
-    ToggleCostLens, ToggleSettings, ToggleSplit,
+    NavigateForward, NewTab, NextTab, OpenCommandPalette, PrevTab, Quit, Refresh,
+    ToggleCommandPalette, ToggleCostLens, ToggleSettings, ToggleSplit,
 };
 use std::sync::Arc;
 
@@ -42,12 +42,16 @@ fn main() {
                 KeyBinding::new("cmd-,", ToggleSettings, None),
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-k", ToggleCommandPalette, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-r", Refresh, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-q", Quit, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-,", ToggleSettings, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-r", Refresh, None),
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-$", ToggleCostLens, None),
                 #[cfg(target_os = "macos")]

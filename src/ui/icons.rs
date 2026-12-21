@@ -53,6 +53,7 @@ pub const SEARCH: &str = "icons/search.svg";
 pub const TELEMETRY: &str = "icons/telemetry.svg";
 pub const REFRESH: &str = "icons/refresh.svg";
 pub const PLUS: &str = "icons/plus.svg";
+pub const MENU: &str = "icons/menu.svg";
 
 pub struct EmbeddedAssets;
 
@@ -131,6 +132,7 @@ impl AssetSource for EmbeddedAssets {
             TELEMETRY => Some(include_bytes!("../../assets/icons/telemetry.svg")),
             REFRESH => Some(include_bytes!("../../assets/icons/refresh.svg")),
             PLUS => Some(include_bytes!("../../assets/icons/plus.svg")),
+            MENU => Some(include_bytes!("../../assets/icons/menu.svg")),
             _ => None,
         };
         Ok(bytes.map(Cow::Borrowed))
@@ -187,6 +189,7 @@ impl AssetSource for EmbeddedAssets {
             TELEMETRY.into(),
             REFRESH.into(),
             PLUS.into(),
+            MENU.into(),
         ])
     }
 }
@@ -208,7 +211,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 49);
+        assert_eq!(paths.len(), 50);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())

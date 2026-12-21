@@ -61,6 +61,7 @@ use crate::kubernetes::{
     cluster_event_from_item, event_age_ms, event_timestamp_ms, sort_event_items, ClusterEvent,
     ClusterOverview, ContextInfo, KubeClient, ResourceItem, ResourceKind,
 };
+use crate::menu::{ActiveMenuView, MenuModule, MenuState};
 use crate::observability::ObservabilitySnapshot;
 use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
@@ -198,6 +199,7 @@ pub struct KubeSparkApp {
     resource_cache: Vec<ResourceItem>,
     pending_focus: Option<ResourceItem>,
     notice: Option<String>,
+    last_menu_state: Option<MenuState>,
     pending_force_delete: bool,
     // Log viewer filter input
     log_filter_input: Entity<InputState>,
@@ -826,6 +828,151 @@ impl KubeSparkApp {
                 }
             });
         });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::Refresh, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if matches!(app.overlay, Overlay::None) {
+                    app.manual_refresh(cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::CreateResource, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.read_only_guard(cx) {
+                    return;
+                }
+                app.begin_menu_command();
+                app.open_create_manifest(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenCatalog, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.begin_menu_command();
+                app.open_catalog(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ConnectCloud, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.begin_menu_command();
+                app.open_cloud_connect(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenNamespacePicker, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.begin_menu_command();
+                app.open_namespace_picker(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ReconnectCluster, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.reconnect_current_context(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenDashboard, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.begin_menu_command();
+                app.select_dashboard(cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |action: &crate::menu::SelectResource, cx| {
+            let kind = action.kind.clone();
+            let _ = weak_actions.update(cx, |app, cx| {
+                app.begin_menu_command();
+                app.select_resource_kind(kind, cx);
+                cx.notify();
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenAccelerators, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.module_available(MenuModule::Accelerators) {
+                    app.begin_menu_command();
+                    app.select_extension_view(ActiveView::Accelerators, cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenInference, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.module_available(MenuModule::Inference) {
+                    app.begin_menu_command();
+                    app.select_extension_view(ActiveView::Inference, cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenTraining, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.module_available(MenuModule::Training) {
+                    app.begin_menu_command();
+                    app.select_extension_view(ActiveView::Training, cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenData, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.module_available(MenuModule::Data) {
+                    app.begin_menu_command();
+                    app.select_extension_view(ActiveView::Data, cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::OpenVirtualMachines, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.module_available(MenuModule::VirtualMachines) {
+                    app.begin_menu_command();
+                    app.select_extension_view(ActiveView::VirtualMachines, cx);
+                    cx.notify();
+                }
+            });
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleSidebar, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.toggle_sidebar(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::CycleTheme, cx| {
+            let _ = weak_actions.update(cx, |app, cx| app.cycle_theme(cx));
+        });
+        let weak_actions = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleFinOps, cx| {
+            let _ = weak_actions.update(cx, |app, cx| {
+                if app.finops_enabled || app.finops_show_drawer {
+                    app.begin_menu_command();
+                    app.toggle_finops_drawer(cx);
+                    cx.notify();
+                }
+            });
+        });
+        App::on_action(&mut *cx, |_: &crate::OpenDocumentation, cx| {
+            cx.open_url(crate::menu::DOCUMENTATION_URL);
+        });
+        App::on_action(&mut *cx, |_: &crate::OpenRepository, cx| {
+            cx.open_url(crate::menu::REPOSITORY_URL);
+        });
+        App::on_action(&mut *cx, |_: &crate::ReportIssue, cx| {
+            cx.open_url(crate::menu::ISSUES_URL);
+        });
 
         // 6. Return Initial State
         let initial_appearance = settings_manager.get_settings().appearance;
@@ -1271,6 +1418,7 @@ impl KubeSparkApp {
             resource_cache: Vec::new(),
             pending_focus: None,
             notice: None,
+            last_menu_state: None,
             pending_force_delete: false,
             log_filter_input,
             pending_log_filter_clear: false,
@@ -11069,6 +11217,99 @@ impl KubeSparkApp {
             )
             .into_any_element()
     }
+    fn module_available(&self, module: MenuModule) -> bool {
+        let capabilities = self.capability_registry.capabilities;
+        match module {
+            MenuModule::Accelerators | MenuModule::Inference => true,
+            MenuModule::Training => capabilities.intersects(
+                ClusterCapabilities::KUEUE
+                    | ClusterCapabilities::VOLCANO
+                    | ClusterCapabilities::KUBEFLOW_TRAINING
+                    | ClusterCapabilities::JOBSET
+                    | ClusterCapabilities::KUBERAY,
+            ),
+            MenuModule::Data => {
+                capabilities.intersects(ClusterCapabilities::CNPG | ClusterCapabilities::STRIMZI)
+            }
+            MenuModule::VirtualMachines => capabilities.contains(ClusterCapabilities::KUBEVIRT),
+        }
+    }
+
+    fn menu_state(&self) -> MenuState {
+        let active_view = match &self.active_view {
+            ActiveView::Dashboard => ActiveMenuView::Dashboard,
+            ActiveView::Resources(kind) => ActiveMenuView::Resource(kind.clone()),
+            ActiveView::Accelerators => ActiveMenuView::Module(MenuModule::Accelerators),
+            ActiveView::Inference => ActiveMenuView::Module(MenuModule::Inference),
+            ActiveView::Training => ActiveMenuView::Module(MenuModule::Training),
+            ActiveView::Data => ActiveMenuView::Module(MenuModule::Data),
+            ActiveView::VirtualMachines => ActiveMenuView::Module(MenuModule::VirtualMachines),
+            ActiveView::Logs(_) => ActiveMenuView::Other,
+        };
+        MenuState {
+            active_view,
+            finops_enabled: self.finops_enabled,
+            finops_drawer_open: self.finops_show_drawer,
+            sidebar_collapsed: self.is_sidebar_collapsed,
+            split_active: self.split_pane.is_some(),
+            dvr_available: self.dvr_reader.is_some(),
+            time_traveling: self.is_time_traveling(),
+            can_go_back: self.nav_history.can_go_back(),
+            can_go_forward: self.nav_history.can_go_forward(),
+            mutation_blocked: self.is_mutation_blocked(),
+            training_available: self.module_available(MenuModule::Training),
+            data_available: self.module_available(MenuModule::Data),
+            virtual_machines_available: self.module_available(MenuModule::VirtualMachines),
+        }
+    }
+
+    fn sync_menus(&mut self, cx: &mut Context<Self>) {
+        let state = self.menu_state();
+        if self.last_menu_state.as_ref() != Some(&state) {
+            self.last_menu_state = Some(state.clone());
+            cx.set_menus(crate::menu::menus(&state));
+        }
+    }
+
+    fn begin_menu_command(&mut self) {
+        self.show_settings = false;
+        if !matches!(self.overlay, Overlay::None) {
+            self.close_overlay();
+        }
+    }
+
+    fn open_app_menu(&self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let menus = crate::menu::menus(&self.menu_state());
+        crate::menu::native_menu(menus).show(position, window, &mut *cx);
+    }
+
+    fn app_menu_button(cx: &mut Context<Self>, colors: &ThemeColors) -> impl IntoElement {
+        let hover_bg = colors.bg_element_hover;
+        let text_color = colors.text_secondary;
+        div()
+            .id("app-menu-button")
+            .w(px(28.0))
+            .h(px(28.0))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .text_color(text_color)
+            .hover(move |style| style.bg(hover_bg))
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                let position = point(event.position().x, TITLEBAR_HEIGHT);
+                this.open_app_menu(position, window, cx);
+            }))
+            .tooltip_content("Application menu", "Open the KubeSpark menu bar", colors)
+            .child(icons::icon(icons::MENU, 16.0, text_color))
+    }
+
     fn render_title_bar(
         &self,
         sidebar_width: Pixels,
@@ -11187,6 +11428,9 @@ impl KubeSparkApp {
                                     .min_w_0()
                                     .when(is_macos && collapsed, |el| {
                                         el.child(Self::sidebar_toggle_button(cx, colors))
+                                    })
+                                    .when(!is_macos, |el| {
+                                        el.child(Self::app_menu_button(cx, colors))
                                     })
                                     .child(
                                         div()
@@ -12280,6 +12524,7 @@ impl KubeSparkApp {
 
 impl Render for KubeSparkApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_menus(cx);
         let overlay_id = self.overlay.id();
         if overlay_id.is_some() && overlay_id != self.initialized_overlay_id {
             self.initialized_overlay_id = overlay_id;

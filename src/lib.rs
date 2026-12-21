@@ -19,13 +19,32 @@ gpui::actions!(
         PrevTab,
         ToggleSplit,
         NavigateBack,
-        NavigateForward
+        NavigateForward,
+        Refresh,
+        CreateResource,
+        OpenCatalog,
+        ConnectCloud,
+        OpenNamespacePicker,
+        ReconnectCluster,
+        OpenDashboard,
+        ToggleSidebar,
+        CycleTheme,
+        OpenAccelerators,
+        OpenInference,
+        OpenTraining,
+        OpenData,
+        OpenVirtualMachines,
+        ToggleFinOps,
+        OpenDocumentation,
+        OpenRepository,
+        ReportIssue
     ]
 );
 
 pub mod app;
 pub mod core;
 pub mod kubernetes;
+pub mod menu;
 pub mod modules;
 pub mod observability;
 pub mod settings;
