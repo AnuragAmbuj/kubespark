@@ -40,6 +40,7 @@
 <aside class="toc"><div class="toc-title">On this page</div>
 <a href="#requirements">What you need</a>
 <a href="#downloads">Download a release</a>
+<a href="#homebrew">Homebrew</a>
 <a href="#macos">Install on macOS</a>
 <a href="#linux">Install on Linux</a>
 <a href="#windows">Windows</a>
@@ -61,7 +62,7 @@
 </section>
 <section id="downloads">
   <h2>Download a release</h2>
-  <p>Release downloads are published on GitHub Releases. Choose the archive that matches your operating system and processor.</p>
+  <p>Release downloads are published on GitHub Releases. Choose the archive that matches your operating system and processor, or install with Homebrew on macOS and Linux.</p>
   <div class="callout"><strong>Alpha release v0.1.1-alpha.1.</strong> This alpha adds everyday workflow upgrades: Cmd/Ctrl+Click resource references with back/forward history, tabs and split panes, a structured log viewer with previous-container logs and JSON filtering, clean YAML copy/export, plain-English failure banners, ConfigMap/Secret and image quick actions, a global fuzzy resource jump, Copy as kubectl, and automatic kubeconfig/auth refresh. <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1" target="_blank" rel="noopener">Read the release notes</a>.</div>
   <div class="platform-grid">
     <article class="platform-card">
@@ -90,6 +91,17 @@
     </article>
   </div>
   <p class="small-note">All release files and checksums are listed on the <a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">GitHub Releases page</a>.</p>
+</section>
+<section id="homebrew">
+  <h2>Homebrew (macOS &amp; Linux)</h2>
+  <p>Install via the <a href="https://github.com/AnuragAmbuj/homebrew-tap" target="_blank" rel="noopener">AnuragAmbuj/homebrew-tap</a> tap:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app)
+brew install --cask anuragambuj/tap/kubespark
+
+# Linux (kubespark)
+brew install anuragambuj/tap/kubespark</code></pre></div>
+  <p>Upgrade with <code>brew upgrade --cask kubespark</code> on macOS or <code>brew upgrade kubespark</code> on Linux. Uninstall with <code>brew uninstall --cask kubespark</code> or <code>brew uninstall kubespark</code>.</p>
+  <p>On macOS, public bundles are ad-hoc signed and not notarized, so Gatekeeper may show an unidentified-developer warning on first launch. On Linux, install the runtime libraries below if the desktop UI does not start.</p>
 </section>
 <section id="macos">
   <h2>Install on macOS</h2>

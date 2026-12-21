@@ -12,6 +12,20 @@ KubeSpark is a fast, native desktop application for Kubernetes. It gives you a c
 
 > **Latest alpha release: [v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1)** &mdash; adds clickable resource references with history, workspace tabs and split panes, a structured log viewer, clean YAML copy/export, plain-English failure banners, quick image and ConfigMap/Secret editing, global fuzzy resource jump, Copy as kubectl, and automatic kubeconfig/auth refresh.
 
+## Install
+
+**Homebrew (macOS & Linux):**
+
+```sh
+# macOS (KubeSpark.app)
+brew install --cask anuragambuj/tap/kubespark
+
+# Linux (kubespark)
+brew install anuragambuj/tap/kubespark
+```
+
+Or download [v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1) for **macOS** (Apple silicon & Intel) or **Linux** (`x86_64` & `arm64`). See the [installation guide](https://anuragambuj.github.io/kubespark/installation.html) for setup details and runtime libraries.
+
 ## Platform support
 
 - **macOS** &mdash; Apple silicon and Intel, published as ready-to-run releases.
@@ -69,6 +83,7 @@ KubeSpark installs nothing in your cluster. There are no Helm charts, DaemonSets
 
 - [Download releases](https://github.com/AnuragAmbuj/kubespark/releases)
 - [Latest alpha: v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1)
+- [Homebrew tap](https://github.com/AnuragAmbuj/homebrew-tap)
 - [Installation guide](https://anuragambuj.github.io/kubespark/installation.html)
 - [Configuration guide](https://anuragambuj.github.io/kubespark/configuration.html)
 - [Complete feature guide](https://anuragambuj.github.io/kubespark/features.html)

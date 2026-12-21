@@ -1,5 +1,19 @@
 # Installation Instructions
 
+## Homebrew (macOS & Linux)
+
+Install via the [`AnuragAmbuj/homebrew-tap`](https://github.com/AnuragAmbuj/homebrew-tap) tap:
+
+```bash
+# macOS (KubeSpark.app)
+brew install --cask anuragambuj/tap/kubespark
+
+# Linux (kubespark)
+brew install anuragambuj/tap/kubespark
+```
+
+On macOS, public bundles are ad-hoc signed and not notarized, so Gatekeeper may show an unidentified-developer warning on first launch. On Linux, install the runtime libraries listed under System Dependencies if launching KubeSpark.
+
 ## System Dependencies
 
 KubeSpark requires certain system libraries to build and run. Install them based on your operating system:

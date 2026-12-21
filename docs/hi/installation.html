@@ -40,6 +40,7 @@
 <aside class="toc"><div class="toc-title">इस पृष्ठ पर</div>
 <a href="#requirements">आपको क्या चाहिए</a>
 <a href="#downloads">रिलीज़ डाउनलोड करें</a>
+<a href="#homebrew">Homebrew</a>
 <a href="#macos">macOS पर इंस्टॉल करें</a>
 <a href="#linux">Linux पर इंस्टॉल करें</a>
 <a href="#windows">Windows</a>
@@ -61,7 +62,7 @@
 </section>
 <section id="downloads">
   <h2>रिलीज़ डाउनलोड करें</h2>
-  <p>रिलीज़ डाउनलोड GitHub Releases पर प्रकाशित होते हैं। अपने ऑपरेटिंग सिस्टम और प्रोसेसर से मेल खाने वाला आर्काइव चुनें।</p>
+  <p>रिलीज़ डाउनलोड GitHub Releases पर प्रकाशित होते हैं। अपने ऑपरेटिंग सिस्टम और प्रोसेसर से मेल खाने वाला आर्काइव चुनें, या macOS और Linux पर Homebrew से इंस्टॉल करें।</p>
   <div class="callout"><strong>अल्फ़ा रिलीज़ v0.1.1-alpha.1.</strong> यह अल्फ़ा रोज़मर्रा के वर्कफ़्लो अपग्रेड लाता है: पीछे/आगे इतिहास के साथ Cmd/Ctrl+क्लिक संसाधन संदर्भ, टैब और स्प्लिट पैन, पिछले कंटेनर लॉग और JSON फ़िल्टरिंग वाला स्ट्रक्चर्ड लॉग व्यूअर, साफ़ YAML कॉपी/एक्सपोर्ट, आसान भाषा में फेल्योर बैनर, ConfigMap/Secret और इमेज त्वरित क्रियाएँ, ग्लोबल फज़ी रिसोर्स जंप, Copy as kubectl, और kubeconfig/auth ऑटो-रीफ़्रेश। <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1" target="_blank" rel="noopener">रिलीज़ नोट्स पढ़ें</a>.</div>
   <div class="platform-grid">
     <article class="platform-card">
@@ -90,6 +91,17 @@
     </article>
   </div>
   <p class="small-note">सभी रिलीज़ फ़ाइलें और चेकसम <a href="https://github.com/AnuragAmbuj/kubespark/releases" target="_blank" rel="noopener">GitHub Releases पेज</a> पर सूचीबद्ध हैं।</p>
+</section>
+<section id="homebrew">
+  <h2>Homebrew (macOS और Linux)</h2>
+  <p><a href="https://github.com/AnuragAmbuj/homebrew-tap" target="_blank" rel="noopener">AnuragAmbuj/homebrew-tap</a> tap के ज़रिए इंस्टॉल करें:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app)
+brew install --cask anuragambuj/tap/kubespark
+
+# Linux (kubespark)
+brew install anuragambuj/tap/kubespark</code></pre></div>
+  <p>macOS पर <code>brew upgrade --cask kubespark</code> और Linux पर <code>brew upgrade kubespark</code> से अपग्रेड करें। macOS पर <code>brew uninstall --cask kubespark</code> या Linux पर <code>brew uninstall kubespark</code> से अनइंस्टॉल करें।</p>
+  <p>macOS पर सार्वजनिक बंडल ad-hoc signed और notarized नहीं हैं, इसलिए पहली बार लॉन्च करने पर Gatekeeper एक अनजान डेवलपर चेतावनी दिखा सकता है। Linux पर, यदि डेस्कटॉप UI शुरू नहीं होती है तो नीचे दी गई रनटाइम लाइब्रेरीज़ इंस्टॉल करें।</p>
 </section>
 <section id="macos">
   <h2>macOS पर इंस्टॉल करें</h2>
