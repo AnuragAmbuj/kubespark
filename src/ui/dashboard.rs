@@ -1395,7 +1395,176 @@ impl DashboardView {
                 )),
         );
 
+        let mut dataplane_tiles: Vec<(&'static str, String, String, Rgba)> = Vec::new();
+        if let Some(endpoints) = snapshot.endpoints {
+            dataplane_tiles.push((
+                "Endpoints",
+                format_count(endpoints),
+                "Cilium endpoints".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        if let Some(policies) = snapshot.policies {
+            dataplane_tiles.push((
+                "Policies",
+                format_count(policies),
+                "Policies loaded".to_string(),
+                self.colors.status_ok,
+            ));
+        }
+        if let Some(entries) = snapshot.conntrack_entries {
+            let detail = if snapshot.conntrack_gc_ran_total > 0.0 {
+                format!(
+                    "{} GC runs · {} fallbacks",
+                    format_count(snapshot.conntrack_gc_ran_total),
+                    format_count(snapshot.conntrack_key_fallbacks_total)
+                )
+            } else {
+                "Conntrack entries".to_string()
+            };
+            dataplane_tiles.push((
+                "Conntrack",
+                format_count(entries),
+                detail,
+                self.colors.status_info,
+            ));
+        }
+        if snapshot.bpf_map_ops_total > 0.0 {
+            dataplane_tiles.push((
+                "BPF maps",
+                format_count(snapshot.bpf_map_ops_total),
+                format!(
+                    "{} operation errors",
+                    format_count(snapshot.bpf_map_ops_errors_total)
+                ),
+                if snapshot.bpf_map_ops_errors_total > 0.0 {
+                    self.colors.status_error
+                } else {
+                    self.colors.status_info
+                },
+            ));
+        }
+        if snapshot.proxy_redirects_total > 0.0 {
+            dataplane_tiles.push((
+                "L7 Redirects",
+                format_count(snapshot.proxy_redirects_total),
+                "Proxy redirects".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        if snapshot.policy_import_errors_total > 0.0 {
+            dataplane_tiles.push((
+                "Policy Errors",
+                format_count(snapshot.policy_import_errors_total),
+                "Import failures".to_string(),
+                self.colors.status_error,
+            ));
+        }
+        if snapshot.ipsec_errors_total > 0.0 {
+            dataplane_tiles.push((
+                "IPsec Errors",
+                format_count(snapshot.ipsec_errors_total),
+                "XFRM errors".to_string(),
+                self.colors.status_error,
+            ));
+        }
+        if let Some(unreachable) = snapshot.unreachable_health_endpoints {
+            if unreachable > 0.0 {
+                dataplane_tiles.push((
+                    "Health Endpoints",
+                    format_count(unreachable),
+                    "Unreachable".to_string(),
+                    self.colors.status_warning,
+                ));
+            }
+        }
+        for chunk in dataplane_tiles.chunks(4) {
+            panel = panel.child(div().flex().items_stretch().w_full().gap_3().children(
+                chunk.iter().map(|(title, value, detail, color)| {
+                    self.render_ebpf_metric_card(title, value, detail, *color)
+                }),
+            ));
+        }
+
+        if !snapshot.forwarded_by_protocol.is_empty() {
+            let direction_summary = if snapshot.forwarded_ingress_packets_total > 0.0
+                || snapshot.forwarded_egress_packets_total > 0.0
+            {
+                format!(
+                    "Ingress {} pkt · {}   Egress {} pkt · {}",
+                    format_count(snapshot.forwarded_ingress_packets_total),
+                    format_bytes(snapshot.forwarded_ingress_bytes_total),
+                    format_count(snapshot.forwarded_egress_packets_total),
+                    format_bytes(snapshot.forwarded_egress_bytes_total),
+                )
+            } else {
+                String::new()
+            };
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(self.colors.text_secondary)
+                                    .child("Traffic by protocol"),
+                            )
+                            .when(!direction_summary.is_empty(), |row| {
+                                row.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(self.colors.text_muted)
+                                        .child(direction_summary),
+                                )
+                            }),
+                    )
+                    .children(snapshot.forwarded_by_protocol.iter().map(|entry| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_2()
+                            .py_1p5()
+                            .rounded_md()
+                            .bg(Hsla::from(self.colors.bg_element).alpha(0.3))
+                            .text_xs()
+                            .child(
+                                div()
+                                    .text_color(self.colors.text_primary)
+                                    .child(entry.label.clone()),
+                            )
+                            .child(div().text_color(self.colors.text_muted).child(format!(
+                                "{} pkt · {}",
+                                format_count(entry.packets),
+                                format_bytes(entry.bytes)
+                            )))
+                    })),
+            );
+        }
+
         if snapshot.hubble_flows_seen {
+            let mut flow_detail = format!(
+                "{}/s · {} total",
+                format_count(snapshot.hubble_flows_per_sec.unwrap_or(0.0)),
+                format_count(snapshot.hubble_flows_total)
+            );
+            if snapshot.hubble_dropped_flows_total > 0.0 {
+                flow_detail.push_str(&format!(
+                    " · {} dropped",
+                    format_count(snapshot.hubble_dropped_flows_total)
+                ));
+            }
             panel = panel.child(
                 div()
                     .flex()
@@ -1412,11 +1581,115 @@ impl DashboardView {
                             .text_color(self.colors.text_secondary)
                             .child("Hubble flows"),
                     )
-                    .child(div().text_color(self.colors.text_primary).child(format!(
-                        "{}/s · {} total",
-                        format_count(snapshot.hubble_flows_per_sec.unwrap_or(0.0)),
-                        format_count(snapshot.hubble_flows_total)
-                    ))),
+                    .child(
+                        div()
+                            .text_color(self.colors.text_primary)
+                            .child(flow_detail),
+                    ),
+            );
+        }
+
+        let mut l7_tiles: Vec<(&'static str, String, String, Rgba)> = Vec::new();
+        if snapshot.hubble_dns_queries_total > 0.0
+            || snapshot.hubble_dns_responses_total > 0.0
+            || snapshot.hubble_dns_errors_total > 0.0
+        {
+            let mut detail = format!(
+                "{} queries · {} responses",
+                format_count(snapshot.hubble_dns_queries_total),
+                format_count(snapshot.hubble_dns_responses_total)
+            );
+            if snapshot.hubble_dns_errors_total > 0.0 {
+                detail.push_str(&format!(
+                    " · {} errors",
+                    format_count(snapshot.hubble_dns_errors_total)
+                ));
+            }
+            l7_tiles.push((
+                "DNS",
+                format_rate_count(snapshot.hubble_dns_queries_per_sec),
+                detail,
+                if snapshot.hubble_dns_errors_total > 0.0 {
+                    self.colors.status_error
+                } else {
+                    self.colors.status_info
+                },
+            ));
+        }
+        if snapshot.hubble_http_requests_total > 0.0 || snapshot.hubble_http_errors_total > 0.0 {
+            let mut detail = format!(
+                "{} requests",
+                format_count(snapshot.hubble_http_requests_total)
+            );
+            if snapshot.hubble_http_errors_total > 0.0 {
+                detail.push_str(&format!(
+                    " · {} 5xx",
+                    format_count(snapshot.hubble_http_errors_total)
+                ));
+            }
+            l7_tiles.push((
+                "HTTP",
+                format_rate_count(snapshot.hubble_http_requests_per_sec),
+                detail,
+                if snapshot.hubble_http_errors_total > 0.0 {
+                    self.colors.status_error
+                } else {
+                    self.colors.status_info
+                },
+            ));
+        }
+        if snapshot.hubble_icmp_total > 0.0 {
+            l7_tiles.push((
+                "ICMP",
+                format_count(snapshot.hubble_icmp_total),
+                "ICMP messages".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        for chunk in l7_tiles.chunks(4) {
+            panel = panel.child(div().flex().items_stretch().w_full().gap_3().children(
+                chunk.iter().map(|(title, value, detail, color)| {
+                    self.render_ebpf_metric_card(title, value, detail, *color)
+                }),
+            ));
+        }
+
+        if !snapshot.hubble_top_ports.is_empty() {
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(self.colors.text_secondary)
+                            .child("Top Hubble ports"),
+                    )
+                    .children(snapshot.hubble_top_ports.iter().map(|entry| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_2()
+                            .py_1p5()
+                            .rounded_md()
+                            .bg(Hsla::from(self.colors.bg_element).alpha(0.3))
+                            .text_xs()
+                            .child(
+                                div()
+                                    .text_color(self.colors.text_primary)
+                                    .child(format!("{}/{}", entry.protocol, entry.port)),
+                            )
+                            .child(
+                                div()
+                                    .text_color(self.colors.text_muted)
+                                    .child(format_count(entry.count)),
+                            )
+                    })),
             );
         }
 

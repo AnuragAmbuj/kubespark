@@ -2,7 +2,7 @@ pub mod ebpf;
 pub mod loki;
 pub mod prometheus;
 
-pub use ebpf::{EbpfCollector, EbpfDropReason, EbpfMetricsSnapshot};
+pub use ebpf::{EbpfBreakdown, EbpfCollector, EbpfDropReason, EbpfMetricsSnapshot, EbpfPortCount};
 pub use loki::TelemetryEvent;
 pub use prometheus::{MetricSample, ServiceHealth};
 
