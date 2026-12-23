@@ -68,13 +68,13 @@
     <article class="platform-card">
       <span class="platform-label">macOS &middot; Apple silicon</span>
       <h3>macOS arm64</h3>
-      <p>For M1, M2, M3 and newer Apple chips. Download the zip, move KubeSpark.app to Applications and open it.</p>
+      <p>For M1, M2, M3 and newer Apple chips. Download the zip, move KubeSpark.app to Applications and follow the notarization steps below.</p>
       <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/download/v0.1.1-alpha.1/KubeSpark-0.1.1-alpha.1-macos-arm64.zip" target="_blank" rel="noopener">Download for macOS arm64</a>
     </article>
     <article class="platform-card">
       <span class="platform-label">macOS &middot; Intel</span>
       <h3>macOS x86_64</h3>
-      <p>For Intel-based Macs. The app bundle is ad-hoc signed; if macOS blocks the first launch, open System Settings &rarr; Privacy &amp; Security and choose Open Anyway.</p>
+      <p>For Intel-based Macs. The app bundle is ad-hoc signed and not notarized; follow the macOS first-launch steps below if macOS blocks it.</p>
       <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/download/v0.1.1-alpha.1/KubeSpark-0.1.1-alpha.1-macos-x86_64.zip" target="_blank" rel="noopener">Download for macOS x86_64</a>
     </article>
     <article class="platform-card">
@@ -95,24 +95,33 @@
 <section id="homebrew">
   <h2>Homebrew (macOS &amp; Linux)</h2>
   <p>Install via the <a href="https://github.com/AnuragAmbuj/homebrew-tap" target="_blank" rel="noopener">AnuragAmbuj/homebrew-tap</a> tap:</p>
-  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app)
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app; ad-hoc signed, not notarized by Apple)
 brew install --cask anuragambuj/tap/kubespark
 
 # Linux (kubespark)
 brew install anuragambuj/tap/kubespark</code></pre></div>
+  <div class="callout"><strong>macOS is not notarized by Apple.</strong> Public KubeSpark builds are ad-hoc signed and not notarized, so Gatekeeper may block the first launch when installed with Homebrew or from the zip. Approve it once under <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>, or clear the quarantine flag from Terminal:</div>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
   <p>Upgrade with <code>brew upgrade --cask kubespark</code> on macOS or <code>brew upgrade kubespark</code> on Linux. Uninstall with <code>brew uninstall --cask kubespark</code> or <code>brew uninstall kubespark</code>.</p>
-  <p>On macOS, public bundles are ad-hoc signed and not notarized, so Gatekeeper may show an unidentified-developer warning on first launch. On Linux, install the runtime libraries below if the desktop UI does not start.</p>
+  <p>On Linux, install the runtime libraries below if the desktop UI does not start.</p>
 </section>
 <section id="macos">
   <h2>Install on macOS</h2>
   <ol class="steps">
     <li>Download <code>KubeSpark-&lt;version&gt;-macos-arm64.zip</code> or <code>KubeSpark-&lt;version&gt;-macos-x86_64.zip</code> from GitHub Releases.</li>
     <li>Unzip the archive and drag <code>KubeSpark.app</code> into your Applications folder.</li>
-    <li>Open KubeSpark. On first launch macOS may ask you to confirm an app downloaded from the internet because the build is ad-hoc signed. Use System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway if needed.</li>
-    <li>KubeSpark opens on the Cluster Overview using your current kubeconfig context.</li>
+    <li>Because the app is <strong>not notarized by Apple</strong>, clear macOS's quarantine flag before launching:
+      <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app</code></pre></div>
+      <p>Alternatively, open KubeSpark once, then approve it under <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>.</p>
+    </li>
+    <li>Open KubeSpark. It opens on the Cluster Overview using your current kubeconfig context.</li>
   </ol>
   <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>unzip KubeSpark-0.1.1-alpha.1-macos-arm64.zip
-open KubeSpark.app</code></pre></div>
+mv KubeSpark.app /Applications/
+xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
+  <p>Public macOS bundles are ad-hoc signed and not notarized. The release does not install a signing certificate or silently bypass Gatekeeper; review the source and release before deciding whether to allow the app to open. The zip contains <code>KubeSpark.app</code> with <code>kubespark</code> in <code>Contents/MacOS</code>.</p>
 </section>
 <section id="linux">
   <h2>Install on Linux</h2>
@@ -167,6 +176,10 @@ cargo run --release</code></pre></div>
 </section>
 <section id="troubleshooting">
   <h2>Troubleshooting</h2>
+  <h3>macOS says KubeSpark cannot be opened</h3>
+  <p>KubeSpark is ad-hoc signed and not notarized by Apple. Open <strong>System Settings &rarr; Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong> for KubeSpark, or clear the quarantine flag from Terminal:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
   <h3>KubeSpark cannot connect</h3>
   <p>Confirm the cluster is reachable with <code>kubectl cluster-info</code> and <code>kubectl get pods --all-namespaces</code>. Check that the active kubeconfig context in the sidebar is the one you expect. You can also set an explicit kubeconfig path in Connect Cluster.</p>
   <h3>Metrics or telemetry are missing</h3>

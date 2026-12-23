@@ -12,7 +12,19 @@ brew install --cask anuragambuj/tap/kubespark
 brew install anuragambuj/tap/kubespark
 ```
 
-On macOS, public bundles are ad-hoc signed and not notarized, so Gatekeeper may show an unidentified-developer warning on first launch. On Linux, install the runtime libraries listed under System Dependencies if launching KubeSpark.
+## macOS first launch (not notarized)
+
+Public macOS builds are ad-hoc signed and **not notarized by Apple**, so Gatekeeper may block the first launch. Do one of the following:
+
+1. Open KubeSpark once, then approve it in **System Settings → Privacy & Security → Open Anyway** and confirm.
+2. Clear the quarantine flag and launch from Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app
+```
+
+The public release does not install a signing certificate or bypass Gatekeeper automatically. On Linux, install the runtime libraries listed under System Dependencies if launching KubeSpark.
 
 ## System Dependencies
 

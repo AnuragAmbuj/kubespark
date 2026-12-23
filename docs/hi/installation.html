@@ -68,13 +68,13 @@
     <article class="platform-card">
       <span class="platform-label">macOS &middot; Apple silicon</span>
       <h3>macOS arm64</h3>
-      <p>M1, M2, M3 और नए Apple चिप्स के लिए। zip डाउनलोड करें, KubeSpark.app को Applications में ले जाएं और इसे खोलें।</p>
+      <p>M1, M2, M3 और नए Apple चिप्स के लिए। zip डाउनलोड करें, KubeSpark.app को Applications में ले जाएं और नीचे दिए गए notarization स्टेप्स का पालन करें।</p>
       <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/download/v0.1.1-alpha.1/KubeSpark-0.1.1-alpha.1-macos-arm64.zip" target="_blank" rel="noopener">macOS arm64 के लिए डाउनलोड करें</a>
     </article>
     <article class="platform-card">
       <span class="platform-label">macOS &middot; Intel</span>
       <h3>macOS x86_64</h3>
-      <p>Intel-आधारित Mac के लिए। ऐप बंडल ad-hoc signed है; यदि macOS पहली बार लॉन्च करने पर रोकता है, तो System Settings &rarr; Privacy &amp; Security खोलें और Open Anyway चुनें।</p>
+      <p>Intel-आधारित Mac के लिए। ऐप बंडल ad-hoc signed और notarized नहीं है; यदि macOS पहली बार लॉन्च करने पर रोकता है, तो नीचे दिए गए macOS फ़र्स्ट-लॉन्च स्टेप्स का पालन करें।</p>
       <a class="btn btn-secondary" href="https://github.com/AnuragAmbuj/kubespark/releases/download/v0.1.1-alpha.1/KubeSpark-0.1.1-alpha.1-macos-x86_64.zip" target="_blank" rel="noopener">macOS x86_64 के लिए डाउनलोड करें</a>
     </article>
     <article class="platform-card">
@@ -95,24 +95,33 @@
 <section id="homebrew">
   <h2>Homebrew (macOS और Linux)</h2>
   <p><a href="https://github.com/AnuragAmbuj/homebrew-tap" target="_blank" rel="noopener">AnuragAmbuj/homebrew-tap</a> tap के ज़रिए इंस्टॉल करें:</p>
-  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app)
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code># macOS (KubeSpark.app; ad-hoc signed, not notarized by Apple)
 brew install --cask anuragambuj/tap/kubespark
 
 # Linux (kubespark)
 brew install anuragambuj/tap/kubespark</code></pre></div>
+  <div class="callout"><strong>macOS Apple द्वारा notarized नहीं है।</strong> सार्वजनिक KubeSpark बिल्ड ad-hoc signed हैं और Apple द्वारा notarized नहीं हैं, इसलिए Homebrew या zip से इंस्टॉल करने पर Gatekeeper पहली लॉन्च रोक सकता है। एक बार <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong> से अनुमति दें, या Terminal से quarantine फ़्लैग हटाएँ:</div>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
   <p>macOS पर <code>brew upgrade --cask kubespark</code> और Linux पर <code>brew upgrade kubespark</code> से अपग्रेड करें। macOS पर <code>brew uninstall --cask kubespark</code> या Linux पर <code>brew uninstall kubespark</code> से अनइंस्टॉल करें।</p>
-  <p>macOS पर सार्वजनिक बंडल ad-hoc signed और notarized नहीं हैं, इसलिए पहली बार लॉन्च करने पर Gatekeeper एक अनजान डेवलपर चेतावनी दिखा सकता है। Linux पर, यदि डेस्कटॉप UI शुरू नहीं होती है तो नीचे दी गई रनटाइम लाइब्रेरीज़ इंस्टॉल करें।</p>
+  <p>Linux पर, यदि डेस्कटॉप UI शुरू नहीं होती है तो नीचे दी गई रनटाइम लाइब्रेरीज़ इंस्टॉल करें।</p>
 </section>
 <section id="macos">
   <h2>macOS पर इंस्टॉल करें</h2>
   <ol class="steps">
     <li>GitHub Releases से <code>KubeSpark-&lt;version&gt;-macos-arm64.zip</code> या <code>KubeSpark-&lt;version&gt;-macos-x86_64.zip</code> डाउनलोड करें।</li>
     <li>आर्काइव को अनज़िप करें और <code>KubeSpark.app</code> को अपने Applications फ़ोल्डर में ड्रैग करें।</li>
-    <li>KubeSpark खोलें। पहली बार लॉन्च करने पर macOS आपसे इंटरनेट से डाउनलोड किए गए ऐप की पुष्टि करने के लिए कह सकता है, क्योंकि बिल्ड ad-hoc signed है। ज़रूरत पड़ने पर System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway का उपयोग करें।</li>
-    <li>KubeSpark आपके वर्तमान kubeconfig कॉन्टेक्स्ट का उपयोग करते हुए Cluster Overview पर खुलता है।</li>
+    <li>चूँकि ऐप <strong>Apple द्वारा notarized नहीं है</strong>, लॉन्च करने से पहले macOS का quarantine फ़्लैग हटाएँ:
+      <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app</code></pre></div>
+      <p>या KubeSpark को एक बार खोलें और <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong> से अनुमति दें।</p>
+    </li>
+    <li>KubeSpark खोलें। यह आपके वर्तमान kubeconfig कॉन्टेक्स्ट का उपयोग करते हुए Cluster Overview पर खुलता है।</li>
   </ol>
   <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>unzip KubeSpark-0.1.1-alpha.1-macos-arm64.zip
-open KubeSpark.app</code></pre></div>
+mv KubeSpark.app /Applications/
+xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
+  <p>सार्वजनिक macOS बंडल ad-hoc signed हैं और notarized नहीं हैं। रिलीज़ कोई साइनिंग सर्टिफ़िकेट इंस्टॉल नहीं करती और न ही Gatekeeper को चुपचाप बायपास करती है; ऐप खोलने की अनुमति देने से पहले सोर्स और रिलीज़ की समीक्षा करें। zip में <code>KubeSpark.app</code> होता है जिसमें <code>Contents/MacOS</code> के अंदर <code>kubespark</code> होता है।</p>
 </section>
 <section id="linux">
   <h2>Linux पर इंस्टॉल करें</h2>
@@ -167,6 +176,10 @@ cargo run --release</code></pre></div>
 </section>
 <section id="troubleshooting">
   <h2>समस्या निवारण</h2>
+  <h3>macOS कहता है KubeSpark को खोला नहीं जा सकता</h3>
+  <p>KubeSpark ad-hoc signed है और Apple द्वारा notarized नहीं है। <strong>System Settings &rarr; Privacy &amp; Security</strong> खोलें और KubeSpark के लिए <strong>Open Anyway</strong> चुनें, या Terminal से quarantine फ़्लैग हटाएँ:</p>
+  <div class="terminal-window"><div class="bar"><span></span><span></span><span></span></div><pre><code>xattr -dr com.apple.quarantine /Applications/KubeSpark.app
+open /Applications/KubeSpark.app</code></pre></div>
   <h3>KubeSpark कनेक्ट नहीं हो पा रहा</h3>
   <p>सुनिश्चित करें कि क्लस्टर <code>kubectl cluster-info</code> और <code>kubectl get pods --all-namespaces</code> से पहुंच योग्य है। जांचें कि साइडबार में सक्रिय kubeconfig कॉन्टेक्स्ट वही है जिसकी आप अपेक्षा करते हैं। आप Connect Cluster में स्पष्ट kubeconfig पाथ भी सेट कर सकते हैं।</p>
   <h3>मेट्रिक्स या टेलीमेट्री गायब हैं</h3>
