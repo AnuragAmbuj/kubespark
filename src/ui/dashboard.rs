@@ -1252,6 +1252,33 @@ impl DashboardView {
                 .child(self.render_empty_state("Prometheus has not reported RED metrics yet."));
         }
 
+        if !snapshot.database_health.is_empty() {
+            panel = panel
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(self.colors.text_secondary)
+                        .child("Database · client metrics"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .px_2()
+                        .text_xs()
+                        .text_color(self.colors.text_muted)
+                        .child(div().flex_1().child("Service"))
+                        .child(div().w(px(110.0)).child("Namespace"))
+                        .child(div().w(px(80.0)).child("Ops/s"))
+                        .child(div().w(px(90.0)).child("p95")),
+                );
+            for database in &snapshot.database_health {
+                panel = panel.child(self.render_database_health_row(database));
+            }
+        }
+
         if !snapshot.events.is_empty() {
             panel = panel.child(
                 div()
@@ -1886,6 +1913,64 @@ impl DashboardView {
                     .text_xs()
                     .text_color(self.colors.text_muted)
                     .child(detail.to_string()),
+            )
+    }
+
+    fn render_database_health_row(
+        &self,
+        database: &crate::observability::DatabaseHealth,
+    ) -> impl IntoElement {
+        let p95 = database
+            .p95_latency_ms
+            .map(|ms| {
+                if ms >= 1000.0 {
+                    format!("{:.2}s", ms / 1000.0)
+                } else {
+                    format!("{ms:.0}ms")
+                }
+            })
+            .unwrap_or_else(|| "—".to_string());
+
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_2()
+            .rounded_md()
+            .bg(Hsla::from(self.colors.bg_element).alpha(0.3))
+            .text_xs()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(self.colors.text_primary)
+                    .child(database.service.clone()),
+            )
+            .child(
+                div()
+                    .w(px(110.0))
+                    .truncate()
+                    .text_color(self.colors.text_secondary)
+                    .child(if database.namespace.is_empty() {
+                        "—".to_string()
+                    } else {
+                        database.namespace.clone()
+                    }),
+            )
+            .child(
+                div()
+                    .w(px(80.0))
+                    .text_color(self.colors.text_secondary)
+                    .child(format!("{:.2}", database.operation_rate)),
+            )
+            .child(
+                div()
+                    .w(px(90.0))
+                    .text_color(self.colors.status_info)
+                    .child(p95),
             )
     }
 

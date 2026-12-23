@@ -9,7 +9,8 @@ use crate::kubernetes::{ClusterEvent, ResourceItem, ResourceKind};
 use crate::modules::extensions::gitops::GitOpsOwner;
 use crate::modules::extensions::hubble::{FlowDirection, FlowRow, FlowVerdict};
 use crate::observability::{
-    relative_time, MetricSample, ObservabilitySnapshot, ServiceHealth, TelemetryEvent,
+    relative_time, DatabaseHealth, MetricSample, ObservabilitySnapshot, ServiceHealth,
+    TelemetryEvent,
 };
 use crate::theme::ThemeColors;
 use crate::ui::components::{
@@ -1198,6 +1199,22 @@ impl DetailView {
                     .is_none_or(|ns| service.namespace == ns),
             })
             .collect();
+        let databases: Vec<&DatabaseHealth> = snapshot
+            .database_health
+            .iter()
+            .filter(|database| match resource.kind {
+                ResourceKind::Namespace => database.namespace == resource.name,
+                ResourceKind::Service => {
+                    database.service == resource.name
+                        && namespace
+                            .as_deref()
+                            .is_none_or(|ns| database.namespace == ns)
+                }
+                _ => namespace
+                    .as_deref()
+                    .is_none_or(|ns| database.namespace == ns),
+            })
+            .collect();
 
         let mut events: Vec<&TelemetryEvent> = snapshot
             .events
@@ -1262,7 +1279,7 @@ impl DetailView {
             content = content.child(div().flex().flex_wrap().gap_1p5().children(backend_cards));
         }
 
-        if scrapes.is_empty() && services.is_empty() && events.is_empty() {
+        if scrapes.is_empty() && services.is_empty() && databases.is_empty() && events.is_empty() {
             content = content.child(
                 div()
                     .flex()
@@ -1443,6 +1460,77 @@ impl DetailView {
                                     ),
                             ),
                     );
+            }
+            content = content.child(card);
+        }
+
+        if !databases.is_empty() {
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .p_4()
+                .gap_2()
+                .glass_card(glass_style, colors)
+                .child(ui_section_header("Database Client Metrics", colors));
+            for database in databases {
+                let p95 = database
+                    .p95_latency_ms
+                    .map(|ms| {
+                        if ms >= 1000.0 {
+                            format!("{:.2}s", ms / 1000.0)
+                        } else {
+                            format!("{ms:.0}ms")
+                        }
+                    })
+                    .unwrap_or_else(|| "—".to_string());
+                card = card.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .p_2p5()
+                        .rounded_lg()
+                        .bg(Hsla::from(colors.bg_element).alpha(0.35))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(colors.text_primary)
+                                        .child(database.service.clone()),
+                                )
+                                .child(div().text_xs().text_color(colors.text_muted).child(
+                                    if database.namespace.is_empty() {
+                                        "—".to_string()
+                                    } else {
+                                        database.namespace.clone()
+                                    },
+                                )),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_3()
+                                .text_xs()
+                                .child(
+                                    div()
+                                        .text_color(colors.text_secondary)
+                                        .child(format!("{:.2} ops/s", database.operation_rate)),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(colors.text_secondary)
+                                        .child(format!("p95 {p95}")),
+                                ),
+                        ),
+                );
             }
             content = content.child(card);
         }

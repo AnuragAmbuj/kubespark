@@ -26,6 +26,15 @@ pub struct ServiceHealth {
     pub p95_latency_ms: Option<f64>,
 }
 
+/// Database client health derived from Prometheus vector queries.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DatabaseHealth {
+    pub service: String,
+    pub namespace: String,
+    pub operation_rate: f64,
+    pub p95_latency_ms: Option<f64>,
+}
+
 /// Parse the Prometheus text exposition format. Comments and malformed lines are
 /// skipped so partial or noisy endpoints still produce useful results.
 pub fn parse_prometheus_text(input: &str) -> Vec<MetricSample> {
@@ -195,7 +204,16 @@ pub fn vector_to_service_map(
         else {
             continue;
         };
-        let namespace = row.labels.get("namespace").cloned().unwrap_or_default();
+        let namespace = ["namespace", "k8s_namespace_name", "namespace_name"]
+            .iter()
+            .find_map(|key| {
+                row.labels
+                    .get(*key)
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty())
+            })
+            .unwrap_or_default()
+            .to_string();
         map.insert((service.to_string(), namespace), row.value);
     }
     map
@@ -237,6 +255,33 @@ pub fn build_service_health(
         b.error_rate_percent
             .total_cmp(&a.error_rate_percent)
             .then_with(|| b.request_rate.total_cmp(&a.request_rate))
+            .then_with(|| a.service.cmp(&b.service))
+    });
+    health
+}
+
+/// Merge database operation rates and p95 latencies into sorted database health.
+pub fn build_database_health(
+    rates: BTreeMap<(String, String), f64>,
+    latencies: BTreeMap<(String, String), f64>,
+) -> Vec<DatabaseHealth> {
+    let mut health = Vec::new();
+    for ((service, namespace), rate) in rates {
+        let p95_latency_ms = latencies
+            .get(&(service.clone(), namespace.clone()))
+            .copied()
+            .filter(|value| value.is_finite())
+            .map(|seconds| (seconds * 1000.0).max(0.0));
+        health.push(DatabaseHealth {
+            service,
+            namespace,
+            operation_rate: rate.max(0.0),
+            p95_latency_ms,
+        });
+    }
+    health.sort_by(|a, b| {
+        b.operation_rate
+            .total_cmp(&a.operation_rate)
             .then_with(|| a.service.cmp(&b.service))
     });
     health
@@ -299,5 +344,40 @@ process_cpu_seconds_total 12.5
         assert_eq!(health[0].p95_latency_ms, Some(250.0));
         assert_eq!(health[1].service, "catalog");
         assert_eq!(health[1].p95_latency_ms, None);
+    }
+
+    #[test]
+    fn maps_beyla_otel_namespace_labels() {
+        let response = r#"{
+            "status": "success",
+            "data": {
+                "resultType": "vector",
+                "result": [
+                    {
+                        "metric": {
+                            "service_name": "chesster",
+                            "k8s_namespace_name": "chesster"
+                        },
+                        "value": [1700000000, "1.5"]
+                    }
+                ]
+            }
+        }"#;
+        let rows = parse_api_vector(response).expect("valid response");
+        let map = vector_to_service_map(rows, "service_name");
+        assert_eq!(map.get(&("chesster".into(), "chesster".into())), Some(&1.5));
+    }
+
+    #[test]
+    fn builds_database_health_with_latency() {
+        let mut rates = BTreeMap::new();
+        rates.insert(("chesster".to_string(), "chesster".to_string()), 12.0);
+        let mut latencies = BTreeMap::new();
+        latencies.insert(("chesster".to_string(), "chesster".to_string()), 0.04);
+        let health = build_database_health(rates, latencies);
+        assert_eq!(health.len(), 1);
+        assert_eq!(health[0].service, "chesster");
+        assert_eq!(health[0].operation_rate, 12.0);
+        assert_eq!(health[0].p95_latency_ms, Some(40.0));
     }
 }

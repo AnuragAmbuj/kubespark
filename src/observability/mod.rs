@@ -4,7 +4,7 @@ pub mod prometheus;
 
 pub use ebpf::{EbpfBreakdown, EbpfCollector, EbpfDropReason, EbpfMetricsSnapshot, EbpfPortCount};
 pub use loki::TelemetryEvent;
-pub use prometheus::{MetricSample, ServiceHealth};
+pub use prometheus::{DatabaseHealth, MetricSample, ServiceHealth};
 
 use crate::kubernetes::KubeClient;
 use crate::settings::ObservabilitySettings;
@@ -25,6 +25,7 @@ const MAX_SCRAPE_SAMPLES: usize = 160;
 pub struct ObservabilitySnapshot {
     pub backends: Vec<BackendStatus>,
     pub service_health: Vec<ServiceHealth>,
+    pub database_health: Vec<DatabaseHealth>,
     pub events: Vec<TelemetryEvent>,
     pub direct_scrapes: Vec<DirectScrape>,
     pub errors: Vec<String>,
@@ -127,106 +128,128 @@ struct ScrapeTarget {
 
 const RATE_QUERIES: &[(&str, &str)] = &[
     (
-        "sum by (service, namespace) (rate(http_server_duration_seconds_count[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_count[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_server_request_duration_seconds_count[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_count[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_server_requests_seconds_count[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_requests_seconds_count[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_requests_total[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_requests_total[5m]))",
         "service",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_duration_seconds_count[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_count[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_request_duration_seconds_count[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_count[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_requests_total[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_requests_total[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_requests_seconds_count[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_requests_seconds_count[5m]))",
         "service_name",
     ),
     (
-        "sum by (job, namespace) (rate(http_requests_total[5m]))",
+        "sum by (job, namespace, k8s_namespace_name) (rate(http_requests_total[5m]))",
         "job",
     ),
 ];
 
 const ERROR_QUERIES: &[(&str, &str)] = &[
     (
-        "sum by (service, namespace) (rate(http_server_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))",
         "service",
     ),
     (
-        "sum by (service, namespace) (rate(http_requests_total{status=~\"5..\"}[5m]))",
+        "sum by (service, namespace, k8s_namespace_name) (rate(http_requests_total{status=~\"5..\"}[5m]))",
         "service",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_requests_total{status=~\"5..\"}[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_requests_total{status=~\"5..\"}[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m]))",
         "service_name",
     ),
     (
-        "sum by (service_name, namespace) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))",
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))",
         "service_name",
     ),
 ];
 
 const LATENCY_QUERIES: &[(&str, &str)] = &[
     (
-        "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_server_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_bucket[5m])))",
         "service",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_server_request_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_bucket[5m])))",
         "service",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_server_requests_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service, namespace, k8s_namespace_name) (rate(http_server_requests_seconds_bucket[5m])))",
         "service",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_request_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service, namespace, k8s_namespace_name) (rate(http_request_duration_seconds_bucket[5m])))",
         "service",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service_name, namespace) (rate(http_server_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service_name, namespace, k8s_namespace_name) (rate(http_server_duration_seconds_bucket[5m])))",
         "service_name",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service_name, namespace) (rate(http_request_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service_name, namespace, k8s_namespace_name) (rate(http_request_duration_seconds_bucket[5m])))",
         "service_name",
     ),
     (
-        "histogram_quantile(0.95, sum by (le, service_name, namespace) (rate(http_server_request_duration_seconds_bucket[5m])))",
+        "histogram_quantile(0.95, sum by (le, service_name, namespace, k8s_namespace_name) (rate(http_server_request_duration_seconds_bucket[5m])))",
         "service_name",
+    ),
+];
+
+const DB_RATE_QUERIES: &[(&str, &str)] = &[
+    (
+        "sum by (service_name, namespace, k8s_namespace_name) (rate(db_client_operation_duration_seconds_count[5m]))",
+        "service_name",
+    ),
+    (
+        "sum by (service, namespace, k8s_namespace_name) (rate(db_client_operation_duration_seconds_count[5m]))",
+        "service",
+    ),
+];
+
+const DB_LATENCY_QUERIES: &[(&str, &str)] = &[
+    (
+        "histogram_quantile(0.95, sum by (le, service_name, namespace, k8s_namespace_name) (rate(db_client_operation_duration_seconds_bucket[5m])))",
+        "service_name",
+    ),
+    (
+        "histogram_quantile(0.95, sum by (le, service, namespace, k8s_namespace_name) (rate(db_client_operation_duration_seconds_bucket[5m])))",
+        "service",
     ),
 ];
 
@@ -297,21 +320,27 @@ impl KubeClient {
             tokio::join!(prometheus_future, loki_future, scrape_future);
 
         match prometheus_result {
-            Some(Ok(health)) => {
+            Some(Ok((health, database_health))) => {
                 let count = health.len();
+                let database_count = database_health.len();
                 snapshot.service_health = health;
+                snapshot.database_health = database_health;
+                let mut detail = format!(
+                    "{} · {} {}",
+                    prometheus_endpoint
+                        .as_ref()
+                        .map(Endpoint::location)
+                        .unwrap_or_default(),
+                    count,
+                    if count == 1 { "service" } else { "services" }
+                );
+                if database_count > 0 {
+                    detail.push_str(&format!(" · {database_count} db"));
+                }
                 snapshot.backends.push(BackendStatus {
                     kind: BackendKind::Prometheus,
                     connected: true,
-                    detail: format!(
-                        "{} · {} {}",
-                        prometheus_endpoint
-                            .as_ref()
-                            .map(Endpoint::location)
-                            .unwrap_or_default(),
-                        count,
-                        if count == 1 { "service" } else { "services" }
-                    ),
+                    detail,
                 });
             }
             Some(Err(error)) => {
@@ -648,13 +677,18 @@ async fn query_metric_map(
 async fn fetch_service_health(
     client: &kube::Client,
     endpoint: &Endpoint,
-) -> Result<Vec<ServiceHealth>> {
-    let (rates, errors, latencies) = tokio::try_join!(
+) -> Result<(Vec<ServiceHealth>, Vec<DatabaseHealth>)> {
+    let (rates, errors, latencies, db_rates, db_latencies) = tokio::try_join!(
         query_metric_map(client, endpoint, RATE_QUERIES),
         query_metric_map(client, endpoint, ERROR_QUERIES),
         query_metric_map(client, endpoint, LATENCY_QUERIES),
+        query_metric_map(client, endpoint, DB_RATE_QUERIES),
+        query_metric_map(client, endpoint, DB_LATENCY_QUERIES),
     )?;
-    Ok(prometheus::build_service_health(rates, errors, latencies))
+    Ok((
+        prometheus::build_service_health(rates, errors, latencies),
+        prometheus::build_database_health(db_rates, db_latencies),
+    ))
 }
 
 async fn fetch_loki_events(
