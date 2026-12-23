@@ -783,7 +783,7 @@ impl DetailView {
                 div()
                     .text_xs()
                     .text_color(colors.text_muted)
-                    .child("Cmd/Ctrl-click a reference to jump to it. Back/forward history is in the tab strip."),
+                    .child("Cmd/Ctrl-click a reference to jump to it. Back/forward history is in the title bar."),
             );
         let mut chips = div().flex().flex_wrap().gap_1p5();
         for (index, reference) in references.iter().enumerate() {

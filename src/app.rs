@@ -886,7 +886,7 @@ impl KubeSparkApp {
         App::on_action(&mut *cx, move |_: &crate::OpenDashboard, cx| {
             let _ = weak_actions.update(cx, |app, cx| {
                 app.begin_menu_command();
-                app.select_dashboard(cx);
+                app.open_view_tab(ActiveView::Dashboard, cx);
                 cx.notify();
             });
         });
@@ -895,7 +895,7 @@ impl KubeSparkApp {
             let kind = action.kind.clone();
             let _ = weak_actions.update(cx, |app, cx| {
                 app.begin_menu_command();
-                app.select_resource_kind(kind, cx);
+                app.open_view_tab(ActiveView::Resources(kind), cx);
                 cx.notify();
             });
         });
@@ -904,7 +904,7 @@ impl KubeSparkApp {
             let _ = weak_actions.update(cx, |app, cx| {
                 if app.module_available(MenuModule::Accelerators) {
                     app.begin_menu_command();
-                    app.select_extension_view(ActiveView::Accelerators, cx);
+                    app.open_view_tab(ActiveView::Accelerators, cx);
                     cx.notify();
                 }
             });
@@ -914,7 +914,7 @@ impl KubeSparkApp {
             let _ = weak_actions.update(cx, |app, cx| {
                 if app.module_available(MenuModule::Inference) {
                     app.begin_menu_command();
-                    app.select_extension_view(ActiveView::Inference, cx);
+                    app.open_view_tab(ActiveView::Inference, cx);
                     cx.notify();
                 }
             });
@@ -924,7 +924,7 @@ impl KubeSparkApp {
             let _ = weak_actions.update(cx, |app, cx| {
                 if app.module_available(MenuModule::Training) {
                     app.begin_menu_command();
-                    app.select_extension_view(ActiveView::Training, cx);
+                    app.open_view_tab(ActiveView::Training, cx);
                     cx.notify();
                 }
             });
@@ -934,7 +934,7 @@ impl KubeSparkApp {
             let _ = weak_actions.update(cx, |app, cx| {
                 if app.module_available(MenuModule::Data) {
                     app.begin_menu_command();
-                    app.select_extension_view(ActiveView::Data, cx);
+                    app.open_view_tab(ActiveView::Data, cx);
                     cx.notify();
                 }
             });
@@ -944,7 +944,7 @@ impl KubeSparkApp {
             let _ = weak_actions.update(cx, |app, cx| {
                 if app.module_available(MenuModule::VirtualMachines) {
                     app.begin_menu_command();
-                    app.select_extension_view(ActiveView::VirtualMachines, cx);
+                    app.open_view_tab(ActiveView::VirtualMachines, cx);
                     cx.notify();
                 }
             });
@@ -3718,11 +3718,35 @@ impl KubeSparkApp {
             }
         }
         log_view.set_containers(containers);
-        self.active_view = ActiveView::Logs(log_view);
-        self.show_detail = false;
-        self.pending_log_filter_clear = true;
-        self.sync_active_tab_title();
-        self.reload_logs(cx);
+        if let Some(id) = self
+            .tabs
+            .entries()
+            .iter()
+            .find(|entry| Self::tab_matches_log(&entry.state, &pod_name, &namespace))
+            .map(|entry| entry.id)
+        {
+            if Some(id) == self.tabs.active_id() {
+                self.pending_log_filter_clear = true;
+                self.reload_logs(cx);
+            } else {
+                self.save_active_tab_state();
+                if self.tabs.activate(id) {
+                    self.load_active_tab(cx);
+                }
+            }
+            return;
+        }
+        self.save_active_tab_state();
+        let title = format!("Logs · {pod_name}");
+        let state = TabState {
+            view: ActiveView::Logs(log_view),
+            selected_namespace: self.selected_namespace.clone(),
+            selected_resource: self.selected_resource.clone(),
+            show_detail: false,
+            inspector_tab: self.inspector_tab,
+        };
+        self.tabs.add(title, state);
+        self.load_active_tab(cx);
     }
 
     fn reload_logs(&mut self, cx: &mut Context<Self>) {
@@ -4203,7 +4227,7 @@ impl KubeSparkApp {
         self.selected_namespace = Some(namespace.to_string());
         self.finops_show_drawer = false;
         self.finops_breakdown = None;
-        self.select_resource_kind(ResourceKind::Deployment, cx);
+        self.open_view_tab(ActiveView::Resources(ResourceKind::Deployment), cx);
         cx.notify();
     }
 
@@ -7809,8 +7833,8 @@ impl KubeSparkApp {
     fn run_palette_action(&mut self, action: PaletteAction, cx: &mut Context<Self>) {
         self.close_overlay();
         match action {
-            PaletteAction::Dashboard => self.select_dashboard(cx),
-            PaletteAction::Resource(kind) => self.select_resource_kind(kind, cx),
+            PaletteAction::Dashboard => self.open_view_tab(ActiveView::Dashboard, cx),
+            PaletteAction::Resource(kind) => self.open_view_tab(ActiveView::Resources(kind), cx),
             PaletteAction::Catalog => self.open_catalog(cx),
             PaletteAction::Settings => self.show_settings = true,
             PaletteAction::Namespace(namespace) => self.select_namespace(namespace, cx),
@@ -7883,6 +7907,125 @@ impl KubeSparkApp {
             },
         );
         self.tabs = tabs;
+    }
+
+    fn tab_matches_view(state: &TabState, view: &ActiveView) -> bool {
+        match (&state.view, view) {
+            (ActiveView::Dashboard, ActiveView::Dashboard) => true,
+            (ActiveView::Resources(left), ActiveView::Resources(right)) => left == right,
+            (ActiveView::Logs(left), ActiveView::Logs(right)) => {
+                left.pod_name == right.pod_name && left.namespace == right.namespace
+            }
+            (left, right) => {
+                left.extension_kind().is_some() && left.extension_kind() == right.extension_kind()
+            }
+        }
+    }
+
+    fn tab_matches_log(state: &TabState, pod_name: &str, namespace: &str) -> bool {
+        matches!(
+            &state.view,
+            ActiveView::Logs(log) if log.pod_name == pod_name && log.namespace == namespace
+        )
+    }
+
+    fn tab_matches_resource(state: &TabState, resource: &ResourceItem) -> bool {
+        matches!(&state.view, ActiveView::Resources(kind) if *kind == resource.kind)
+            && state.selected_resource.as_ref().is_some_and(|selected| {
+                ResourceKey::from_resource(selected) == ResourceKey::from_resource(resource)
+            })
+    }
+
+    fn tab_title_for_view(view: &ActiveView) -> String {
+        match view {
+            ActiveView::Dashboard => "Cluster Overview".to_string(),
+            ActiveView::Resources(kind) => kind.display_name().to_string(),
+            ActiveView::Logs(log) => format!("Logs · {}", log.pod_name),
+            ActiveView::Accelerators => "Accelerators".to_string(),
+            ActiveView::Inference => "Inference".to_string(),
+            ActiveView::Training => "Training".to_string(),
+            ActiveView::Data => "Data & Streaming".to_string(),
+            ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+        }
+    }
+
+    fn tab_state_for_view(&self, view: ActiveView) -> TabState {
+        let selected_resource = match &view {
+            ActiveView::Logs(_) => self.selected_resource.clone(),
+            _ => None,
+        };
+        TabState {
+            view,
+            selected_namespace: self.selected_namespace.clone(),
+            selected_resource,
+            show_detail: false,
+            inspector_tab: InspectorTab::Summary,
+        }
+    }
+
+    /// Open a workspace tab for a top-level view, or focus the existing one.
+    fn open_view_tab(&mut self, view: ActiveView, cx: &mut Context<Self>) {
+        self.save_active_tab_state();
+        if let Some(id) = self
+            .tabs
+            .entries()
+            .iter()
+            .find(|entry| Self::tab_matches_view(&entry.state, &view))
+            .map(|entry| entry.id)
+        {
+            if Some(id) == self.tabs.active_id() {
+                let title = Self::tab_title_for_view(&view);
+                let state = self.tab_state_for_view(view);
+                if let Some(entry) = self.tabs.entry_mut(id) {
+                    entry.title = title;
+                    entry.state = state;
+                }
+                self.load_active_tab(cx);
+            } else if self.tabs.activate(id) {
+                self.load_active_tab(cx);
+            }
+            return;
+        }
+        let title = Self::tab_title_for_view(&view);
+        let state = self.tab_state_for_view(view);
+        self.tabs.add(title, state);
+        self.load_active_tab(cx);
+    }
+
+    /// Open a tab focused on one resource, or focus an existing resource tab.
+    fn open_resource_tab(
+        &mut self,
+        resource: ResourceItem,
+        selected_namespace: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.save_active_tab_state();
+        if let Some(id) = self
+            .tabs
+            .entries()
+            .iter()
+            .find(|entry| Self::tab_matches_resource(&entry.state, &resource))
+            .map(|entry| entry.id)
+        {
+            if Some(id) != self.tabs.active_id() && self.tabs.activate(id) {
+                self.load_active_tab(cx);
+            }
+            return;
+        }
+        let title = format!(
+            "{} · {}",
+            resource.kind.display_name().trim_end_matches('s'),
+            resource.name
+        );
+        let state = TabState {
+            view: ActiveView::Resources(resource.kind.clone()),
+            selected_namespace,
+            selected_resource: Some(resource),
+            show_detail: true,
+            inspector_tab: InspectorTab::Summary,
+        };
+        self.tabs.add(title, state);
+        self.load_active_tab(cx);
     }
 
     fn current_tab_title(&self) -> String {
@@ -8011,7 +8154,9 @@ impl KubeSparkApp {
                 self.active_view = ActiveView::Logs(log_view);
                 self.selected_resource = state.selected_resource;
                 self.show_detail = state.show_detail;
+                self.pending_log_filter_clear = true;
                 self.sync_active_tab_title();
+                self.reload_logs(cx);
             }
             view @ (ActiveView::Accelerators
             | ActiveView::Inference
@@ -8195,14 +8340,7 @@ impl KubeSparkApp {
             self.selected_namespace.clone()
         };
         self.remember_resource(resource.clone());
-        self.navigate_to(
-            NavLocation::Resources {
-                kind: resource.kind.clone(),
-                namespace: target_namespace,
-                resource: Some(resource),
-            },
-            cx,
-        );
+        self.open_resource_tab(resource, target_namespace, cx);
     }
 
     fn navigate_to_reference(&mut self, reference: ResourceRef, cx: &mut Context<Self>) {
@@ -11419,26 +11557,6 @@ impl KubeSparkApp {
             .theme
             .name()
             .to_string();
-        let mut content_title = match &self.active_view {
-            ActiveView::Dashboard => "Cluster Overview".to_string(),
-            ActiveView::Resources(kind) => kind.display_name().to_string(),
-            ActiveView::Logs(log) => format!("Logs — {}", log.pod_name),
-            ActiveView::Accelerators => "Accelerators".to_string(),
-            ActiveView::Inference => "Inference".to_string(),
-            ActiveView::Training => "Training".to_string(),
-            ActiveView::Data => "Data & Streaming".to_string(),
-            ActiveView::VirtualMachines => "Virtual Machines".to_string(),
-        };
-        if let Some(timestamp) = self.dvr_time_travel_ms {
-            let stamp = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(timestamp)
-                .map(|time| {
-                    time.with_timezone(&chrono::Local)
-                        .format("%H:%M:%S")
-                        .to_string()
-                })
-                .unwrap_or_else(|| timestamp.to_string());
-            content_title.push_str(&format!(" · REPLAY {stamp}"));
-        }
         let collapsed = self.is_sidebar_collapsed;
         // The kit title bar already pads past the macOS traffic lights (80px)
         // or the platform inset (12px). The sidebar zone fills the rest of the
@@ -11520,6 +11638,7 @@ impl KubeSparkApp {
                                     .flex()
                                     .items_center()
                                     .gap_2()
+                                    .flex_1()
                                     .min_w_0()
                                     .when(is_macos && collapsed, |el| {
                                         el.child(Self::sidebar_toggle_button(cx, colors))
@@ -11527,14 +11646,7 @@ impl KubeSparkApp {
                                     .when(!is_macos, |el| {
                                         el.child(Self::app_menu_button(cx, colors))
                                     })
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(colors.text_primary)
-                                            .truncate()
-                                            .child(content_title),
-                                    ),
+                                    .child(self.render_titlebar_tabs(colors, cx)),
                             )
                             .child(
                                 div()
@@ -12093,9 +12205,23 @@ impl KubeSparkApp {
         )
     }
 
-    fn render_tab_strip(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_titlebar_tabs(
+        &self,
+        colors: &ThemeColors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let active_id = self.tabs.active_id();
-        let active_title = self.current_tab_title();
+        let mut active_title = self.current_tab_title();
+        if let Some(timestamp) = self.dvr_time_travel_ms {
+            let stamp = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(timestamp)
+                .map(|time| {
+                    time.with_timezone(&chrono::Local)
+                        .format("%H:%M:%S")
+                        .to_string()
+                })
+                .unwrap_or_else(|| timestamp.to_string());
+            active_title.push_str(&format!(" · REPLAY {stamp}"));
+        }
         let entries: Vec<(u64, String, bool)> = self
             .tabs
             .entries()
@@ -12122,13 +12248,10 @@ impl KubeSparkApp {
         let mut strip = div()
             .flex()
             .items_center()
-            .h(px(36.0))
-            .px_2()
             .gap_1()
-            .w_full()
-            .bg(colors.bg_panel)
-            .border_b_1()
-            .border_color(colors.border);
+            .flex_1()
+            .min_w_0()
+            .h_full();
 
         strip = strip
             .child(
@@ -12789,18 +12912,9 @@ impl Render for KubeSparkApp {
                         });
                     },
                     move |view, _win, cx| {
-                        let _ = weak.update(cx, |this, cx| match view {
-                            ActiveView::Dashboard => this.select_dashboard(cx),
-                            ActiveView::Resources(kind) => {
-                                this.select_resource_kind(kind, cx);
-                            }
-                            ActiveView::Logs(_) => {}
-                            view @ (ActiveView::Accelerators
-                            | ActiveView::Inference
-                            | ActiveView::Training
-                            | ActiveView::Data
-                            | ActiveView::VirtualMachines) => {
-                                this.select_extension_view(view, cx);
+                        let _ = weak.update(cx, |this, cx| {
+                            if !matches!(view, ActiveView::Logs(_)) {
+                                this.open_view_tab(view, cx);
                             }
                         });
                     },
@@ -13085,7 +13199,6 @@ impl Render for KubeSparkApp {
             .when(self.is_time_traveling(), |el| {
                 el.border_2().border_color(colors.status_warning)
             })
-            .child(self.render_tab_strip(&colors, cx))
             .children(self.render_error_banner(cx, &colors))
             .children(self.render_notice_banner(&colors, cx))
             .child(
@@ -13635,6 +13748,49 @@ mod tests {
         );
         // Never negative, even if a tiny sidebar is configured.
         assert_eq!(super::titlebar_sidebar_zone(px(20.0), false, true), px(0.0));
+    }
+
+    #[test]
+    fn workspace_tabs_match_views_by_identity() {
+        use super::TabState;
+        use crate::kubernetes::ResourceKind;
+        use crate::ui::{ActiveView, InspectorTab};
+
+        let tab = |view| TabState {
+            view,
+            selected_namespace: None,
+            selected_resource: None,
+            show_detail: false,
+            inspector_tab: InspectorTab::Summary,
+        };
+        let dashboard = tab(ActiveView::Dashboard);
+        let pods = tab(ActiveView::Resources(ResourceKind::Pod));
+        let accelerators = tab(ActiveView::Accelerators);
+
+        assert!(super::KubeSparkApp::tab_matches_view(
+            &dashboard,
+            &ActiveView::Dashboard
+        ));
+        assert!(!super::KubeSparkApp::tab_matches_view(
+            &dashboard,
+            &ActiveView::Resources(ResourceKind::Pod)
+        ));
+        assert!(super::KubeSparkApp::tab_matches_view(
+            &pods,
+            &ActiveView::Resources(ResourceKind::Pod)
+        ));
+        assert!(!super::KubeSparkApp::tab_matches_view(
+            &pods,
+            &ActiveView::Resources(ResourceKind::Service)
+        ));
+        assert!(super::KubeSparkApp::tab_matches_view(
+            &accelerators,
+            &ActiveView::Accelerators
+        ));
+        assert!(!super::KubeSparkApp::tab_matches_view(
+            &accelerators,
+            &ActiveView::Inference
+        ));
     }
 
     #[test]
