@@ -27,6 +27,7 @@ bitflags! {
         const FLUX              = 1 << 15;
         const KUBEVIRT          = 1 << 16;
         const CILIUM_HUBBLE     = 1 << 17;
+        const CILIUM_EBPF       = 1 << 18;
     }
 }
 
@@ -119,8 +120,11 @@ impl CapabilityRegistry {
         dcgm_exporter: bool,
         mut hubble_relay: bool,
     ) {
-        if !groups.contains_key("cilium.io") {
+        let cilium_installed = groups.contains_key("cilium.io");
+        if !cilium_installed {
             hubble_relay = false;
+        } else {
+            self.capabilities.insert(ClusterCapabilities::CILIUM_EBPF);
         }
         if hubble_relay {
             self.capabilities.insert(ClusterCapabilities::CILIUM_HUBBLE);
@@ -797,5 +801,6 @@ mod tests {
         );
         registry.apply_discovered(groups, false, true);
         assert!(registry.has(ClusterCapabilities::CILIUM_HUBBLE));
+        assert!(registry.has(ClusterCapabilities::CILIUM_EBPF));
     }
 }

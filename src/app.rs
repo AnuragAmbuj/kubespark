@@ -62,7 +62,7 @@ use crate::kubernetes::{
     ClusterOverview, ContextInfo, KubeClient, ResourceItem, ResourceKind,
 };
 use crate::menu::{ActiveMenuView, MenuModule, MenuState};
-use crate::observability::ObservabilitySnapshot;
+use crate::observability::{EbpfCollector, EbpfMetricsSnapshot, ObservabilitySnapshot};
 use crate::settings::manager::SettingsManager;
 use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
@@ -150,6 +150,9 @@ pub struct KubeSparkApp {
     port_forwards: Vec<PortForwardSession>,
     observability: ObservabilitySnapshot,
     observability_loading: bool,
+    ebpf_metrics: EbpfMetricsSnapshot,
+    ebpf_metrics_loading: bool,
+    ebpf_watcher_running: bool,
     capability_registry: CapabilityRegistry,
     extension_snapshot: ExtensionSnapshot,
     extension_snapshot_loading: bool,
@@ -1370,6 +1373,9 @@ impl KubeSparkApp {
             port_forwards: Vec::new(),
             observability: ObservabilitySnapshot::default(),
             observability_loading: false,
+            ebpf_metrics: EbpfMetricsSnapshot::default(),
+            ebpf_metrics_loading: false,
+            ebpf_watcher_running: false,
             capability_registry: CapabilityRegistry::empty(),
             extension_snapshot: ExtensionSnapshot::default(),
             extension_snapshot_loading: false,
@@ -1521,6 +1527,9 @@ impl KubeSparkApp {
         self.node_metrics.clear();
         self.pod_metric_history.clear();
         self.node_metric_history.clear();
+        self.ebpf_metrics = EbpfMetricsSnapshot::default();
+        self.ebpf_metrics_loading = false;
+        self.capability_registry = CapabilityRegistry::empty();
         if matches!(self.active_view, ActiveView::Logs(_)) {
             self.active_view = ActiveView::Dashboard;
         }
@@ -1685,6 +1694,7 @@ impl KubeSparkApp {
         self.start_overview_watcher(cx);
         self.start_cluster_events_watcher(cx);
         self.start_observability_watcher(cx);
+        self.start_ebpf_metrics_watcher(cx);
         self.sync_active_tab_title();
     }
 
@@ -1849,6 +1859,76 @@ impl KubeSparkApp {
                 }
                 if settings.get_settings().observability.refresh_seconds != interval {
                     break;
+                }
+            }
+        });
+
+        self.watch_streams.push(handle);
+    }
+
+    /// Periodically scrape Cilium agent Prometheus endpoints for eBPF dataplane
+    /// metrics when Cilium is present. Hidden completely on non-Cilium clusters.
+    fn start_ebpf_metrics_watcher(&mut self, cx: &mut Context<Self>) {
+        if self.ebpf_watcher_running
+            || !self
+                .capability_registry
+                .has(ClusterCapabilities::CILIUM_EBPF)
+        {
+            return;
+        }
+        self.ebpf_watcher_running = true;
+        self.ebpf_metrics = EbpfMetricsSnapshot {
+            detected: true,
+            ..Default::default()
+        };
+        self.ebpf_metrics_loading = true;
+        let generation = self.context_generation;
+        let client = self.kube_client.clone();
+        let settings = self.settings_manager.clone();
+        let weak = cx.entity().downgrade();
+
+        let handle = cx.spawn(async move |_this, cx| {
+            let mut collector = EbpfCollector::new();
+            loop {
+                let interval = settings.get_settings().observability.refresh_seconds;
+                if interval == 0 {
+                    let _ = weak.update(cx, |app, cx| {
+                        if app.context_generation == generation && app.ebpf_metrics_loading {
+                            app.ebpf_metrics_loading = false;
+                            cx.notify();
+                        }
+                    });
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    continue;
+                }
+
+                let snapshot = client.collect_ebpf_metrics(&mut collector).await;
+                let still_current = weak
+                    .update(cx, |app, cx| {
+                        if app.context_generation != generation {
+                            return false;
+                        }
+                        app.ebpf_metrics = snapshot;
+                        app.ebpf_metrics_loading = false;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !still_current {
+                    break;
+                }
+
+                for _ in 0..interval.max(1) {
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    let still_current = weak
+                        .update(cx, |app, _| app.context_generation == generation)
+                        .unwrap_or(false);
+                    if !still_current {
+                        return;
+                    }
+                    if settings.get_settings().observability.refresh_seconds != interval {
+                        break;
+                    }
                 }
             }
         });
@@ -2996,6 +3076,8 @@ impl KubeSparkApp {
     fn stop_watchers(&mut self) {
         self.watch_streams.clear();
         self.log_follow_handles.clear();
+        self.ebpf_watcher_running = false;
+        self.ebpf_metrics_loading = false;
         self.extension_view_task = None;
         self.hubble_flow_task = None;
         self.hubble_status = None;
@@ -3889,6 +3971,17 @@ impl KubeSparkApp {
                     return;
                 }
                 app.capability_registry = registry;
+                if app
+                    .capability_registry
+                    .has(ClusterCapabilities::CILIUM_EBPF)
+                {
+                    if matches!(app.active_view, ActiveView::Dashboard) {
+                        app.start_ebpf_metrics_watcher(cx);
+                    }
+                } else {
+                    app.ebpf_metrics = EbpfMetricsSnapshot::default();
+                    app.ebpf_metrics_loading = false;
+                }
                 if let Some(kind) = app.active_view.extension_kind() {
                     app.start_extension_watcher(kind, cx);
                 }
@@ -6638,6 +6731,7 @@ impl KubeSparkApp {
             ActiveView::Dashboard => {
                 self.start_overview_watcher(cx);
                 self.start_cluster_events_watcher(cx);
+                self.start_ebpf_metrics_watcher(cx);
             }
             ActiveView::Logs(_) => {}
             ActiveView::Accelerators
@@ -8428,6 +8522,7 @@ impl KubeSparkApp {
                                     app.refresh_dashboard(cx);
                                     app.start_overview_watcher(cx);
                                     app.start_cluster_events_watcher(cx);
+                                    app.start_ebpf_metrics_watcher(cx);
                                 }
                                 ActiveView::Resources(kind) => {
                                     app.refresh(cx);
@@ -12315,6 +12410,7 @@ impl KubeSparkApp {
                 self.usage_history.clone(),
                 self.observability.clone(),
                 self.observability_loading,
+                self.ebpf_metrics.clone(),
             )
             .render()
             .into_any_element(),
@@ -12774,6 +12870,7 @@ impl Render for KubeSparkApp {
                 self.usage_history.clone(),
                 self.observability.clone(),
                 self.observability_loading,
+                self.ebpf_metrics.clone(),
             )
             .render()
             .into_any_element(),

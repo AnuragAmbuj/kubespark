@@ -1,10 +1,11 @@
 use crate::kubernetes::admin::{format_cpu, format_memory, NodeMetric, PodMetric};
 use crate::kubernetes::{ClusterEvent, ClusterOverview};
-use crate::observability::{relative_time, ObservabilitySnapshot};
+use crate::observability::{relative_time, EbpfMetricsSnapshot, ObservabilitySnapshot};
 use crate::theme::ThemeColors;
 use crate::ui::glass::{GlassExt, GlassStyle};
 use gpui::component::chart::{AreaChart, BarChart, PieChart};
 use gpui::component::plot::shape::BarAlignment;
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 
 const MAX_CHART_ROWS: usize = 6;
@@ -116,6 +117,49 @@ enum BarFormat {
     Cpu,
     Memory,
     Percent,
+}
+
+fn format_count(value: f64) -> String {
+    let value = value.max(0.0);
+    if value >= 1_000_000_000.0 {
+        format!("{:.2}B", value / 1_000_000_000.0)
+    } else if value >= 1_000_000.0 {
+        format!("{:.2}M", value / 1_000_000.0)
+    } else if value >= 1_000.0 {
+        format!("{:.1}k", value / 1_000.0)
+    } else if value >= 10.0 {
+        format!("{value:.0}")
+    } else if value > 0.0 {
+        format!("{value:.2}")
+    } else {
+        "0".to_string()
+    }
+}
+
+fn format_rate_count(rate: Option<f64>) -> String {
+    match rate {
+        Some(value) => format!("{}/s", format_count(value)),
+        None => "—".to_string(),
+    }
+}
+
+fn format_bytes(value: f64) -> String {
+    format_memory(value.max(0.0).round() as u64)
+}
+
+fn format_rate_bytes(rate: Option<f64>) -> String {
+    match rate {
+        Some(value) => format!("{}/s", format_bytes(value)),
+        None => "—".to_string(),
+    }
+}
+
+fn format_percent(value: Option<f64>) -> String {
+    match value {
+        Some(value) if value > 0.0 && value < 0.01 => "<0.01%".to_string(),
+        Some(value) => format!("{value:.2}%"),
+        None => "—".to_string(),
+    }
 }
 
 fn format_bar_value(value: f64, format: BarFormat) -> String {
@@ -233,6 +277,7 @@ pub struct DashboardView {
     usage_history: Vec<UsageSample>,
     observability: ObservabilitySnapshot,
     observability_loading: bool,
+    ebpf_metrics: EbpfMetricsSnapshot,
 }
 
 impl DashboardView {
@@ -248,6 +293,7 @@ impl DashboardView {
         usage_history: Vec<UsageSample>,
         observability: ObservabilitySnapshot,
         observability_loading: bool,
+        ebpf_metrics: EbpfMetricsSnapshot,
     ) -> Self {
         Self {
             glass_style,
@@ -260,6 +306,7 @@ impl DashboardView {
             usage_history,
             observability,
             observability_loading,
+            ebpf_metrics,
         }
     }
 
@@ -283,6 +330,9 @@ impl DashboardView {
                     .child(self.render_health())
                     .child(self.render_usage_trend())
                     .child(self.render_application_health())
+                    .when(self.ebpf_metrics.detected, |panel| {
+                        panel.child(self.render_ebpf_metrics())
+                    })
                     .child(
                         div()
                             .flex()
@@ -1270,6 +1320,212 @@ impl DashboardView {
         panel
     }
 
+    fn render_ebpf_metrics(&self) -> impl IntoElement {
+        let snapshot = &self.ebpf_metrics;
+        let subtitle = if snapshot.agents_total > 0 {
+            if snapshot.agents_sampled < snapshot.agents_total {
+                format!(
+                    "Cilium eBPF · {} of {} agents sampled",
+                    snapshot.agents_scraped, snapshot.agents_total
+                )
+            } else {
+                format!(
+                    "Cilium eBPF · {}/{} agents",
+                    snapshot.agents_scraped, snapshot.agents_total
+                )
+            }
+        } else {
+            "Cilium eBPF dataplane".to_string()
+        };
+        let mut panel = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .p_5()
+            .gap_4()
+            .glass_card(self.glass_style, &self.colors)
+            .child(self.render_panel_header("eBPF Network Metrics", &subtitle));
+
+        if snapshot.agents_scraped == 0 {
+            return panel.child(
+                self.render_empty_state(
+                    snapshot
+                        .error
+                        .as_deref()
+                        .unwrap_or("Waiting for Cilium agent metrics…"),
+                ),
+            );
+        }
+
+        panel = panel.child(
+            div()
+                .flex()
+                .items_stretch()
+                .w_full()
+                .gap_3()
+                .child(self.render_ebpf_metric_card(
+                    "Forwarded",
+                    &format_rate_count(snapshot.forwarded_packets_per_sec),
+                    &format!(
+                        "{} packets total",
+                        format_count(snapshot.forwarded_packets_total)
+                    ),
+                    self.colors.status_ok,
+                ))
+                .child(self.render_ebpf_metric_card(
+                    "Throughput",
+                    &format_rate_bytes(snapshot.forwarded_bytes_per_sec),
+                    &format!("{} forwarded", format_bytes(snapshot.forwarded_bytes_total)),
+                    self.colors.status_info,
+                ))
+                .child(self.render_ebpf_metric_card(
+                    "Dropped",
+                    &format_rate_count(snapshot.dropped_packets_per_sec),
+                    &format!(
+                        "{} packets total",
+                        format_count(snapshot.dropped_packets_total)
+                    ),
+                    self.colors.status_warning,
+                ))
+                .child(self.render_ebpf_metric_card(
+                    "Drop Rate",
+                    &format_percent(snapshot.drop_percent),
+                    &format!("{} dropped", format_bytes(snapshot.dropped_bytes_total)),
+                    self.colors.status_error,
+                )),
+        );
+
+        if snapshot.hubble_flows_seen {
+            panel = panel.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .px_2()
+                    .py_1p5()
+                    .rounded_md()
+                    .bg(Hsla::from(self.colors.bg_element).alpha(0.3))
+                    .text_xs()
+                    .child(
+                        div()
+                            .text_color(self.colors.text_secondary)
+                            .child("Hubble flows"),
+                    )
+                    .child(div().text_color(self.colors.text_primary).child(format!(
+                        "{}/s · {} total",
+                        format_count(snapshot.hubble_flows_per_sec.unwrap_or(0.0)),
+                        format_count(snapshot.hubble_flows_total)
+                    ))),
+            );
+        }
+
+        if !snapshot.drop_reasons.is_empty() {
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(self.colors.text_secondary)
+                            .child("Top drop reasons"),
+                    )
+                    .children(snapshot.drop_reasons.iter().map(|reason| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_2()
+                            .py_1p5()
+                            .rounded_md()
+                            .bg(Hsla::from(self.colors.bg_element).alpha(0.3))
+                            .text_xs()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_color(self.colors.text_primary)
+                                    .child(reason.reason.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_3()
+                                    .child(
+                                        div()
+                                            .text_color(self.colors.status_error)
+                                            .child(format!("{} drops", format_count(reason.count))),
+                                    )
+                                    .when(reason.bytes > 0.0, |row| {
+                                        row.child(
+                                            div()
+                                                .text_color(self.colors.text_muted)
+                                                .child(format_bytes(reason.bytes)),
+                                        )
+                                    }),
+                            )
+                    })),
+            );
+        }
+
+        panel
+    }
+
+    fn render_ebpf_metric_card(
+        &self,
+        title: &str,
+        value: &str,
+        detail: &str,
+        dot_color: Rgba,
+    ) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_3()
+            .rounded_lg()
+            .bg(Hsla::from(self.colors.bg_element).alpha(0.45))
+            .border_1()
+            .border_color(Hsla::from(self.colors.border).alpha(0.6))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(self.colors.text_primary)
+                            .child(title.to_string()),
+                    ),
+            )
+            .child(
+                div()
+                    .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(self.colors.text_primary)
+                    .child(value.to_string()),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_xs()
+                    .text_color(self.colors.text_muted)
+                    .child(detail.to_string()),
+            )
+    }
+
     fn render_service_health_row(
         &self,
         service: &crate::observability::ServiceHealth,
@@ -1673,7 +1929,8 @@ impl DashboardView {
 #[cfg(test)]
 mod tests {
     use super::{
-        format_bar_value, format_window, node_bars, percentage, pod_bars, relative_age_label,
+        format_bar_value, format_bytes, format_count, format_percent, format_rate_bytes,
+        format_rate_count, format_window, node_bars, percentage, pod_bars, relative_age_label,
         shorten_label, trend_points, BarFormat, PodMetric, UsageSample,
     };
     use crate::kubernetes::ClusterOverview;
@@ -1733,6 +1990,22 @@ mod tests {
         assert!(cpu[0].tooltip.starts_with("38%"));
         let memory = node_bars(&nodes, true);
         assert!((memory[0].value - 25.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn ebpf_metric_formatters_cover_rates_and_percentages() {
+        assert_eq!(format_count(0.0), "0");
+        assert_eq!(format_count(4.2), "4.20");
+        assert_eq!(format_count(1500.0), "1.5k");
+        assert_eq!(format_count(2_500_000.0), "2.50M");
+        assert_eq!(format_rate_count(Some(120.0)), "120/s");
+        assert_eq!(format_rate_count(None), "—");
+        assert_eq!(format_rate_bytes(Some(2048.0)), "2 KiB/s");
+        assert_eq!(format_bytes(512.0), "512 B");
+        assert_eq!(format_percent(Some(0.0)), "0.00%");
+        assert_eq!(format_percent(Some(0.002)), "<0.01%");
+        assert_eq!(format_percent(Some(8.0)), "8.00%");
+        assert_eq!(format_percent(None), "—");
     }
 
     #[test]

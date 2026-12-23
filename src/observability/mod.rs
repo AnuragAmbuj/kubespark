@@ -1,6 +1,8 @@
+pub mod ebpf;
 pub mod loki;
 pub mod prometheus;
 
+pub use ebpf::{EbpfCollector, EbpfDropReason, EbpfMetricsSnapshot};
 pub use loki::TelemetryEvent;
 pub use prometheus::{MetricSample, ServiceHealth};
 
@@ -229,6 +231,18 @@ const LATENCY_QUERIES: &[(&str, &str)] = &[
 ];
 
 impl KubeClient {
+    /// Collect Cilium eBPF dataplane metrics through the Kubernetes API proxy.
+    pub async fn collect_ebpf_metrics(&self, collector: &mut EbpfCollector) -> EbpfMetricsSnapshot {
+        match self.get_client().await {
+            Ok(client) => collector.collect(&client).await,
+            Err(error) => EbpfMetricsSnapshot {
+                detected: true,
+                error: Some(error.to_string()),
+                ..Default::default()
+            },
+        }
+    }
+
     /// Gather Prometheus service health, Loki/OTel events and annotated pod metrics.
     pub async fn collect_observability(
         &self,
