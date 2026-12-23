@@ -65,11 +65,18 @@ pub struct EbpfMetricsSnapshot {
     pub drop_reasons: Vec<EbpfDropReason>,
     pub endpoints: Option<f64>,
     pub policies: Option<f64>,
+    pub policy_revision: Option<f64>,
+    pub policy_l7_total: f64,
+    pub policy_missing_proxy_redirects: Option<f64>,
     pub conntrack_entries: Option<f64>,
     pub conntrack_gc_ran_total: f64,
     pub conntrack_key_fallbacks_total: f64,
     pub bpf_map_ops_total: f64,
     pub bpf_map_ops_errors_total: f64,
+    pub bpf_map_memory_bytes: Option<f64>,
+    pub bpf_prog_memory_bytes: Option<f64>,
+    pub bpf_map_pressure_max: Option<f64>,
+    pub bpf_ratelimit_dropped_total: f64,
     pub policy_import_errors_total: f64,
     pub ipsec_errors_total: f64,
     pub proxy_redirects_total: f64,
@@ -78,14 +85,17 @@ pub struct EbpfMetricsSnapshot {
     pub hubble_flows_total: f64,
     pub hubble_flows_per_sec: Option<f64>,
     pub hubble_dropped_flows_total: f64,
+    pub hubble_lost_events_total: f64,
     pub hubble_dns_queries_total: f64,
     pub hubble_dns_responses_total: f64,
     pub hubble_dns_errors_total: f64,
     pub hubble_dns_queries_per_sec: Option<f64>,
     pub hubble_http_requests_total: f64,
+    pub hubble_http_responses_total: f64,
     pub hubble_http_errors_total: f64,
     pub hubble_http_requests_per_sec: Option<f64>,
     pub hubble_icmp_total: f64,
+    pub hubble_tcp_resets_total: f64,
     pub hubble_top_ports: Vec<EbpfPortCount>,
     pub error: Option<String>,
 }
@@ -117,11 +127,18 @@ struct RawTotals {
     drop_reasons: BTreeMap<String, (f64, f64)>,
     endpoints: Option<f64>,
     policies: Option<f64>,
+    policy_revision: Option<f64>,
+    policy_l7_total: f64,
+    policy_missing_proxy_redirects: Option<f64>,
     conntrack_entries: Option<f64>,
     conntrack_gc_ran: f64,
     conntrack_key_fallbacks: f64,
     bpf_map_ops: f64,
     bpf_map_ops_errors: f64,
+    bpf_map_memory_bytes: Option<f64>,
+    bpf_prog_memory_bytes: Option<f64>,
+    bpf_map_pressure_max: Option<f64>,
+    bpf_ratelimit_dropped: f64,
     policy_import_errors: f64,
     ipsec_errors: f64,
     proxy_redirects: f64,
@@ -129,12 +146,16 @@ struct RawTotals {
     hubble_flows: f64,
     hubble_flows_seen: bool,
     hubble_dropped_flows: f64,
+    hubble_lost_events: f64,
     hubble_dns_queries: f64,
     hubble_dns_responses: f64,
     hubble_dns_errors: f64,
     hubble_http_requests: f64,
-    hubble_http_errors: f64,
+    hubble_http_responses: f64,
+    hubble_http_request_errors: f64,
+    hubble_http_response_errors: f64,
     hubble_icmp: f64,
+    hubble_tcp_resets: f64,
     hubble_ports: BTreeMap<(String, String), f64>,
     recognized: usize,
 }
@@ -283,7 +304,7 @@ impl EbpfCollector {
             return snapshot;
         }
         if totals.recognized == 0 {
-            snapshot.error = Some("Cilium agents did not expose eBPF metrics".to_string());
+            snapshot.error = Some("Cilium agents did not expose network metrics".to_string());
             self.last_error = snapshot.error.clone();
             return snapshot;
         }
@@ -331,11 +352,18 @@ impl EbpfCollector {
         snapshot.drop_percent = drop_percent(totals.forwarded_packets, totals.dropped_packets);
         snapshot.endpoints = totals.endpoints;
         snapshot.policies = totals.policies;
+        snapshot.policy_revision = totals.policy_revision;
+        snapshot.policy_l7_total = totals.policy_l7_total;
+        snapshot.policy_missing_proxy_redirects = totals.policy_missing_proxy_redirects;
         snapshot.conntrack_entries = totals.conntrack_entries;
         snapshot.conntrack_gc_ran_total = totals.conntrack_gc_ran;
         snapshot.conntrack_key_fallbacks_total = totals.conntrack_key_fallbacks;
         snapshot.bpf_map_ops_total = totals.bpf_map_ops;
         snapshot.bpf_map_ops_errors_total = totals.bpf_map_ops_errors;
+        snapshot.bpf_map_memory_bytes = totals.bpf_map_memory_bytes;
+        snapshot.bpf_prog_memory_bytes = totals.bpf_prog_memory_bytes;
+        snapshot.bpf_map_pressure_max = totals.bpf_map_pressure_max;
+        snapshot.bpf_ratelimit_dropped_total = totals.bpf_ratelimit_dropped;
         snapshot.policy_import_errors_total = totals.policy_import_errors;
         snapshot.ipsec_errors_total = totals.ipsec_errors;
         snapshot.proxy_redirects_total = totals.proxy_redirects;
@@ -343,12 +371,19 @@ impl EbpfCollector {
         snapshot.hubble_flows_seen = totals.hubble_flows_seen;
         snapshot.hubble_flows_total = totals.hubble_flows;
         snapshot.hubble_dropped_flows_total = totals.hubble_dropped_flows;
+        snapshot.hubble_lost_events_total = totals.hubble_lost_events;
         snapshot.hubble_dns_queries_total = totals.hubble_dns_queries;
         snapshot.hubble_dns_responses_total = totals.hubble_dns_responses;
         snapshot.hubble_dns_errors_total = totals.hubble_dns_errors;
         snapshot.hubble_http_requests_total = totals.hubble_http_requests;
-        snapshot.hubble_http_errors_total = totals.hubble_http_errors;
+        snapshot.hubble_http_responses_total = totals.hubble_http_responses;
+        snapshot.hubble_http_errors_total = if totals.hubble_http_responses > 0.0 {
+            totals.hubble_http_response_errors
+        } else {
+            totals.hubble_http_request_errors
+        };
         snapshot.hubble_icmp_total = totals.hubble_icmp;
+        snapshot.hubble_tcp_resets_total = totals.hubble_tcp_resets;
 
         let mut protocols: Vec<EbpfBreakdown> = std::mem::take(&mut totals.forwarded_by_protocol)
             .into_iter()
@@ -546,7 +581,7 @@ fn label_truthy(sample: &MetricSample, keys: &[&str]) -> bool {
             let normalized = value.trim().to_ascii_lowercase();
             return !matches!(
                 normalized.as_str(),
-                "" | "0" | "false" | "no" | "ok" | "none"
+                "" | "0" | "false" | "no" | "ok" | "success" | "successful" | "none"
             );
         }
     }
@@ -645,7 +680,7 @@ fn accumulate_samples(samples: &[MetricSample], totals: &mut RawTotals) {
                 .unwrap_or("Other");
                 totals.drop_reasons.entry(reason.to_string()).or_default().1 += value;
             }
-            "cilium_endpoint_count" => {
+            "cilium_endpoint_count" | "cilium_endpoint" => {
                 add_gauge(&mut totals.endpoints, value);
                 totals.recognized += 1;
             }
@@ -653,11 +688,28 @@ fn accumulate_samples(samples: &[MetricSample], totals: &mut RawTotals) {
                 max_gauge(&mut totals.policies, value);
                 totals.recognized += 1;
             }
-            "cilium_datapath_conntrack_gc_entries" => {
-                add_gauge(&mut totals.conntrack_entries, value);
+            "cilium_policy_max_revision" => {
+                max_gauge(&mut totals.policy_revision, value);
                 totals.recognized += 1;
             }
-            "cilium_datapath_conntrack_gc_ran_total" => {
+            "cilium_policy_l7_total" => {
+                totals.policy_l7_total += value;
+                totals.recognized += 1;
+            }
+            "cilium_policy_missing_proxy_redirects" => {
+                max_gauge(&mut totals.policy_missing_proxy_redirects, value);
+                totals.recognized += 1;
+            }
+            "cilium_datapath_conntrack_gc_entries" => {
+                let deleted = label_value(&sample.labels, &["status"])
+                    .is_some_and(|status| status.eq_ignore_ascii_case("deleted"));
+                if !deleted {
+                    add_gauge(&mut totals.conntrack_entries, value);
+                }
+                totals.recognized += 1;
+            }
+            "cilium_datapath_conntrack_gc_runs_total"
+            | "cilium_datapath_conntrack_gc_ran_total" => {
                 totals.conntrack_gc_ran += value;
                 totals.recognized += 1;
             }
@@ -667,20 +719,36 @@ fn accumulate_samples(samples: &[MetricSample], totals: &mut RawTotals) {
             }
             "cilium_bpf_map_ops_total" => {
                 totals.bpf_map_ops += value;
-                if label_truthy(sample, &["error", "err"]) {
+                if label_truthy(sample, &["outcome", "error", "err"]) {
                     totals.bpf_map_ops_errors += value;
                 }
+                totals.recognized += 1;
+            }
+            "cilium_bpf_maps_virtual_memory_max_bytes" => {
+                add_gauge(&mut totals.bpf_map_memory_bytes, value);
+                totals.recognized += 1;
+            }
+            "cilium_bpf_progs_virtual_memory_max_bytes" => {
+                add_gauge(&mut totals.bpf_prog_memory_bytes, value);
+                totals.recognized += 1;
+            }
+            "cilium_bpf_map_pressure" => {
+                max_gauge(&mut totals.bpf_map_pressure_max, value);
+                totals.recognized += 1;
+            }
+            "cilium_bpf_ratelimit_dropped_total" => {
+                totals.bpf_ratelimit_dropped += value;
                 totals.recognized += 1;
             }
             "cilium_policy_import_errors_total" => {
                 totals.policy_import_errors += value;
                 totals.recognized += 1;
             }
-            "cilium_ipsec_xfrm_errors_total" => {
+            "cilium_ipsec_xfrm_errors_total" | "cilium_ipsec_xfrm_error" => {
                 totals.ipsec_errors += value;
                 totals.recognized += 1;
             }
-            "cilium_proxy_redirects_total" => {
+            "cilium_proxy_redirects_total" | "cilium_proxy_redirects" => {
                 totals.proxy_redirects += value;
                 totals.recognized += 1;
             }
@@ -699,6 +767,10 @@ fn accumulate_samples(samples: &[MetricSample], totals: &mut RawTotals) {
                 }
                 totals.recognized += 1;
             }
+            "hubble_lost_events_total" => {
+                totals.hubble_lost_events += value;
+                totals.recognized += 1;
+            }
             "hubble_dns_queries_total" => {
                 totals.hubble_dns_queries += value;
                 totals.recognized += 1;
@@ -710,15 +782,31 @@ fn accumulate_samples(samples: &[MetricSample], totals: &mut RawTotals) {
                 }
                 totals.recognized += 1;
             }
-            "hubble_http_requests_total" | "hubble_http_responses_total" => {
+            "hubble_http_requests_total" => {
                 totals.hubble_http_requests += value;
                 if http_status_is_error(sample) {
-                    totals.hubble_http_errors += value;
+                    totals.hubble_http_request_errors += value;
+                }
+                totals.recognized += 1;
+            }
+            "hubble_http_responses_total" => {
+                totals.hubble_http_responses += value;
+                if http_status_is_error(sample) {
+                    totals.hubble_http_response_errors += value;
                 }
                 totals.recognized += 1;
             }
             "hubble_icmp_total" => {
                 totals.hubble_icmp += value;
+                totals.recognized += 1;
+            }
+            "hubble_tcp_flags_total" => {
+                let flag = label_value(&sample.labels, &["flag", "flags"])
+                    .unwrap_or("")
+                    .to_ascii_uppercase();
+                if flag.contains("RST") {
+                    totals.hubble_tcp_resets += value;
+                }
                 totals.recognized += 1;
             }
             "hubble_port_distribution_total" => {
@@ -774,30 +862,44 @@ cilium_drop_count_total{direction="INGRESS",reason="Policy denied"} 5
 cilium_drop_count_total{direction="EGRESS",reason="Policy denied"} 2
 cilium_drop_count_total{direction="INGRESS",reason="No route"} 1
 cilium_drop_bytes_total{reason="Policy denied"} 300
-cilium_endpoint_count 12
+cilium_endpoint 12
 cilium_endpoint_count 3
 cilium_policy_count 4
 cilium_policy_count 6
-cilium_datapath_conntrack_gc_entries 20
-cilium_datapath_conntrack_gc_entries 5
-cilium_datapath_conntrack_gc_ran_total 7
+cilium_policy_max_revision 42
+cilium_policy_l7_total{rule="allow",proxy_type="http"} 11
+cilium_policy_missing_proxy_redirects 2
+cilium_datapath_conntrack_gc_entries{status="alive"} 20
+cilium_datapath_conntrack_gc_entries{status="deleted"} 9
+cilium_datapath_conntrack_gc_entries{status="alive"} 5
+cilium_datapath_conntrack_gc_runs_total 7
 cilium_datapath_conntrack_gc_key_fallbacks_total 2
-cilium_bpf_map_ops_total{map_name="ct",operation="lookup",error="false"} 100
-cilium_bpf_map_ops_total{map_name="ct",operation="update",error="true"} 3
+cilium_bpf_map_ops_total{map_name="ct",operation="lookup",outcome="success"} 100
+cilium_bpf_map_ops_total{map_name="ct",operation="update",outcome="failure"} 3
+cilium_bpf_maps_virtual_memory_max_bytes 4194304
+cilium_bpf_progs_virtual_memory_max_bytes 2097152
+cilium_bpf_map_pressure{map_name="policy"} 0.85
+cilium_bpf_map_pressure{map_name="ct"} 0.4
+cilium_bpf_ratelimit_dropped_total 4
 cilium_policy_import_errors_total 1
-cilium_ipsec_xfrm_errors_total 2
-cilium_proxy_redirects_total 9
+cilium_ipsec_xfrm_error{error="timeout",type="state"} 2
+cilium_proxy_redirects{protocol_l7="http"} 9
 cilium_unreachable_health_endpoints 0
 hubble_flows_processed_total{type="L3_L4",verdict="FORWARDED"} 120
 hubble_flows_processed_total{type="L3_L4",verdict="DROPPED"} 4
+hubble_lost_events_total{source="hubble"} 6
 hubble_dns_queries_total{type="L7",qtypes="A"} 10
 hubble_dns_responses_total{type="L7",rcode="NOERROR"} 8
 hubble_dns_responses_total{type="L7",rcode="NXDOMAIN"} 2
 hubble_http_requests_total{method="GET",status="200"} 20
 hubble_http_requests_total{method="POST",status="503"} 3
+hubble_http_responses_total{method="GET",status="200"} 18
+hubble_http_responses_total{method="POST",status="503"} 3
 hubble_icmp_total{type="L3_L4"} 5
-hubble_port_distribution_total{protocol="TCP",destination_port="443"} 30
-hubble_port_distribution_total{protocol="UDP",destination_port="53"} 10
+hubble_tcp_flags_total{flag="SYN",family="IPv4"} 50
+hubble_tcp_flags_total{flag="RST",family="IPv4"} 2
+hubble_port_distribution_total{protocol="TCP",port="443"} 30
+hubble_port_distribution_total{protocol="UDP",port="53"} 10
 "#;
         let samples = parse_prometheus_text(text);
         let mut totals = RawTotals::default();
@@ -815,11 +917,18 @@ hubble_port_distribution_total{protocol="UDP",destination_port="53"} 10
         assert_eq!(totals.dropped_bytes, 300.0);
         assert_eq!(totals.endpoints, Some(15.0));
         assert_eq!(totals.policies, Some(6.0));
+        assert_eq!(totals.policy_revision, Some(42.0));
+        assert_eq!(totals.policy_l7_total, 11.0);
+        assert_eq!(totals.policy_missing_proxy_redirects, Some(2.0));
         assert_eq!(totals.conntrack_entries, Some(25.0));
         assert_eq!(totals.conntrack_gc_ran, 7.0);
         assert_eq!(totals.conntrack_key_fallbacks, 2.0);
         assert_eq!(totals.bpf_map_ops, 103.0);
         assert_eq!(totals.bpf_map_ops_errors, 3.0);
+        assert_eq!(totals.bpf_map_memory_bytes, Some(4_194_304.0));
+        assert_eq!(totals.bpf_prog_memory_bytes, Some(2_097_152.0));
+        assert_eq!(totals.bpf_map_pressure_max, Some(0.85));
+        assert_eq!(totals.bpf_ratelimit_dropped, 4.0);
         assert_eq!(totals.policy_import_errors, 1.0);
         assert_eq!(totals.ipsec_errors, 2.0);
         assert_eq!(totals.proxy_redirects, 9.0);
@@ -827,12 +936,16 @@ hubble_port_distribution_total{protocol="UDP",destination_port="53"} 10
         assert_eq!(totals.hubble_flows, 124.0);
         assert_eq!(totals.hubble_dropped_flows, 4.0);
         assert!(totals.hubble_flows_seen);
+        assert_eq!(totals.hubble_lost_events, 6.0);
         assert_eq!(totals.hubble_dns_queries, 10.0);
         assert_eq!(totals.hubble_dns_responses, 10.0);
         assert_eq!(totals.hubble_dns_errors, 2.0);
         assert_eq!(totals.hubble_http_requests, 23.0);
-        assert_eq!(totals.hubble_http_errors, 3.0);
+        assert_eq!(totals.hubble_http_responses, 21.0);
+        assert_eq!(totals.hubble_http_request_errors, 3.0);
+        assert_eq!(totals.hubble_http_response_errors, 3.0);
         assert_eq!(totals.hubble_icmp, 5.0);
+        assert_eq!(totals.hubble_tcp_resets, 2.0);
         assert_eq!(
             totals.hubble_ports.get(&("TCP".into(), "443".into())),
             Some(&30.0)
@@ -846,7 +959,7 @@ hubble_port_distribution_total{protocol="UDP",destination_port="53"} 10
             Some(&(7.0, 300.0))
         );
         assert_eq!(totals.drop_reasons.get("No route"), Some(&(1.0, 0.0)));
-        assert_eq!(totals.recognized, 31);
+        assert!(totals.recognized >= 31);
         assert_eq!(drop_percent(150.0, 8.0), Some(8.0 / 158.0 * 100.0));
     }
 

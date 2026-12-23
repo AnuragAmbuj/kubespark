@@ -1325,17 +1325,17 @@ impl DashboardView {
         let subtitle = if snapshot.agents_total > 0 {
             if snapshot.agents_sampled < snapshot.agents_total {
                 format!(
-                    "Cilium eBPF · {} of {} agents sampled",
+                    "Cilium · {} of {} agents sampled",
                     snapshot.agents_scraped, snapshot.agents_total
                 )
             } else {
                 format!(
-                    "Cilium eBPF · {}/{} agents",
+                    "Cilium · {}/{} agents",
                     snapshot.agents_scraped, snapshot.agents_total
                 )
             }
         } else {
-            "Cilium eBPF dataplane".to_string()
+            "Cilium dataplane".to_string()
         };
         let mut panel = div()
             .flex()
@@ -1344,7 +1344,7 @@ impl DashboardView {
             .p_5()
             .gap_4()
             .glass_card(self.glass_style, &self.colors)
-            .child(self.render_panel_header("eBPF Network Metrics", &subtitle));
+            .child(self.render_panel_header("Network & Service Metrics", &subtitle));
 
         if snapshot.agents_scraped == 0 {
             return panel.child(
@@ -1412,6 +1412,14 @@ impl DashboardView {
                 self.colors.status_ok,
             ));
         }
+        if let Some(revision) = snapshot.policy_revision {
+            dataplane_tiles.push((
+                "Policy Revision",
+                format_count(revision),
+                "Highest policy revision".to_string(),
+                self.colors.status_info,
+            ));
+        }
         if let Some(entries) = snapshot.conntrack_entries {
             let detail = if snapshot.conntrack_gc_ran_total > 0.0 {
                 format!(
@@ -1420,10 +1428,10 @@ impl DashboardView {
                     format_count(snapshot.conntrack_key_fallbacks_total)
                 )
             } else {
-                "Conntrack entries".to_string()
+                "Active connections".to_string()
             };
             dataplane_tiles.push((
-                "Conntrack",
+                "Connections",
                 format_count(entries),
                 detail,
                 self.colors.status_info,
@@ -1431,7 +1439,7 @@ impl DashboardView {
         }
         if snapshot.bpf_map_ops_total > 0.0 {
             dataplane_tiles.push((
-                "BPF maps",
+                "Map Operations",
                 format_count(snapshot.bpf_map_ops_total),
                 format!(
                     "{} operation errors",
@@ -1444,11 +1452,58 @@ impl DashboardView {
                 },
             ));
         }
+        if let Some(map_memory) = snapshot.bpf_map_memory_bytes {
+            dataplane_tiles.push((
+                "Map Memory",
+                format_bytes(map_memory),
+                "Kernel map memory".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        if let Some(prog_memory) = snapshot.bpf_prog_memory_bytes {
+            dataplane_tiles.push((
+                "Program Memory",
+                format_bytes(prog_memory),
+                "Kernel program memory".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        if let Some(pressure) = snapshot.bpf_map_pressure_max {
+            let color = if pressure >= 1.0 {
+                self.colors.status_error
+            } else if pressure >= 0.8 {
+                self.colors.status_warning
+            } else {
+                self.colors.status_info
+            };
+            dataplane_tiles.push((
+                "Map Pressure",
+                format_percent(Some(pressure * 100.0)),
+                "Peak map capacity used".to_string(),
+                color,
+            ));
+        }
+        if snapshot.bpf_ratelimit_dropped_total > 0.0 {
+            dataplane_tiles.push((
+                "Rate Limit Drops",
+                format_count(snapshot.bpf_ratelimit_dropped_total),
+                "Dropped by kernel limit".to_string(),
+                self.colors.status_warning,
+            ));
+        }
         if snapshot.proxy_redirects_total > 0.0 {
             dataplane_tiles.push((
-                "L7 Redirects",
+                "Proxy Redirects",
                 format_count(snapshot.proxy_redirects_total),
-                "Proxy redirects".to_string(),
+                "Installed redirects".to_string(),
+                self.colors.status_info,
+            ));
+        }
+        if snapshot.policy_l7_total > 0.0 {
+            dataplane_tiles.push((
+                "L7 Policy",
+                format_count(snapshot.policy_l7_total),
+                "Rule evaluations".to_string(),
                 self.colors.status_info,
             ));
         }
@@ -1459,6 +1514,16 @@ impl DashboardView {
                 "Import failures".to_string(),
                 self.colors.status_error,
             ));
+        }
+        if let Some(missing) = snapshot.policy_missing_proxy_redirects {
+            if missing > 0.0 {
+                dataplane_tiles.push((
+                    "Missing Redirects",
+                    format_count(missing),
+                    "Proxy redirects missing".to_string(),
+                    self.colors.status_error,
+                ));
+            }
         }
         if snapshot.ipsec_errors_total > 0.0 {
             dataplane_tiles.push((
@@ -1471,9 +1536,9 @@ impl DashboardView {
         if let Some(unreachable) = snapshot.unreachable_health_endpoints {
             if unreachable > 0.0 {
                 dataplane_tiles.push((
-                    "Health Endpoints",
+                    "Connectivity Checks",
                     format_count(unreachable),
-                    "Unreachable".to_string(),
+                    "Unreachable peers".to_string(),
                     self.colors.status_warning,
                 ));
             }
@@ -1579,7 +1644,7 @@ impl DashboardView {
                     .child(
                         div()
                             .text_color(self.colors.text_secondary)
-                            .child("Hubble flows"),
+                            .child("Observed Flows"),
                     )
                     .child(
                         div()
@@ -1616,11 +1681,20 @@ impl DashboardView {
                 },
             ));
         }
-        if snapshot.hubble_http_requests_total > 0.0 || snapshot.hubble_http_errors_total > 0.0 {
+        if snapshot.hubble_http_requests_total > 0.0
+            || snapshot.hubble_http_responses_total > 0.0
+            || snapshot.hubble_http_errors_total > 0.0
+        {
             let mut detail = format!(
                 "{} requests",
                 format_count(snapshot.hubble_http_requests_total)
             );
+            if snapshot.hubble_http_responses_total > 0.0 {
+                detail.push_str(&format!(
+                    " · {} responses",
+                    format_count(snapshot.hubble_http_responses_total)
+                ));
+            }
             if snapshot.hubble_http_errors_total > 0.0 {
                 detail.push_str(&format!(
                     " · {} 5xx",
@@ -1646,6 +1720,22 @@ impl DashboardView {
                 self.colors.status_info,
             ));
         }
+        if snapshot.hubble_tcp_resets_total > 0.0 {
+            l7_tiles.push((
+                "TCP Resets",
+                format_count(snapshot.hubble_tcp_resets_total),
+                "Abnormal closures".to_string(),
+                self.colors.status_warning,
+            ));
+        }
+        if snapshot.hubble_lost_events_total > 0.0 {
+            l7_tiles.push((
+                "Lost Events",
+                format_count(snapshot.hubble_lost_events_total),
+                "Telemetry buffer drops".to_string(),
+                self.colors.status_error,
+            ));
+        }
         for chunk in l7_tiles.chunks(4) {
             panel = panel.child(div().flex().items_stretch().w_full().gap_3().children(
                 chunk.iter().map(|(title, value, detail, color)| {
@@ -1666,7 +1756,7 @@ impl DashboardView {
                             .text_xs()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(self.colors.text_secondary)
-                            .child("Top Hubble ports"),
+                            .child("Top Destination Ports"),
                     )
                     .children(snapshot.hubble_top_ports.iter().map(|entry| {
                         div()
