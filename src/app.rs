@@ -12262,8 +12262,8 @@ impl KubeSparkApp {
         let hover_bg = Hsla::from(colors.bg_element).alpha(0.55);
         let button = div()
             .id(id)
-            .w(px(26.0))
-            .h(px(26.0))
+            .w(px(28.0))
+            .h(px(28.0))
             .flex()
             .items_center()
             .justify_center()
@@ -12380,7 +12380,7 @@ impl KubeSparkApp {
                 .flex()
                 .items_center()
                 .gap_1p5()
-                .h(px(30.0))
+                .h(px(28.0))
                 .px_2p5()
                 .rounded_md()
                 .when(is_active, |el| {
@@ -12406,7 +12406,14 @@ impl KubeSparkApp {
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.switch_tab(id, cx)))
                 .child(icons::icon(icon_path, 13.0, icon_color))
-                .child(div().max_w(px(176.0)).truncate().child(title));
+                .child(
+                    div()
+                        .relative()
+                        .top(px(1.0))
+                        .max_w(px(176.0))
+                        .truncate()
+                        .child(title),
+                );
             if can_close {
                 let close_title = format!("Close tab {id}");
                 tab = tab.child(
@@ -12439,8 +12446,8 @@ impl KubeSparkApp {
 
         let new_tab_button = div()
             .id("new-tab-btn")
-            .w(px(26.0))
-            .h(px(26.0))
+            .w(px(28.0))
+            .h(px(28.0))
             .flex()
             .items_center()
             .justify_center()
@@ -12459,7 +12466,7 @@ impl KubeSparkApp {
         };
         let split_button = div()
             .id("toggle-split-btn")
-            .h(px(26.0))
+            .h(px(28.0))
             .px(px(8.0))
             .flex()
             .items_center()
@@ -12485,7 +12492,11 @@ impl KubeSparkApp {
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_split(cx)))
             .child(icons::icon(icons::SPLIT, 12.0, split_fg))
-            .child(div().child(if split_active { "Unsplit" } else { "Split" }));
+            .child(div().relative().top(px(0.5)).child(if split_active {
+                "Unsplit"
+            } else {
+                "Split"
+            }));
 
         div()
             .flex()
