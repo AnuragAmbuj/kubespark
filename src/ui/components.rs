@@ -329,11 +329,14 @@ struct RichTooltip {
 
 impl Render for RichTooltip {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        // A max-width-only tooltip lets wrapped text overflow the popup's
+        // measured height. Pin the width whenever the copy is long enough to
+        // wrap so the popup grows to contain every line.
+        let wraps = self.title.chars().count() > 34 || self.description.chars().count() > 46;
         let mut tip = div()
             .flex()
             .flex_col()
-            .gap_0p5()
-            .max_w(px(340.0))
+            .gap_1()
             .px_2p5()
             .py_2()
             .rounded_md()
@@ -346,13 +349,20 @@ impl Render for RichTooltip {
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(self.title_color)
+                    .whitespace_normal()
                     .child(self.title.clone()),
             );
+        tip = if wraps {
+            tip.w(px(340.0))
+        } else {
+            tip.max_w(px(340.0))
+        };
         if !self.description.is_empty() {
             tip = tip.child(
                 div()
                     .text_xs()
                     .text_color(self.description_color)
+                    .whitespace_normal()
                     .child(self.description.clone()),
             );
         }

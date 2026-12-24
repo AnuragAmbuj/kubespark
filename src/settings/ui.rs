@@ -171,6 +171,157 @@ impl SettingsPanel {
             ))
     }
 
+    fn render_theme_preview(tc: &ThemeColors) -> impl IntoElement {
+        let subtle_bar = Hsla::from(tc.text_secondary).alpha(0.55);
+        let muted_bar = Hsla::from(tc.text_muted).alpha(0.45);
+        let status_surface = |color: Rgba| Hsla::from(color).alpha(0.22);
+
+        div()
+            .w_full()
+            .h(px(76.0))
+            .flex()
+            .rounded_md()
+            .overflow_hidden()
+            .border_1()
+            .border_color(tc.border)
+            .bg(tc.bg_app)
+            .child(
+                // Miniature sidebar
+                div()
+                    .w(px(34.0))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_1()
+                    .pt_2()
+                    .bg(tc.bg_sidebar)
+                    .child(div().w(px(10.0)).h(px(10.0)).rounded_full().bg(tc.accent))
+                    .child(div().w(px(16.0)).h(px(3.0)).rounded_full().bg(subtle_bar))
+                    .child(div().w(px(12.0)).h(px(3.0)).rounded_full().bg(muted_bar))
+                    .child(div().w(px(14.0)).h(px(3.0)).rounded_full().bg(muted_bar)),
+            )
+            .child(
+                // Miniature window: title bar, content card, status tiles
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .h_full()
+                    .bg(tc.bg_app)
+                    .child(
+                        div()
+                            .h(px(16.0))
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .px_1p5()
+                            .bg(tc.bg_panel)
+                            .border_b_1()
+                            .border_color(tc.border_subtle)
+                            .child(
+                                div()
+                                    .w(px(3.0))
+                                    .h(px(3.0))
+                                    .rounded_full()
+                                    .bg(tc.traffic_light_close),
+                            )
+                            .child(
+                                div()
+                                    .w(px(3.0))
+                                    .h(px(3.0))
+                                    .rounded_full()
+                                    .bg(tc.traffic_light_minimize),
+                            )
+                            .child(
+                                div()
+                                    .w(px(3.0))
+                                    .h(px(3.0))
+                                    .rounded_full()
+                                    .bg(tc.traffic_light_maximize),
+                            )
+                            .child(div().flex_1())
+                            .child(
+                                div()
+                                    .w(px(18.0))
+                                    .h(px(4.0))
+                                    .rounded_full()
+                                    .bg(Hsla::from(tc.accent).alpha(0.85)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .gap_1p5()
+                            .p_2()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .h_full()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .p_1p5()
+                                    .rounded_sm()
+                                    .bg(tc.bg_panel)
+                                    .border_1()
+                                    .border_color(tc.border)
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .child(
+                                                div()
+                                                    .w(px(5.0))
+                                                    .h(px(5.0))
+                                                    .rounded_full()
+                                                    .bg(tc.accent),
+                                            )
+                                            .child(
+                                                div()
+                                                    .w(px(26.0))
+                                                    .h(px(3.0))
+                                                    .rounded_full()
+                                                    .bg(subtle_bar),
+                                            ),
+                                    )
+                                    .child(
+                                        div().w(px(34.0)).h(px(3.0)).rounded_full().bg(muted_bar),
+                                    )
+                                    .child(
+                                        div().w(px(22.0)).h(px(3.0)).rounded_full().bg(muted_bar),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .w(px(24.0))
+                                    .child(
+                                        div().w_full().h(px(12.0)).rounded_sm().bg(tc.bg_element),
+                                    )
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .h(px(12.0))
+                                            .rounded_sm()
+                                            .bg(status_surface(tc.status_ok)),
+                                    )
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .h(px(12.0))
+                                            .rounded_sm()
+                                            .bg(status_surface(tc.status_info)),
+                                    ),
+                            ),
+                    ),
+            )
+    }
+
     fn render_theme_group(
         settings_manager: Arc<SettingsManager>,
         settings: &AppSettings,
@@ -188,7 +339,7 @@ impl SettingsPanel {
                 div()
                     .flex()
                     .flex_wrap()
-                    .gap_2()
+                    .gap_2p5()
                     .children(Theme::all().into_iter().map(move |theme| {
                         let is_selected = theme == current_theme;
                         let tc = theme.colors();
@@ -198,10 +349,10 @@ impl SettingsPanel {
                         div()
                             .id(SharedString::from(format!("theme-opt-{}", theme.name())))
                             .flex()
-                            .items_center()
+                            .flex_col()
                             .gap_2()
-                            .h(px(34.0))
-                            .px_3()
+                            .w(px(158.0))
+                            .p_2()
                             .rounded_lg()
                             .bg(colors.bg_panel)
                             .border_1()
@@ -213,7 +364,8 @@ impl SettingsPanel {
                             .cursor(CursorStyle::PointingHand)
                             .hover({
                                 let hover_bg = colors.bg_element_hover;
-                                move |s| s.bg(hover_bg)
+                                let hover_border = colors.accent;
+                                move |s| s.bg(hover_bg).border_color(hover_border)
                             })
                             .on_click(move |_, win, app| {
                                 let _ = mgr.update_settings(|s| {
@@ -221,38 +373,32 @@ impl SettingsPanel {
                                 });
                                 cb(win, app);
                             })
+                            .child(Self::render_theme_preview(&tc))
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
+                                    .justify_between()
                                     .gap_1()
+                                    .px_0p5()
                                     .child(
                                         div()
-                                            .w(px(12.0))
-                                            .h(px(12.0))
-                                            .rounded_full()
-                                            .bg(tc.bg_app)
-                                            .border_1()
-                                            .border_color(tc.border),
+                                            .text_xs()
+                                            .font_weight(if is_selected {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .text_color(if is_selected {
+                                                colors.text_primary
+                                            } else {
+                                                colors.text_secondary
+                                            })
+                                            .child(theme.name().to_string()),
                                     )
-                                    .child(
-                                        div().w(px(8.0)).h(px(8.0)).rounded_full().bg(tc.accent),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(if is_selected {
-                                        FontWeight::SEMIBOLD
-                                    } else {
-                                        FontWeight::NORMAL
-                                    })
-                                    .text_color(if is_selected {
-                                        colors.text_primary
-                                    } else {
-                                        colors.text_secondary
-                                    })
-                                    .child(theme.name().to_string()),
+                                    .when(is_selected, |row| {
+                                        row.child(icons::icon(icons::CHECK, 13.0, colors.accent))
+                                    }),
                             )
                     })),
             )
