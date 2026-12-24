@@ -6,7 +6,7 @@
 - macOS: `Cmd + ,`
 - Linux/Windows: `Ctrl + ,`
 
-**Titlebar:** Gear button (⚙️) with tooltip
+**Titlebar:** Gear icon button with tooltip
 
 **First Time:**
 Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Library/Application Support/kubespark/settings.json`, Windows: `%APPDATA%\\kubespark\\settings.json`) with sensible defaults.
@@ -16,17 +16,17 @@ Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Libra
 ### Enable/Disable Glassomorphic Effects
 
 1. Open Settings (`Cmd+,`)
-2. Click **Appearance** tab (should be default)
-3. Toggle "Enable Glassomorphism"
+2. Open the **Appearance** section (sidebar and window controls)
+3. Toggle "Translucent Sidebar"
 4. Adjust sliders:
    - **Blur Intensity**: 0-100 (default: 20)
    - **Glass Opacity**: 0.0-1.0 (default: 0.85)
 
-### Change Theme (7 built-in)
+### Change Theme (17 built-in)
 
-1. Settings → **Appearance** tab
-2. Click theme button: Dark / Light / High Contrast / Tokyo Night / Catppuccin Mocha / Dracula / Nord
-3. Close settings to apply (or use titlebar Theme button to cycle)
+1. Open Settings (`Cmd+,` / `Ctrl+,`)
+2. Each theme is shown as a miniature window preview — sidebar, title bar, content card and status tiles. Click any card to apply it immediately; the selected card gets an accent border and check mark.
+3. Or use the titlebar Theme button to cycle through palettes
 
 ### Configure Kubernetes Auto-Refresh
 

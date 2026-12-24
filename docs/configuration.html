@@ -76,7 +76,7 @@
   <h2>Settings panel</h2>
   <p>Open Settings with <code>Cmd+,</code> or <code>Ctrl+,</code> or the gear button in the title bar. Changes save immediately. Reset to Defaults restores every preference.</p>
   <h3>Theme</h3>
-  <p>Choose from seventeen built-in palettes with live preview swatches. The toolbar theme button also cycles themes. The full list is covered in the <a href="features.html#themes">themes section</a>.</p>
+  <p>Choose from seventeen built-in palettes in a visual picker: each card previews the palette&rsquo;s sidebar, title bar, content card and status tiles, and the selected card shows an accent border and check mark. The toolbar theme button also cycles themes. The full list is covered in the <a href="features.html#themes">themes section</a>.</p>
   <h3>Sidebar and window</h3>
   <p>Toggle the translucent sidebar effect and sidebar icons. Sidebar width and collapsed state are remembered automatically. Window size and position are restored when window state persistence is enabled.</p>
   <h3>Kubernetes</h3>
@@ -90,6 +90,8 @@
   <ul class="check-list">
     <li><strong>Discover telemetry backends</strong> &mdash; automatically find Prometheus and Loki Services in the cluster.</li>
     <li><strong>Direct pod metrics</strong> &mdash; scrape <code>/metrics</code> from pods that carry the standard Prometheus scrape annotation.</li>
+    <li><strong>Cilium network and service metrics</strong> &mdash; when Cilium is present, scrape the agent metrics proxy for packet rates, drops, endpoints, policies, connections, BPF map operations and Hubble L7 counters and flows.</li>
+    <li><strong>Beyla HTTP and database metrics</strong> &mdash; read OpenTelemetry HTTP server and database client latency histograms from Prometheus in Application Health and the inspector Telemetry tab.</li>
     <li><strong>Telemetry refresh</strong> &mdash; Off, 5s, 10s, 30s or 60s.</li>
     <li>Status rows show whether Prometheus and Loki were discovered, with hints for explicit URL overrides in the settings file.</li>
   </ul>

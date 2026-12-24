@@ -92,7 +92,7 @@
     <article class="card"><h3>ಸ್ಥಳೀಯ Incident DVR</h3><p>ಪ್ರತಿ context ಗೆ flight recorder, temporal replay, incident markers, sleep-gap awareness, retention ಮತ್ತು disk-cap ನಿಯಂತ್ರಣಗಳು, redacted snapshots ಮತ್ತು read-only replay lock.</p></article>
     <article class="card"><h3>FinOps Cost Lens</h3><p>ಎಂಬೆಡೆಡ್ pricing catalog, provider ಮತ್ತು capacity resolution, node ಮತ್ತು pod cost attribution, idle GPU waste, right-sizing hints, orphaned PVC detection ಮತ್ತು FinOps drawer.</p></article>
     <article class="card"><h3>AI ಮತ್ತು GPU ಕಾರ್ಯಾಚರಣೆಗಳು</h3><p>Accelerators ಮತ್ತು DRA, DCGM telemetry, idle GPU detection, inference server discovery, model smoke tests, training queues ಮತ್ತು rank logs.</p></article>
-    <article class="card"><h3>ಕ್ಲೌಡ್-ನೇಟಿವ್ ವಿಸ್ತರಣೆಗಳು</h3><p>CloudNativePG, Strimzi Kafka, Valkey ಮತ್ತು Redis, ArgoCD ಮತ್ತು Flux, KubeVirt virtual machines ಮತ್ತು Cilium Hubble network flows.</p></article>
+    <article class="card"><h3>ಕ್ಲೌಡ್-ನೇಟಿವ್ ವಿಸ್ತರಣೆಗಳು</h3><p>CloudNativePG, Strimzi Kafka, Valkey ಮತ್ತು Redis, ArgoCD ಮತ್ತು Flux, KubeVirt virtual machines, Cilium network ಮತ್ತು service metrics, ಮತ್ತು Cilium Hubble flows ಹಾಗೂ L7 counters.</p></article>
     <article class="card"><h3>ಸುರಕ್ಷತೆ ಮತ್ತು ಆದ್ಯತೆಗಳು</h3><p>Read-only mode, dry-run ದೃಢೀಕರಣಗಳು, Time-Travel lock, secret redaction, capability degradation, themes, layout persistence ಮತ್ತು ಕಾನ್ಫಿಗರ್ ಮಾಡಬಹುದಾದ refresh.</p></article>
   </div>
 </section>
@@ -117,7 +117,7 @@
     <li>Kubernetes ಮತ್ತು HTTP ಕೆಲಸ ಇಂಟರ್‌ಫೇಸ್ ಥ್ರೆಡ್‌ನಿಂದ ದೂರ ಚಲಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ refresh ಮತ್ತು ದೊಡ್ಡ ಪಟ್ಟಿಗಳ ಸಮಯದಲ್ಲಿ ಬ್ರೌಸಿಂಗ್ ಪ್ರತಿಕ್ರಿಯಾಶೀಲವಾಗಿರುತ್ತದೆ.</li>
     <li>Charts, ring buffers, log viewers, rank logs ಮತ್ತು network flow lists ಊಹಿಸಬಹುದಾದ ಗಾತ್ರಗಳಿಗೆ ಸೀಮಿತಗೊಳಿಸಲಾಗಿವೆ.</li>
     <li>Timeline scrubbing throttle ಆಗುತ್ತದೆ ಮತ್ತು stale queries ತಿರಸ್ಕರಿಸಲಾಗುತ್ತವೆ, ಆದ್ದರಿಂದ ಎಳೆಯುವುದು ಎಂದಿಗೂ ಹಳೆಯ ಕೆಲಸವನ್ನು ಸರತಿಯಲ್ಲಿ ಸೇರಿಸುವುದಿಲ್ಲ.</li>
-    <li>Metric scrapes ಸೀಮಿತ concurrency pool, ಕಡಿಮೆ timeouts ಮತ್ತು ಗುರಿ ಲಭ್ಯವಿಲ್ಲದಿದ್ದಾಗ ಸ್ವಯಂಚಾಲಿತ backoff ಬಳಸುತ್ತವೆ.</li>
+    <li>Metric scrapes ಸೀಮಿತ concurrency pool, ಕಡಿಮೆ timeouts ಮತ್ತು ಗುರಿ ಲಭ್ಯವಿಲ್ಲದಿದ್ದಾಗ ಸ್ವಯಂಚಾಲಿತ backoff ಬಳಸುತ್ತವೆ. Cilium agent sampling ಎಂಟು agents ಗೆ ಸೀಮಿತವಾಗಿದ್ದು ಪ್ರಮುಖ drop reasons, protocols ಮತ್ತು ports ಮಾತ್ರ ಇಟ್ಟುಕೊಳ್ಳುತ್ತದೆ.</li>
     <li>ಹಿನ್ನೆಲೆ GPU monitoring ಐಚ್ಛಿಕ ಮತ್ತು ಡೀಫಾಲ್ಟ್ ಆಗಿ ಆಫ್ ಆಗಿದೆ, ಆದ್ದರಿಂದ ಹೆಚ್ಚುವರಿ refresh ಯಾವಾಗ ಚಲಿಸಬೇಕು ಎಂಬುದನ್ನು ನೀವೇ ನಿರ್ಧರಿಸುತ್ತೀರಿ.</li>
     <li>DVR retention ಮತ್ತು ಪ್ರತಿ context ಗೆ disk budget ಪ್ರಕಾರ prune ಮಾಡುತ್ತದೆ, ಸಂಗ್ರಹಣೆ ವಿಫಲವಾದರೆ ಸ್ಪಷ್ಟ ಸ್ಥಿತಿ ಸಂದೇಶದೊಂದಿಗೆ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ವಿರಾಮಗೊಳಿಸುತ್ತದೆ.</li>
   </ul>
@@ -126,10 +126,10 @@
   <h2>ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆ</h2>
   <p>KubeSpark ಇಂಟರ್‌ಫೇಸ್ ಒಂದು-ಒಂದು ಬಾರಿಯ ಸ್ಕ್ರೀನ್‌ಗಳ ಸಂಗ್ರಹವಾಗಿ ಅಲ್ಲ, ಒಂದು ಸಣ್ಣ, ಸ್ಥಿರ ವಿನ್ಯಾಸ ವ್ಯವಸ್ಥೆಯಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ.</p>
   <div class="principle-grid">
-    <div><strong>ಲೇಔಟ್</strong><span>44px ನೇಟಿವ್ ಟೈಟಲ್ ಬಾರ್, ಮರುಗಾತ್ರ ಮಾಡಬಹುದಾದ ಸೈಡ್‌ಬಾರ್, ಮುಖ್ಯ ವರ್ಕ್‌ಸ್ಪೇಸ್ ಮತ್ತು 400px ಇನ್‌ಸ್ಪೆಕ್ಟರ್ ನ್ಯಾವಿಗೇಶನ್ ಅನ್ನು ಊಹಿಸಬಹುದಾದಂತೆ ಇಡುತ್ತವೆ. ಸೈಡ್‌ಬಾರ್ ದಪ್ಪ, ಫ್ಯಾಮಿಲಿ-ಟಿಂಟೆಡ್ ಐಕಾನ್‌ಗಳಿರುವ ಸಂಕ್ಷಿಪ್ತ ಐಕಾನ್ ರೈಲ್ ಆಗಿ ಸಂಕುಚಿಸುತ್ತದೆ.</span></div>
+    <div><strong>ಲೇಔಟ್</strong><span>ವರ್ಕ್‌ಸ್ಪೇಸ್ ಟ್ಯಾಬ್‌ಗಳು ಮತ್ತು inline navigation ಇರುವ 44px ನೇಟಿವ್ ಟೈಟಲ್ ಬಾರ್, ಮರುಗಾತ್ರ ಮಾಡಬಹುದಾದ ಸೈಡ್‌ಬಾರ್, ಮುಖ್ಯ ವರ್ಕ್‌ಸ್ಪೇಸ್ ಮತ್ತು 400px ಇನ್‌ಸ್ಪೆಕ್ಟರ್ ನ್ಯಾವಿಗೇಶನ್ ಅನ್ನು ಊಹಿಸಬಹುದಾದಂತೆ ಇಡುತ್ತವೆ. ಸೈಡ್‌ಬಾರ್ ಕಸ್ಟಮ್ SVG ಐಕಾನ್‌ಗಳಿರುವ ಸಂಕ್ಷಿಪ್ತ ಐಕಾನ್ ರೈಲ್ ಆಗಿ ಸಂಕುಚಿಸುತ್ತದೆ.</span></div>
     <div><strong>ಟೈಪೊಗ್ರಫಿ</strong><span>ಡೇಟಾ-ದಟ್ಟ ಸ್ಕ್ರೀನ್‌ಗಳಿಗೆ ಸ್ವಚ್ಛ ಇಂಟರ್‌ಫೇಸ್ ಫಾಂಟ್ ಮತ್ತು YAML, code ಮತ್ತು logs ಗೆ monospace ಸ್ಟ್ಯಾಕ್ ಸಂಖ್ಯೆಗಳು ಮತ್ತು manifests ಓದಲು ಸುಲಭವಾಗಿಸುತ್ತವೆ.</span></div>
-    <div><strong>ಬಣ್ಣ ಮತ್ತು ಥೀಮ್‌ಗಳು</strong><span>ಹದಿನೇಳು ಪ್ಯಾಲೆಟ್‌ಗಳು: ಏಳು light ಮತ್ತು ಹತ್ತು dark, ದೀರ್ಘ ಸೆಷನ್‌ಗಳಿಗಾಗಿ Parchment, Sage Mist, Twilight Slate ಮತ್ತು Cinder ಸೇರಿದಂತೆ, ಜೊತೆಗೆ high-contrast ಆಯ್ಕೆಗಳು ಮತ್ತು Ember Contrast.</span></div>
-    <div><strong>ಘಟಕಗಳು</strong><span>ಮರುಬಳಕೆಯ tables, badges, pills, tooltips, dialogs ಮತ್ತು YAML editor surfaces ಪ್ರತಿ ವ್ಯೂನಾದ್ಯಂತ ಹಂಚಿಕೊಂಡ ಅಂತರ, radius ಮತ್ತು focus ನಿಯಮಗಳನ್ನು ಅನುಸರಿಸುತ್ತವೆ.</span></div>
+    <div><strong>ಬಣ್ಣ ಮತ್ತು ಥೀಮ್‌ಗಳು</strong><span>ಹದಿನೇಳು ಪ್ಯಾಲೆಟ್‌ಗಳು: ಏಳು light ಮತ್ತು ಹತ್ತು dark, ದೀರ್ಘ ಸೆಷನ್‌ಗಳಿಗಾಗಿ Parchment, Sage Mist, Twilight Slate ಮತ್ತು Cinder ಸೇರಿದಂತೆ, ಜೊತೆಗೆ high-contrast ಆಯ್ಕೆಗಳು ಮತ್ತು Ember Contrast. Settings ಆಯ್ಕೆಗೆ ಮೊದಲು ಪ್ರತಿ ಪ್ಯಾಲೆಟ್ ಅನ್ನು ಸಣ್ಣ ವಿಂಡೋ ಪ್ರಿವ್ಯೂ ಆಗಿ ತೋರಿಸುತ್ತದೆ.</span></div>
+    <div><strong>ಘಟಕಗಳು</strong><span>ಮರುಬಳಕೆಯ tables, badges, pills, ಸುತ್ತುವ tooltips, dialogs ಮತ್ತು YAML editor surfaces ಪ್ರತಿ ವ್ಯೂನಾದ್ಯಂತ ಹಂಚಿಕೊಂಡ ಅಂತರ, radius ಮತ್ತು focus ನಿಯಮಗಳನ್ನು ಅನುಸರಿಸುತ್ತವೆ, ಜೊತೆಗೆ 24px ಗ್ರಿಡ್ ಮತ್ತು 2px ಸ್ಟ್ರೋಕ್‌ನ ಕಸ್ಟಮ್ 75-ಐಕಾನ್ SVG ಕುಟುಂಬ.</span></div>
     <div><strong>ಪ್ರವೇಶಾರ್ಹತೆ</strong><span>ಟೇಬಲ್‌ಗಳು, palette ಮತ್ತು dialogs ಗೆ keyboard navigation; ಗೋಚರ focus ಸ್ಥಿತಿಗಳು; ವಿವರಣಾತ್ಮಕ tooltips; ಸ್ಥಿತಿಯನ್ನು ಬಣ್ಣದಿಂದ ಮಾತ್ರ ಎಂದಿಗೂ ತಿಳಿಸಲಾಗುವುದಿಲ್ಲ.</span></div>
     <div><strong>ಪ್ರತಿಕ್ರಿಯೆ</strong><span>ಖಾಲಿ ಸ್ಥಿತಿಗಳು ಏನು ಕಾಣೆಯಾಗಿದೆ ಮತ್ತು ಏಕೆ ಎಂಬುದನ್ನು ವಿವರಿಸುತ್ತವೆ. ದೋಷಗಳು ಇನ್‌ಲೈನ್ ಮತ್ತು ನಿರ್ದಿಷ್ಟವಾಗಿರುತ್ತವೆ. ಲೋಡಿಂಗ್ ಸ್ಥಿತಿಗಳು ಶಾಂತವಾಗಿರುತ್ತವೆ ಮತ್ತು ಬಳಕೆದಾರರನ್ನು ಎಂದಿಗೂ ಸಿಕ್ಕಿಸಿಕೊಳ್ಳುವುದಿಲ್ಲ.</span></div>
   </div>

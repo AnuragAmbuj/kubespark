@@ -142,7 +142,7 @@
   <p>Daily Kubernetes work is mostly jumping between related objects, reading logs and making small corrections. These upgrades make that loop faster without leaving the keyboard.</p>
   <div class="card-grid two-col">
     <article class="card"><h3>Cmd/Ctrl+Click references and history</h3><p>The inspector lists every related resource it can see &mdash; owner references, ConfigMaps, Secrets, PVCs, Services, ServiceAccounts and more. Click a chip (or Cmd/Ctrl-click) to open it, then move back and forward with the title-bar arrows or Cmd/Ctrl+[ and Cmd/Ctrl+].</p></article>
-    <article class="card"><h3>Tabs and split panes</h3><p>Open multiple workspace tabs with Cmd/Ctrl+T, close with Cmd/Ctrl+W, switch with Cmd/Ctrl+Shift+[ and ], and split the current view side by side with Cmd/Ctrl+\ to keep a second list, dashboard or log stream visible while you navigate.</p></article>
+    <article class="card"><h3>Title-bar tabs and split panes</h3><p>Workspace tabs live in the title bar beside the back and forward history arrows, each with its own icon and close button. Open a tab with Cmd/Ctrl+T, close with Cmd/Ctrl+W, switch with Cmd/Ctrl+Shift+[ and ], and split the current view side by side with Cmd/Ctrl+\ to keep a second list, dashboard or log stream visible while you navigate.</p></article>
     <article class="card"><h3>Upgraded log viewer</h3><p>Follow live or load the previous container's logs, parse JSON lines into level, timestamp, message and fields, filter by text or any JSON field, show Errors only, toggle timestamps and wrapping, and download every filtered line. The buffer stays bounded at 10,000 lines.</p></article>
     <article class="card"><h3>Clean YAML and Copy as kubectl</h3><p>Copy or export clean manifests with status, managedFields, resourceVersion, uid, creationTimestamp, generation, last-applied annotations and server-assigned Service IPs removed. Copy ready-to-paste kubectl commands from the YAML tab, summary, logs and row context menu.</p></article>
     <article class="card"><h3>Plain-English failure banners</h3><p>Authentication expiry, RBAC denials, missing resources, unreachable API servers, TLS problems, quota limits, CrashLoopBackOff, ImagePullBackOff, OOMKilled, scheduling failures and more become a short explanation with concrete next steps instead of a raw API string.</p></article>
@@ -193,7 +193,8 @@
   <h2>Connected observability</h2>
   <p>KubeSpark works without Prometheus or Loki, but when they exist it discovers and uses them automatically through the Kubernetes API. No exporter or sidecar is installed by KubeSpark.</p>
   <div class="card-grid two-col">
-    <article class="card"><h3>Prometheus RED metrics</h3><p>Discovers the Prometheus Service and shows request rate, error rate and p95 latency by service for Application Health and for the selected resource in the Telemetry tab.</p></article>
+    <article class="card"><h3>Prometheus RED and Beyla metrics</h3><p>Discovers the Prometheus Service and shows request rate, error rate and p95 latency by service for Application Health and for the selected resource in the Telemetry tab. It also reads Beyla OpenTelemetry HTTP server and database client histograms, accepting common service and namespace label variants, and adds database operation rate and p95 latency per service.</p></article>
+    <article class="card"><h3>Cilium network and service metrics</h3><p>When the cluster exposes Cilium, a read-only scrape through the agent metrics proxy fills the <strong>Network &amp; Service Metrics</strong> dashboard panel with forwarded and dropped packet rates, throughput, drop ratio, endpoints, policies, connections, BPF map operations and map and program memory. Hubble L7 counters add observed flows, DNS, HTTP, ICMP, TCP resets, lost events, top destination ports and drop reasons. Sampling is bounded to eight agents with short timeouts so the panel stays light.</p></article>
     <article class="card"><h3>Loki and OpenTelemetry events</h3><p>Discovers Loki and normalizes recent log records into an OpenTelemetry-style event feed with service, severity, pod and trace metadata.</p></article>
     <article class="card"><h3>Direct pod metrics</h3><p>Scrapes pods annotated with the standard Prometheus scrape annotation through the Kubernetes API metrics proxy, summarizing targets and successful samples.</p></article>
     <article class="card"><h3>Metrics-server</h3><p>Powers CPU and memory gauges, usage trends, per-row sparklines and Top Pods and Node Usage charts.</p></article>
@@ -361,7 +362,7 @@
 
 <section id="themes">
   <h2>Themes, settings and personalization</h2>
-  <p>KubeSpark ships with seventeen carefully tuned themes: seven light and ten dark, plus purpose-built comfort and high-contrast palettes. Switch live from Settings or cycle with the toolbar theme button.</p>
+  <p>KubeSpark ships with seventeen carefully tuned themes: seven light and ten dark, plus purpose-built comfort and high-contrast palettes. Settings shows every palette as a miniature window preview &mdash; sidebar, title bar, content card and status tiles &mdash; so palettes are easy to compare before choosing. Switch live from the visual cards or cycle with the toolbar theme button.</p>
   <div class="theme-grid">
     <div><strong>Dark</strong><span>Default slate and green accent</span></div>
     <div><strong>Tokyo Night</strong><span>Deep navy with blue accent</span></div>
@@ -382,7 +383,9 @@
     <div><strong>High Contrast Light</strong><span>Pure white with electric blue</span></div>
   </div>
   <p>Settings also control sidebar translucency and icons, sidebar width, system namespaces, auto-refresh interval, telemetry discovery and scraping, telemetry refresh, DVR enable/retention/disk cap, FinOps discount/catalog refresh/fallback rates, editor preferences and window behaviour. Everything saves automatically, and Reset to Defaults restores every preference.</p>
-  <p>The design also includes a collapsible 52-pixel icon rail, a 44-pixel native title bar with centered macOS traffic lights, a persistent connection and action footer, descriptive tooltips on symbol-only controls and keyboard access across the application.</p>
+  <figure class="doc-shot"><img src="assets/screenshots/settings.jpg" alt="Settings theme picker showing miniature visual previews of all seventeen palettes"><figcaption>Visual theme picker: every palette previews its sidebar, title bar, content card and status tiles before you choose.</figcaption></figure>
+  <figure class="doc-shot"><img src="assets/screenshots/theme-picker-light.jpg" alt="Light Settings panel with visual theme preview cards"><figcaption>The preview cards adapt to light palettes and mark the active theme with an accent border and check mark.</figcaption></figure>
+  <p>The design also includes a collapsible 52-pixel icon rail, a 44-pixel native title bar that holds workspace tabs alongside global actions, a persistent connection and action footer, a custom 75-icon SVG family drawn on a 24-pixel grid with a consistent 2-pixel stroke across navigation, tables, panels, inspector tabs and dialogs, descriptive tooltips that wrap long copy inside the popup, and keyboard access across the application.</p>
 </section>
 </div>
 </div>

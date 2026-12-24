@@ -136,7 +136,7 @@
   <p>रोज़मर्रा का Kubernetes काम ज़्यादातर जुड़े हुए संसाधनों के बीच कूदने, लॉग पढ़ने और छोटे बदलाव करने में जाता है। ये अपग्रेड उसी लूप को तेज़ और आसान बनाते हैं।</p>
   <div class="card-grid two-col">
     <article class="card"><h3>Cmd/Ctrl+क्लिक संदर्भ और इतिहास</h3><p>इंस्पेक्टर हर जुड़ा संसाधन दिखाता है — owner references, ConfigMaps, Secrets, PVCs, Services, ServiceAccounts और बहुत कुछ। किसी चिप पर क्लिक करके उसे खोलें और टैब-स्ट्रिप तीरों या Cmd/Ctrl+[ और Cmd/Ctrl+] से पीछे/आगे जाएँ।</p></article>
-    <article class="card"><h3>टैब और स्प्लिट पैन</h3><p>Cmd/Ctrl+T से कई वर्कस्पेस टैब खोलें, Cmd/Ctrl+W से बंद करें, Cmd/Ctrl+Shift+[ और ] से बदलें, और Cmd/Ctrl+\ से मौजूदा व्यू को साइड-बाय-साइड स्प्लिट करें।</p></article>
+    <article class="card"><h3>टाइटल बार टैब और स्प्लिट पैन</h3><p>वर्कस्पेस टैब टाइटल बार में पीछे और आगे के इतिहास तीरों के पास रहते हैं, हर टैब का अपना आइकन और बंद बटन होता है। Cmd/Ctrl+T से टैब खोलें, Cmd/Ctrl+W से बंद करें, Cmd/Ctrl+Shift+[ और ] से बदलें, और मौजूदा व्यू को Cmd/Ctrl+\ से साइड-बाय-साइड स्प्लिट करें।</p></article>
     <article class="card"><h3>उन्नत लॉग व्यूअर</h3><p>लाइव फ़ॉलो करें या पिछले कंटेनर के लॉग देखें, JSON लाइनों को लेवल, टाइमस्टैम्प, संदेश और फ़ील्ड में पार्स करें, टेक्स्ट या फ़ील्ड से फ़िल्टर करें, Errors only दिखाएँ, टाइमस्टैम्प और Wrap टॉगल करें और सभी फ़िल्टर की गई लाइनें डाउनलोड करें। बफ़र 10,000 लाइनों तक सीमित रहता है।</p></article>
     <article class="card"><h3>साफ़ YAML और Copy as kubectl</h3><p>status, managedFields, resourceVersion, uid, creationTimestamp, generation, last-applied annotations और सर्वर द्वारा दिए गए Service IP हटाकर साफ़ मैनिफ़ेस्ट कॉपी या एक्सपोर्ट करें। YAML टैब, सारांश, लॉग्स और रो मेनू से तैयार kubectl कमांड कॉपी करें।</p></article>
     <article class="card"><h3>आसान भाषा में फेल्योर बैनर</h3><p>credential समाप्ति, RBAC अनुमति, गायब संसाधन, API सर्वर कनेक्शन, TLS, कोटा, CrashLoopBackOff, ImagePullBackOff, OOMKilled और scheduling समस्याएँ कच्चे एरर की जगह छोटी व्याख्या और अगले कदम दिखाती हैं।</p></article>
@@ -184,7 +184,8 @@
   <h2>कनेक्टेड ऑब्ज़र्वेबिलिटी</h2>
   <p>KubeSpark Prometheus या Loki के बिना भी काम करता है, लेकिन जब वे मौजूद होते हैं तो Kubernetes API के माध्यम से उन्हें स्वचालित रूप से खोजता और उपयोग करता है। KubeSpark कोई exporter या sidecar इंस्टॉल नहीं करता।</p>
   <div class="card-grid two-col">
-    <article class="card"><h3>Prometheus RED मेट्रिक्स</h3><p>Prometheus Service को खोजता है और Application Health तथा Telemetry टैब में चयनित संसाधन के लिए सेवा के अनुसार request rate, error rate और p95 latency दिखाता है।</p></article>
+    <article class="card"><h3>Prometheus RED और Beyla मेट्रिक्स</h3><p>Prometheus Service को खोजता है और Application Health तथा Telemetry टैब में request rate, error rate और p95 latency दिखाता है। यह Beyla OpenTelemetry HTTP server और database client histograms भी पढ़ता है, सामान्य service/namespace label variants स्वीकार करता है, और प्रति service database operation rate व p95 latency जोड़ता है।</p></article>
+    <article class="card"><h3>Cilium नेटवर्क और सेवा मेट्रिक्स</h3><p>Cilium मौजूद होने पर agent metrics proxy से read-only scrape डैशबोर्ड के <strong>Network &amp; Service Metrics</strong> पैनल में forwarded/dropped packet rate, throughput, drop ratio, endpoints, policies, connections, BPF map operations और map/program memory भरता है। Hubble L7 counters observed flows, DNS, HTTP, ICMP, TCP resets, lost events, top destination ports और drop reasons जोड़ते हैं। Sampling आठ agents तक सीमित और छोटे timeouts वाली रहती है।</p></article>
     <article class="card"><h3>Loki और OpenTelemetry इवेंट</h3><p>Loki को खोजता है और हालिया लॉग रिकॉर्ड को सेवा, severity, pod और trace मेटाडेटा के साथ OpenTelemetry-शैली की इवेंट फ़ीड में सामान्यीकृत करता है।</p></article>
     <article class="card"><h3>सीधे pod मेट्रिक्स</h3><p>मानक Prometheus scrape annotation से एनोटेट किए गए pods को Kubernetes API metrics proxy के माध्यम से scrape करता है और targets तथा सफल samples का सारांश देता है।</p></article>
     <article class="card"><h3>Metrics-server</h3><p>CPU और memory गेज, उपयोग रुझान, प्रति-पंक्ति sparklines तथा Top Pods और Node Usage चार्ट को सक्षम बनाता है।</p></article>
@@ -346,7 +347,7 @@
 </section>
 <section id="themes">
   <h2>थीम्स, सेटिंग्स और पर्सनलाइज़ेशन</h2>
-  <p>KubeSpark सत्रह सावधानी से ट्यून की गई थीम्स के साथ आता है: सात लाइट और दस डार्क, साथ ही विशेष रूप से बनाए गए कम्फ़र्ट और हाई-कॉन्ट्रास्ट पैलेट। Settings से लाइव स्विच करें या टूलबार थीम बटन से साइकल करें।</p>
+  <p>KubeSpark सत्रह सावधानी से ट्यून की गई थीम्स के साथ आता है: सात लाइट और दस डार्क, साथ ही विशेष रूप से बनाए गए कम्फ़र्ट और हाई-कॉन्ट्रास्ट पैलेट। Settings हर पैलेट को मिनिएचर विंडो प्रीव्यू — साइडबार, टाइटल बार, कंटेंट कार्ड और स्टेटस टाइल्स — के रूप में दिखाता है, इसलिए चुनने से पहले तुलना आसान होती है। विज़ुअल कार्ड से लाइव स्विच करें या टूलबार थीम बटन से साइकल करें।</p>
   <div class="theme-grid">
     <div><strong>Dark</strong><span>डिफ़ॉल्ट स्लेट और हरा एक्सेंट</span></div>
     <div><strong>Tokyo Night</strong><span>गहरा नेवी नीले एक्सेंट के साथ</span></div>
@@ -367,7 +368,9 @@
     <div><strong>High Contrast Light</strong><span>शुद्ध सफ़ेद इलेक्ट्रिक नीले के साथ</span></div>
   </div>
   <p>Settings साइडबार की पारदर्शिता और आइकन, साइडबार की चौड़ाई, सिस्टम नेमस्पेस, ऑटो-रिफ़्रेश अंतराल, टेलीमेट्री डिस्कवरी और स्क्रैपिंग, टेलीमेट्री रिफ़्रेश, DVR सक्षम/रिटेंशन/डिस्क कैप, FinOps छूट/कैटलॉग रिफ़्रेश/फ़ॉलबैक दरें, एडिटर प्राथमिकताएँ और विंडो व्यवहार को भी नियंत्रित करती हैं। सब कुछ स्वचालित रूप से सहेजा जाता है, और Reset to Defaults हर प्राथमिकता को पुनर्स्थापित करता है।</p>
-  <p>डिज़ाइन में एक संकुचनशील 52-पिक्सेल आइकन रेल, केंद्रित macOS ट्रैफ़िक लाइट्स वाला 44-पिक्सेल नेटिव टाइटल बार, एक स्थायी कनेक्शन और क्रिया फ़ुटर, केवल-प्रतीक नियंत्रणों पर वर्णनात्मक टूलटिप्स और पूरे एप्लिकेशन में कीबोर्ड एक्सेस शामिल हैं।</p>
+  <p>डिज़ाइन में एक संकुचनशील 52-पिक्सेल आइकन रेल, वर्कस्पेस टैब और ग्लोबल क्रियाओं वाला 44-पिक्सेल नेटिव टाइटल बार, एक स्थायी कनेक्शन और क्रिया फ़ुटर, 24-पिक्सेल ग्रिड और एकसमान 2-पिक्सेल स्ट्रोक वाला कस्टम 75-आइकन SVG परिवार, लंबे टेक्स्ट को पॉपअप के अंदर रैप करने वाले वर्णनात्मक टूलटिप्स और पूरे एप्लिकेशन में कीबोर्ड एक्सेस शामिल हैं।</p>
+  <figure class="doc-shot"><img src="../assets/screenshots/settings.jpg" alt="सभी सत्रह पैलेट के मिनिएचर विज़ुअल प्रीव्यू दिखाता Settings थीम पिकर"><figcaption>विज़ुअल थीम पिकर: चुनने से पहले हर पैलेट अपने साइडबार, टाइटल बार, कंटेंट कार्ड और स्टेटस टाइल्स का प्रीव्यू दिखाता है।</figcaption></figure>
+  <figure class="doc-shot"><img src="../assets/screenshots/theme-picker-light.jpg" alt="विज़ुअल थीम प्रीव्यू कार्ड वाला लाइट Settings पैनल"><figcaption>प्रीव्यू कार्ड लाइट पैलेट के साथ ढलते हैं और सक्रिय थीम पर एक्सेंट बॉर्डर व चेक मार्क दिखाते हैं।</figcaption></figure>
 </section>
 </div>
 </div>

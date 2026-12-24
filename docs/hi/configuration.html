@@ -76,7 +76,7 @@
   <h2>Settings पैनल</h2>
   <p><code>Cmd+,</code> या <code>Ctrl+,</code> या टाइटल बार में गियर बटन से Settings खोलें। बदलाव तुरंत सेव होते हैं। Reset to Defaults सभी प्राथमिकताओं को वापस डिफ़ॉल्ट पर लाता है।</p>
   <h3>थीम</h3>
-  <p>सत्रह अंतर्निहित पैलेटों में से लाइव प्रीव्यू स्वैच के साथ चुनें। टूलबार का थीम बटन भी थीम बदलता है। पूरी सूची <a href="../features.html#themes">थीम अनुभाग</a> में दी गई है।</p>
+  <p>सत्रह अंतर्निहित पैलेटों को विज़ुअल पिकर में चुनें: हर कार्ड पैलेट के साइडबार, टाइटल बार, कंटेंट कार्ड और स्टेटस टाइल्स का प्रीव्यू दिखाता है, और चयनित कार्ड पर एक्सेंट बॉर्डर व चेक मार्क दिखता है। टूलबार का थीम बटन भी थीम बदलता है। पूरी सूची <a href="../features.html#themes">थीम अनुभाग</a> में दी गई है।</p>
   <h3>साइडबार और विंडो</h3>
   <p>ट्रांसलूसेंट साइडबार प्रभाव और साइडबार आइकॉन टॉगल करें। साइडबार की चौड़ाई और संकुचित स्थिति अपने आप याद रखी जाती है। विंडो स्टेट परसिस्टेंस सक्षम होने पर विंडो का आकार और स्थिति बहाल की जाती है।</p>
   <h3>Kubernetes</h3>
@@ -90,6 +90,8 @@
   <ul class="check-list">
     <li><strong>टेलीमेट्री बैकएंड खोजें</strong> &mdash; क्लस्टर में Prometheus और Loki Services अपने आप खोजें।</li>
     <li><strong>सीधे pod metrics</strong> &mdash; मानक Prometheus scrape annotation वाले pods से <code>/metrics</code> scrape करें।</li>
+    <li><strong>Cilium नेटवर्क और सेवा मेट्रिक्स</strong> &mdash; Cilium होने पर agent metrics proxy से packet rates, drops, endpoints, policies, connections, BPF map operations तथा Hubble L7 counters व flows scrape करें।</li>
+    <li><strong>Beyla HTTP और database मेट्रिक्स</strong> &mdash; Application Health और inspector Telemetry टैब में Prometheus से OpenTelemetry HTTP server व database client latency histograms पढ़ें।</li>
     <li><strong>टेलीमेट्री रीफ़्रेश</strong> &mdash; Off, 5s, 10s, 30s या 60s।</li>
     <li>स्टेटस पंक्तियाँ दिखाती हैं कि Prometheus और Loki खोजे गए या नहीं, और settings फ़ाइल में स्पष्ट URL overrides के लिए संकेत देती हैं।</li>
   </ul>

@@ -23,7 +23,9 @@
 - **Local Incident DVR and time travel** &mdash; records cluster state, events and telemetry per context, with incident markers, redacted snapshots and a Time-Travel lock on mutations. Secrets and container env values are never recorded.
 - **Instant FinOps Cost Lens** &mdash; live hourly and monthly burn, efficiency and waste across nodes, pods, namespaces and workloads, with GPU waste, right-sizing hints and honest local pricing.
 - **GPU, AI and training operations** &mdash; accelerators and DRA, DCGM telemetry, vLLM/SGLang/Triton/TGI/Ollama discovery, smoke tests, Kueue/Volcano queues and grouped training rank logs.
-- **Cloud-native platforms without extra tools** &mdash; CloudNativePG, Strimzi Kafka, Valkey/Redis, ArgoCD and Flux drift checks, KubeVirt consoles and Cilium Hubble flows when the cluster supports them.
+- **Cloud-native platforms without extra tools** &mdash; CloudNativePG, Strimzi Kafka, Valkey/Redis, ArgoCD and Flux drift checks, KubeVirt consoles, Cilium network and service metrics, Cilium Hubble flows and L7 counters, and Beyla HTTP and database latency when the cluster supports them.
+- **Connected observability** &mdash; automatic Prometheus and Loki discovery, RED service metrics, direct pod metrics, Cilium agent metrics through the Kubernetes API proxy, and OpenTelemetry-style events.
+- **Focused desktop workspace** &mdash; workspace tabs in the title bar, split panes, a visual theme picker with miniature previews of all 17 palettes, and a custom 75-icon SVG family across every surface.
 - **Safe, local and zero-agent** &mdash; direct Kubernetes APIs, temporary localhost port-forwards, read-only mode, dry-run validation, confirmations and no cluster-side components. Works with any kubeconfig.
 
 ## Platform support

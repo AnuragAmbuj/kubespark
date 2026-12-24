@@ -4,7 +4,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
-│ ● ○ ○  KubeSpark                              🔍 + 🌐 ⟳ 🎨 ⚙️ │ ← Titlebar (44px)
+│ ● ○ ○  ◧ ‹ ›  [ Cluster Overview × ]  +  Split     $ ⌕ + ◫ ⟳ ☼ ⚙ │ ← Titlebar (44px)
 ├──────────────────────┬─────────────────────────────────────────┤
 │                      │                                         │
 │  CLUSTER             │  Pods                        🔄   12/45 │
@@ -16,10 +16,10 @@
 │  ▸ Deployments       │                                         │
 │  ▸ StatefulSets      │  [Detail Panel / Inspector]            │
 │  ▸ DaemonSets        │  ┌─────────────────────────────────┐   │
-│  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│   │
-│  ▸ CronJobs          │  ├─────────────────────────────────┤   │
-│  ▸ HPAs              │  │ Metadata, status, actions       │   │
-│  ▸ PDBs              │  │ [View Logs] [Exec] [Port Fwd]   │   │
+│  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│ │
+│  ▸ CronJobs          │  │            │ Flows (with Cilium) │   │
+│  ▸ HPAs              │  ├─────────────────────────────────┤   │
+│  ▸ PDBs              │  │ Metadata + SVG icon actions     │   │
 │                      │  │ [Scale] [Edit YAML] [Delete]    │   │
 │  NETWORK             │  └─────────────────────────────────┘   │
 │  ▸ Services          │                                         │
@@ -45,7 +45,7 @@
 ### Collapsed Sidebar (52px rail)
 ```
 ┌──┬────────────────────────────────────────────────────────────┐
-│● │ 🔍 + 🌐 ⟳ 🎨 ⚙️                                        │ ← Titlebar
+│● │ ◧ ‹ ›  [ Cluster Overview × ]  +  Split   $ ⌕ + ◫ ⟳ ☼ ⚙ │ ← Titlebar
 ├──┤                                                            │
 │◈ │                                                            │  ← Dashboard
 │☰ │                                                            │
@@ -129,15 +129,18 @@ spec:
 
 ## Interactive Elements
 
-### Titlebar Buttons (28×28px, symbol-only, tooltips)
-| Button | Symbol | Shortcut | Tooltip |
-|--------|--------|----------|---------|
-| Search | 🔍 | ⇧⇧ / ⌘K | Command palette |
-| Create | + | — | Apply a new Kubernetes manifest |
-| Namespace | 🌐 | — | Switch the namespace filter |
-| Refresh | ⟳ | — | Reload the current view from the cluster |
-| Theme | 🎨 | — | Cycle through available appearance themes |
-| Settings | ⚙️ | ⌘, | Open appearance, behavior and telemetry settings |
+### Titlebar Tabs and Buttons (28px controls, icon-only with wrapping tooltips)
+Workspace tabs sit in the title bar beside back/forward history arrows and a `+` new-tab button. The active tab is a neutral matte pill with a soft shadow and no border; long titles ellipsize.
+
+| Button | SVG Icon | Shortcut | Tooltip |
+|--------|----------|----------|---------|
+| Cost Lens | `cost` | ⌘$ / Ctrl+$ | Toggle live $/hr & $/mo FinOps overlay |
+| Search | `search` | ⇧⇧ / ⌘K | Command palette |
+| Create | `plus` | — | Apply a new Kubernetes manifest |
+| Namespace | `namespace` | — | Switch the namespace filter |
+| Refresh | `refresh` | — | Reload the current view from the cluster |
+| Theme | `theme` | — | Cycle through available appearance themes |
+| Settings | `settings` | ⌘, | Open appearance, behavior and telemetry settings |
 
 ### Sidebar Nav Rows (28px height)
 ```
@@ -147,8 +150,8 @@ Pods (active)  ← #F8FAFC, bg #334155, bold, accent-tinted icon
 ```
 
 ### Collapsed Rail Icons (52px wide, centered)
-- Icons: 16px, family-tinted (Workloads=blue, Network=cyan, Config=green, Access=purple, Cluster=orange)
-- Hover: bg #334155, tooltip shows name + description
+- Icons: custom SVG family at 15–16px, family-tinted per group and accented on the active row
+- Hover: bg #334155, tooltip shows name + description and wraps long copy inside the popup
 
 ### Status Badges (inline)
 ```
@@ -203,7 +206,8 @@ Failed   ← ● #EF4444  text #EF4444
 - **Hover**: Background color transition (150ms)
 - **Active**: Accent-tinted background, bold text
 - **Focus**: Accent ring (keyboard navigation)
-- **No drop shadows** — flat, layered design
+- **Matte tab shadow** — active title-bar tab uses one soft shadow (`y=1`, `blur=4`, `spread=-1`, 14% black); tooltips and modals add subtle elevation
+- **Custom icon family** — 75 SVG icons on a 24×24 viewBox with a consistent 2px stroke across chrome, tables, inspector and dialogs
 
 ## Responsive Behavior
 
@@ -218,13 +222,17 @@ Failed   ← ● #EF4444  text #EF4444
 
 | File | Description |
 |------|-------------|
-| dashboard.jpg | Cluster overview — health gauges, trend, Top Pods/Node Usage |
-| pods.jpg | Pods list with filter, status badges, namespace column |
+| dashboard.jpg | Cluster overview — health gauges, live trend, title-bar tabs and DVR timeline |
+| dashboard-metrics.jpg | Application Health — Prometheus RED, Beyla HTTP/database metrics and direct pod metrics |
+| light-theme.jpg | Dashboard in the Parchment light theme |
+| settings.jpg | Settings — visual theme picker (dark) |
+| theme-picker-light.jpg | Settings — visual theme picker (light) |
+| pods.jpg | Pods list with filter, status badges, sparklines and new icons |
 | pods-filter.jpg | Filtered pod list (instant client-side) |
-| pod-detail.jpg | Inspector — Summary tab with actions |
+| pod-detail.jpg | Inspector — Summary tab with SVG actions and related resources |
 | deployment-detail.jpg | Deployment inspector — Restart, Scale, Rollback |
 | deployments.jpg | Deployments list |
-| collapsed.jpg | Collapsed sidebar rail with bold icons |
+| collapsed.jpg | Collapsed sidebar rail with custom SVG icons and title-bar tabs |
 | services.jpg | Services list |
 | exec.jpg | Exec Command modal |
 | port-forward.jpg | Port Forward dialog |
@@ -232,5 +240,6 @@ Failed   ← ● #EF4444  text #EF4444
 | catalog-objects.jpg | Objects of a type across namespaces |
 | command-palette.jpg | Search palette filtering |
 | manifest-editor.jpg | Create Resources — YAML editor with completions |
-| settings.jpg | Settings panel — Appearance tab
+| dvr-replay.jpg | Time-Travel replay with amber viewport border and DVR controls |
+| finops.jpg | FinOps Cost Lens summary drawer |
 ```

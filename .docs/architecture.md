@@ -51,6 +51,7 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
 - **Custom Controls**:
   - **macOS**: Native traffic lights centered in 44px title bar; custom background.
   - **Linux/Windows**: Custom window chrome via GPUI window control APIs.
+- **Workspace tabs**: Open views live in the title-bar tab strip with back/forward history, a new-tab `+`, and a split-pane toggle.
 - **Glassmorphism**: Transparency, blurs, and overlays for a modern aesthetic.
 
 ## Tech Stack
@@ -125,7 +126,9 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
 - **Palette** — dark OLED slate: app `#0F172A`, panel `#1E293B`, element `#334155`, border `#475569`; green accent `#22C55E`.
 - **Typography** — UI: SF Pro Display / Inter stack; code & YAML: JetBrains Mono stack.
 - **Spacing & shape** — 4px spacing grid, 8px radii, 44px title bar with centered macOS traffic lights, 28px nav rows, 20px content insets.
-- **Icons** — Lucide-style outline SVG set in `assets/icons/`, tinted per state.
+- **Icons** — custom 75-icon SVG family in `assets/icons/`, drawn on a 24×24 viewBox with a consistent 2px stroke and tinted per state.
+- **Themes** — 17 palettes previewed as miniature window cards in Settings.
+- **Tooltips** — bounded-width rich tooltips that wrap long descriptions and grow vertically.
 
 ## Build & Packaging
 
@@ -137,7 +140,7 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
 
 ## Testing
 
-- **Unit tests** — 58 library tests covering manifest parsing/identity validation, YAML completion parsing and suggestions, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (`cargo test --lib`).
+- **Unit tests** — 222 library tests covering manifest parsing/identity validation, YAML completion parsing and suggestions, command-line splitting, quantity parsing/formatting, age formatting, glass style and embedded icons, navigation kinds and titlebar geometry (`cargo test --lib`).
 - **Live-cluster tests** — `tests/integration_live_cluster.rs` runs against the current kubeconfig when `KUBESPARK_LIVE_TESTS=1`; tests run single-threaded (8 integration tests).
 - **Static checks** — `cargo fmt --check` and `cargo clippy --all-targets` are clean.
 - **Scripted UI checks** — the GPUI driver exercises scrolling, divider drag/resize persistence, filtering, namespace picker, palette keyboard navigation, manifest validation, scale/exec/port-forward modals, catalog browsing, settings/theme sync and sidebar collapse.

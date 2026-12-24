@@ -173,10 +173,10 @@
 | Group Gap | 8px |
 
 ## Icon System
-- **Style**: Lucide / Heroicons (outline)
-- **Sizes**: 14px (inline), 18px (sidebar), 20px (toolbar), 24px (empty states)
-- **Stroke**: 1.5px
-- **Color**: Inherit from text color tokens
+- **Style**: Custom KubeSpark SVG family — modern, minimal, accurate, expertly crafted
+- **Grid**: 24×24 viewBox with uniform `stroke-width="2"`
+- **Sizes**: 12–14px (chips, buttons, stat cards), 15–16px (sidebar, toolbar, panel headers), 18px (Settings, modal and empty-state headers)
+- **Color**: Inherit from theme tokens; muted at rest, accent for active or semantic states
 
 ## Responsive Breakpoints (for future web)
 | Breakpoint | Width | Layout |
@@ -193,13 +193,16 @@
 - **Keyboard**: All interactive elements reachable, logical tab order
 - **Screen Reader**: Semantic HTML, ARIA labels on icon-only buttons
 
-## Theme Variants (Future)
+## Theme Variants (17 Shipped)
 | Theme | Background | Accent |
 |-------|------------|--------|
-| Dark (Default) | #0F172A | #22C55E |
-| Light | #F8FAFC | #16A34A |
+| Obsidian Dark (Default) | #0F172A | #22C55E |
+| Alabaster Light | #F8FAFC | #16A34A |
+| Parchment | #F3EBDD | sage green |
 | Tokyo Night | #1A1B26 | #7AA2F7 |
 | Catppuccin Mocha | #1E1E2E | #CBA6F7 |
 | Dracula | #282A36 | #BD93F9 |
 | Nord | #2E3440 | #88C0D0 |
 | High Contrast | #000000 | #FFFF00 |
+
+All 17 palettes also express semantic status colors and are previewed live in Settings.

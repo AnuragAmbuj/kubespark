@@ -5,7 +5,7 @@ This guide explains how to use the specific features of KubeSpark.
 ## 1. The Interface Layout
 
 - **Left Sidebar**: Primary navigation. Contains the Context Switcher at the top, resource categories (Cluster, Workloads, Network, Config & Storage, Access Control, Cluster), a collapsible icon rail, and a footer with connection status, Refresh and Settings buttons (all with hover tooltips).
-- **Top Titlebar**: 44px native macOS traffic lights (centered), application title, and symbol-only toolbar buttons for Search (Command Palette), Create Resources, Namespace picker, Refresh, Theme cycle, and Settings — each with a descriptive tooltip.
+- **Top Titlebar**: 44px native macOS traffic lights (centered), workspace tabs with back/forward history, a new-tab `+` and Split control, plus icon-only toolbar buttons for Cost Lens, Search (Command Palette), Create Resources, Namespace picker, Refresh, Theme cycle, and Settings — each with a descriptive tooltip.
 - **Main Content**: Dashboard overview, resource lists, or inspector/detail panel.
 - **Bottom Status Bar** (sidebar footer): Connection indicator with tooltip, Refresh, Settings.
 
@@ -32,14 +32,15 @@ The sidebar organises **26 built-in resource kinds** into five groups:
 - **Access Control** — ServiceAccounts, Roles, RoleBindings, ClusterRoles, ClusterRoleBindings
 - **Cluster** — Namespaces, Nodes, Events, CustomResourceDefinitions
 
-Pick a **context** from the kubeconfig and a **namespace** (or _All Namespaces_) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind has its own bold, family-tinted icon. The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.
+Pick a **context** from the kubeconfig and a **namespace** (or _All Namespaces_) in the sidebar. The resource filter searches by name, namespace or status and resets when you switch kinds. Every resource kind uses the custom KubeSpark SVG icon family (75 icons on a 24px grid with a 2px stroke). The sidebar scrolls, collapses into a compact icon rail, and its width can be dragged and is persisted.
 
 ### Inspector & Actions
-Selecting a row opens a right-hand inspector with four tabs:
-- **Summary** — metadata, labels, status and key fields
-- **YAML** — the live object rendered as YAML
-- **Logs** — container logs for pods, with follow support
-- **Telemetry** — resource-scoped RED metrics, direct pod samples and OTel events
+Selecting a row opens a right-hand inspector with these tabs:
+- **Summary** — metadata, labels, status, related resource chips and SVG icon actions
+- **YAML** — the live object rendered as YAML with clean copy/export and Copy as kubectl
+- **Logs** — container logs for pods, with follow support, JSON parsing and Errors-only filtering
+- **Telemetry** — resource-scoped Prometheus RED metrics, Beyla database client metrics, direct pod samples and OTel events
+- **Flows** — live Cilium Hubble network flows for pods when Hubble is available, with a Dropped-only filter
 
 Actions adapt to the selected kind: **View Pod Logs**, **Exec Command**, **Port Forward**, **Scale Replicas**, **Edit YAML** and **Delete Resource** (with an explicit confirmation step). Deployments additionally expose **Restart Rollout**, **Scale Replicas** and **Rollback Revision**. Node operations include **Cordon**, **Uncordon** and **Drain** with a structured drain report.
 
@@ -60,7 +61,7 @@ Press **Double Shift**, or `⌘K` (macOS) / `Ctrl+K`, to open the search palette
 
 ## 6. Themes & Layout
 
-Seven built-in themes: **Obsidian Dark** (default), **Alabaster Light**, **Tokyo Night**, **Catppuccin Mocha**, **Dracula**, **Nord**, **High Contrast**. Switch from Settings or the toolbar theme button. The default theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows. Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code. Window state: 1400×900 default, minimum 800×600.
+Seventeen built-in themes: seven light and ten dark palettes, including **Obsidian Dark** (default), **Alabaster Light**, **Parchment**, **Sage Mist**, **Tokyo Night**, **Catppuccin Mocha**, **Dracula**, **Nord**, **Twilight Slate**, **Cinder**, high-contrast options and **Ember Contrast**. Settings shows each palette as a miniature window preview with a sidebar, title bar, content card and status tiles; click a card or use the toolbar theme button to switch. The default theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows. Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code. Window state: 1400×900 default, minimum 800×600.
 
 ## 7. Keyboard Shortcuts
 

@@ -92,7 +92,7 @@
     <article class="card"><h3>Local Incident DVR</h3><p>Per-context flight recorder, temporal replay, incident markers, sleep-gap awareness, retention and disk-cap controls, redacted snapshots and a read-only replay lock.</p></article>
     <article class="card"><h3>FinOps Cost Lens</h3><p>Embedded pricing catalog, provider and capacity resolution, node and pod cost attribution, idle GPU waste, right-sizing hints, orphaned PVC detection and the FinOps drawer.</p></article>
     <article class="card"><h3>AI and GPU operations</h3><p>Accelerators and DRA, DCGM telemetry, idle GPU detection, inference server discovery, model smoke tests, training queues and rank logs.</p></article>
-    <article class="card"><h3>Cloud-native extensions</h3><p>CloudNativePG, Strimzi Kafka, Valkey and Redis, ArgoCD and Flux, KubeVirt virtual machines and Cilium Hubble network flows.</p></article>
+    <article class="card"><h3>Cloud-native extensions</h3><p>CloudNativePG, Strimzi Kafka, Valkey and Redis, ArgoCD and Flux, KubeVirt virtual machines, Cilium network and service metrics, and Cilium Hubble flows and L7 counters.</p></article>
     <article class="card"><h3>Safety and preferences</h3><p>Read-only mode, dry-run confirmations, Time-Travel lock, secret redaction, capability degradation, themes, layout persistence and configurable refresh.</p></article>
   </div>
 </section>
@@ -117,7 +117,7 @@
     <li>Kubernetes and HTTP work runs away from the interface thread, so browsing stays responsive during refreshes and large lists.</li>
     <li>Charts, ring buffers, log viewers, rank logs and network flow lists are bounded to predictable sizes.</li>
     <li>Timeline scrubbing is throttled and stale queries are discarded, so dragging never queues old work.</li>
-    <li>Metric scrapes use a bounded concurrency pool, short timeouts and automatic backoff when a target is unavailable.</li>
+    <li>Metric scrapes use a bounded concurrency pool, short timeouts and automatic backoff when a target is unavailable. Cilium agent sampling caps agents at eight and keeps only the top drop reasons, protocols and ports.</li>
     <li>Background GPU monitoring is optional and off by default so you decide when the extra refresh runs.</li>
     <li>The DVR prunes by retention and a per-context disk budget, automatically pausing with a clear status message if storage fails.</li>
   </ul>
@@ -126,10 +126,10 @@
   <h2>Design system</h2>
   <p>The KubeSpark interface is built as a small, consistent design system rather than a collection of one-off screens.</p>
   <div class="principle-grid">
-    <div><strong>Layout</strong><span>A 44px native title bar, resizable sidebar, main workspace and a 400px inspector keep navigation predictable. The sidebar collapses to a compact icon rail with bold, family-tinted icons.</span></div>
+    <div><strong>Layout</strong><span>A 44px native title bar with workspace tabs and inline navigation, resizable sidebar, main workspace and a 400px inspector keep navigation predictable. The sidebar collapses to a compact icon rail with custom SVG icons.</span></div>
     <div><strong>Typography</strong><span>A clean interface font for data-dense screens and a monospace stack for YAML, code and logs keep numbers and manifests easy to read.</span></div>
-    <div><strong>Colour and themes</strong><span>Seventeen palettes: seven light and ten dark, including Parchment, Sage Mist, Twilight Slate and Cinder for long sessions, plus high-contrast options and Ember Contrast.</span></div>
-    <div><strong>Components</strong><span>Reusable tables, badges, pills, tooltips, dialogs and YAML editor surfaces follow shared spacing, radius and focus rules across every view.</span></div>
+    <div><strong>Colour and themes</strong><span>Seventeen palettes: seven light and ten dark, including Parchment, Sage Mist, Twilight Slate and Cinder for long sessions, plus high-contrast options and Ember Contrast. Settings previews each palette as a miniature window before selection.</span></div>
+    <div><strong>Components</strong><span>Reusable tables, badges, pills, wrapping tooltips, dialogs and YAML editor surfaces follow shared spacing, radius and focus rules across every view, with a custom 75-icon SVG family on a 24px grid and 2px stroke.</span></div>
     <div><strong>Accessibility</strong><span>Keyboard navigation for tables, palette and dialogs; visible focus states; descriptive tooltips; status is never communicated by colour alone.</span></div>
     <div><strong>Feedback</strong><span>Empty states explain what is missing and why. Errors stay inline and specific. Loading states are calm and never trap the user.</span></div>
   </div>

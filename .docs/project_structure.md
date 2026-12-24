@@ -74,14 +74,14 @@ It implements `impl Render for KubeSparkApp`, composing the titlebar, resizable 
 - **`sidebar.rs`**: Navigation with context picker, resource groups, collapsible icon rail, footer with connection status/Refresh/Settings (all with tooltips).
 - **`dashboard.rs`**: Cluster overview — health gauges, usage trend, Top Pods/Node Usage charts (metrics-server), recent events, application telemetry (Prometheus/Loki/direct pod scrape).
 - **`resource_list.rs`**: Filterable, sortable table with alternating rows, status badges, namespace/age columns.
-- **`detail_view.rs`**: Four-tab inspector (Summary, YAML, Logs, Telemetry) with context-aware action buttons.
+- **`detail_view.rs`**: Inspector tabs (Summary, YAML, Logs, Telemetry, plus Flows for Pods with Cilium Hubble) with context-aware SVG icon actions.
 - **`yaml_completion.rs`**: Pure completion engine (`completions_at`), `KubernetesYamlProvider` (`CompletionProvider`), 18 unit tests.
 - **`yaml_schema.rs`**: Kubernetes schema tables — `fields_for`, `choices_for`, `scalar_item_choices`, `KINDS`, `API_VERSIONS`, kind/apiVersion builders.
 - **`glass.rs`**: `GlassStyle`, `GlassExt` for translucent panels/sidebar/cards.
-- **`components.rs`**: `ui_button`, `ui_kv_row`, `ui_badge`, `ui_section_header`, `ui_icon_button`, `modal_shell`.
-- **`icons.rs`**: Embedded SVG icon set via `rust-embed`.
+- **`components.rs`**: `ui_button`, `ui_button_with_icon`, `ui_kv_row`, `ui_badge`, `ui_section_header`, `ui_icon_button`, `RichTooltip`, `modal_shell`.
+- **`icons.rs`**: Embedded 75-icon SVG family via `rust-embed` (24px grid, 2px stroke).
 
 ### `src/settings/`
 - **`config.rs`**: `AppSettings` with Appearance, Kubernetes, Observability, Editor, Window categories (26+ options).
 - **`manager.rs`**: `SettingsManager` — JSON persistence to platform config dir, atomic updates, defaults.
-- **`ui.rs`**: Tabbed settings panel (Appearance, Kubernetes, Observability, Editor, Window) with toggles, sliders, theme selector.
+- **`ui.rs`**: Scrollable settings panel (visual theme picker, Sidebar & Window, Kubernetes, Observability, Editor, FinOps, DVR) with toggles, sliders and miniature theme preview cards.

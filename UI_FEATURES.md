@@ -7,7 +7,9 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 ### Titlebar (44px height)
 - **macOS**: Native traffic lights centered; custom background; 80px leading inset for lights.
 - **Linux/Windows**: Custom window chrome with minimize/maximize/close buttons.
-- **Toolbar buttons** (symbol-only, 28×28px, with tooltips):
+- **Workspace tabs**: open views live in the titlebar tab strip with an icon, title and close button; `+` creates a tab and `Split` toggles side-by-side panes; back/forward history arrows sit at the leading edge of the strip. The active tab is a neutral matte surface with one soft shadow and no border.
+- **Toolbar buttons** (icon-only, 28×28px, custom SVG icons, with wrapping tooltips):
+  - Cost Lens (`$`) — `⌘$` / `Ctrl+$`
   - Search (Command Palette) — `Double Shift` / `⌘K` / `Ctrl+K`
   - Create (+) — opens Create Resources manifest editor
   - Namespace — cycles `All Namespaces` → specific namespace
@@ -85,7 +87,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
-│ ● ○ ○  KubeSpark                              🔍 + 🌐 ⟳ 🎨 ⚙️ │ ← Titlebar (44px)
+│ ● ○ ○  ◧ ‹ ›  [ Cluster Overview × ]  +  Split     $ ⌕ + ◫ ⟳ ☼ ⚙ │ ← Titlebar (44px)
 ├──────────────────────┬─────────────────────────────────────────┤
 │                      │                                         │
 │  CLUSTER             │  Pods                        🔄   12/45 │
@@ -97,10 +99,10 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 │  ▸ Deployments       │                                         │
 │  ▸ StatefulSets      │  [Detail Panel / Inspector]            │
 │  ▸ DaemonSets        │  ┌─────────────────────────────────┐   │
-│  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│   │
-│  ▸ CronJobs          │  ├─────────────────────────────────┤   │
-│  ▸ HPAs              │  │ Metadata, status, actions       │   │
-│  ▸ PDBs              │  │ [≡] [>_] [⇄] [✎] [🗑]  (tools)  │   │
+│  ▸ Jobs              │  │ Summary │ YAML │ Logs │ Telemetry│ │
+│  ▸ CronJobs          │  │            │ Flows (with Cilium) │   │
+│  ▸ HPAs              │  ├─────────────────────────────────┤   │
+│  ▸ PDBs              │  │ Metadata, status, SVG actions   │   │
 │                      │  └─────────────────────────────────┘   │
 │  NETWORK             │                                         │
 │  ▸ Services          │                                         │
@@ -127,11 +129,17 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ### Sidebar
 - **Groups**: Cluster, Workloads, Network, Config & Storage, Access Control, Cluster
-- **Icons**: Bold, family-tinted SVG glyph per resource kind (26 kinds)
+- **Icons**: Custom SVG icon family (75 icons on a 24×24 viewBox with a consistent 2px stroke), family-tinted per group and accented on active rows
 - **Collapse rail**: 52px wide, icons only, hover tooltip shows name + description
 - **Context picker**: Dropdown at top with connection indicator and a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local K8s, other); menu rows show provider badges with provider/cluster/API-server tooltips and a **Connect cluster…** entry
 - **Connect Cluster dialog**: AWS EKS / Google GKE / Azure AKS tabs import clusters to kubeconfig via the installed `aws`, `gcloud` or `az` CLI, or connect any existing kubeconfig path (with `~` expansion); saved path and context persist
 - **Footer**: Connection status (colored dot + tooltip), Refresh, Settings — all symbol-only with tooltips
+
+### Workspace Tabs
+- Title-bar tabs keep multiple views open: dashboard, resource lists, extension modules, logs and inspectors
+- `⌘T` / `Ctrl+T` opens a tab, `⌘W` / `Ctrl+W` closes it, `⌘⇧[` / `⌘⇧]` cycles tabs, and `⌘\` / `Ctrl+\` splits the current view side by side
+- Back and forward arrows navigate history collected from Cmd/Ctrl+Click resource references
+- Each tab carries the target module or resource icon, long titles truncate with ellipsis, and the active tab uses a calm matte surface with a soft shadow
 
 ### Resource List
 - Built on `gpui-component`'s `DataTable` with a custom `TableDelegate`; sparkline, alert, status and name cells stay fully custom while gaining grid semantics, row/cell labels and ARIA counts
@@ -155,7 +163,9 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Data & Streaming**: CloudNativePG cluster/backup health and Primary/Replica badges with confirm + dry-run gated On-demand Backup and Reload Config; Strimzi Kafka/NodePool/Topic readiness and ISR health with controller/broker roles; Valkey/Redis pod and role detection.
 - **GitOps**: ArgoCD tracking-id/instance-label and Flux kustomize/helm label matching; owner/sync badges in inspector; persistent Drift Guard banner in YAML and manifest editor; confirm + dry-run gated Flux reconcile and ArgoCD hard refresh patches.
 - **KubeVirt**: VM/VMI table with printable status, vCPU/memory, node, IP and guest OS; confirm + dry-run lifecycle actions for start/stop/restart/pause/unpause/migrate; serial console WebSocket view and local VNC RFB bridge with "Open in System VNC Viewer".
+- **Cilium network and service metrics**: when the `cilium.io` API group is present, `ClusterCapabilities::CILIUM_EBPF` starts a bounded read-only scrape of Cilium agent `/metrics` through kube-rs `MetricsProxy` (8 agents max, 5 drop reasons, 4 protocols, 5 destination ports). The dashboard **Network & Service Metrics** panel shows Forwarded, Throughput, Dropped, Drop Rate, Endpoints, Policies, Policy Revision, Connections (conntrack + GC), Map Operations and errors, Map/Program Memory, runtime overhead, Hubble Observed Flows, DNS, HTTP, ICMP, TCP Resets, Lost Events, Top Destination Ports and drop reasons.
 - **Cilium Hubble**: `hubble-relay` discovery, vendored `observer.Observer/GetFlows` proto/prost definitions, gRPC streaming over an ephemeral port-forward; Pod inspector **Flows** tab with time/direction/source/destination/proto-port/L7/verdict/drop-reason columns, 5,000-flow buffer and client-side DROPPED filter; leaving the tab cancels the stream and drops the forward.
+- **Beyla HTTP and database metrics**: reads OpenTelemetry `http_server_request_duration_seconds` and `db_client_operation_duration_seconds` histograms from Prometheus with service and namespace label fallbacks (`service` / `service_name`; `namespace` / `k8s_namespace_name` / `namespace_name`), surfacing request rate, error rate and p95 latency plus database operation rate and p95 in Application Health and the inspector Telemetry tab.
 - **Read-only lock** in Settings > Kubernetes blocks mutating actions; existing mutating paths guard at execution, new API mutations run server-side dry-run and present an action summary confirmation before live execution.
 
 ### Local Incident DVR & Instant Live FinOps
@@ -167,11 +177,12 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Settings sections** — Incident DVR (enable, retention 30m/2h/6h/24h, disk cap 64MB/250MB/1GB) and FinOps & Pricing (weekly catalog refresh, EDP discount presets, fallback CPU/RAM/GPU/PVC rates, presets) with live save and immediate watcher reload.
 
 ### Detail Panel (Inspector)
-- Four tabs: **Summary**, **YAML**, **Logs**, **Telemetry**
-- **Summary**: Metadata K/V, status badge, age, restarts (pods), compact symbol action row (each with a hover tooltip naming the action and what it does)
-- **YAML**: Live object as YAML (read-only)
-- **Logs**: Container selector, follow toggle, live tail
-- **Telemetry**: Service RED metrics, direct pod samples, OTel events (scoped to resource)
+- Tabs: **Summary**, **YAML**, **Logs**, **Telemetry**, plus **Flows** for Pods when Cilium Hubble is available
+- **Summary**: Metadata K/V, status badge, age, restarts (pods), compact SVG icon action row (each with a hover tooltip naming the action and what it does), related resource chips
+- **YAML**: Live object as YAML (read-only), clean manifest copy/export and Copy as kubectl
+- **Logs**: Container selector, follow toggle, structured JSON view, errors-only filter, live tail
+- **Telemetry**: Service RED metrics, Beyla database client metrics, direct pod samples and OTel events (scoped to resource)
+- **Flows**: Cilium Hubble time, direction, source, destination, protocol and port, L7 details, verdict and drop reason with a Dropped-only filter
 
 ### Manifest Editor (Create Resources / Edit YAML / API Catalog)
 - gpui-kit `Editor` with `EditorState`
@@ -188,14 +199,20 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - `Ctrl+Space` reopens completion menu
 - Apply with `⌘↵` / `Ctrl+↵`; `Esc` closes (first closes completions, then modal)
 
+### Icon System & Tooltips
+- 75 hand-crafted SVG icons on a 24×24 viewBox with a uniform `stroke-width="2"` and consistent optical weight
+- Used across the sidebar, title-bar tabs, panel headers, stat cards, inspector tabs, modal headers, toolbar, DVR bar and primary/secondary buttons; text-glyph icons were replaced app-wide
+- Contextual sizes: 12–13px in chips/cards, 14px on text buttons, 15–16px in panel headers, 18px in Settings and modal headers
+- Rich tooltips use an explicit bounded width and wrap long descriptions so the popup grows vertically instead of leaking text outside its background
+
 ### Command Palette
 - `Double Shift`, `⌘K` / `Ctrl+K`
 - Fuzzy filters: screens, actions, namespaces, contexts
 - `↑/↓` navigate, `↵` run, `Esc` close
 
 ### Settings Panel (`⌘,` / `Ctrl+,`)
-- Single scrollable panel with Theme, Sidebar & Window, Kubernetes, Observability, Incident DVR and FinOps & Pricing sections
-- Live theme switching (17 themes, including seven light palettes and eye-comfort options), glassmorphism toggles/sliders
+- Single scrollable panel with Visual Theme picker, Sidebar & Window, Kubernetes, Observability, Incident DVR and FinOps & Pricing sections
+- Visual theme picker with 17 themes (including seven light palettes and eye-comfort options): each card previews the palette's sidebar, title bar, content card and status tiles, with an accent border and check mark on the active theme; glassmorphism toggles/sliders
 - Auto-refresh interval, watch mode, system namespaces, and a read-only Kubeconfig & Context summary with a hint to Connect Cluster
 - Prometheus/Loki auto-discovery + explicit URL overrides
 - Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
@@ -229,7 +246,8 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - Clear hover/focus states
 - Cursor feedback (pointer on clickable)
 - Keyboard navigation: `Tab` traversal, `Esc` closes, `↵` activates
-- Tooltips on all icon-only controls
+- Wrapping tooltips on all icon-only controls
+- Consistent 2px-stroke SVG icon family at readable sizes across light and dark palettes
 - Native macOS traffic lights; custom chrome on Linux/Windows
 
 ## Platform Responsiveness
