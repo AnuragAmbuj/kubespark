@@ -12205,6 +12205,96 @@ impl KubeSparkApp {
         )
     }
 
+    fn tab_icon_for_view(view: &ActiveView) -> &'static str {
+        match view {
+            ActiveView::Dashboard => icons::DASHBOARD,
+            ActiveView::Resources(kind) => match kind {
+                ResourceKind::Namespace => icons::NAMESPACE,
+                ResourceKind::Pod => icons::POD,
+                ResourceKind::Deployment => icons::DEPLOYMENT,
+                ResourceKind::StatefulSet => icons::STATEFULSET,
+                ResourceKind::DaemonSet => icons::DAEMONSET,
+                ResourceKind::ReplicaSet => icons::REPLICASET,
+                ResourceKind::Service => icons::SERVICE,
+                ResourceKind::Job => icons::JOB,
+                ResourceKind::CronJob => icons::CRONJOB,
+                ResourceKind::ConfigMap => icons::CONFIG,
+                ResourceKind::Secret => icons::SECRET,
+                ResourceKind::Ingress => icons::INGRESS,
+                ResourceKind::PersistentVolume => icons::PERSISTENT_VOLUME,
+                ResourceKind::PersistentVolumeClaim => icons::PERSISTENT_VOLUME_CLAIM,
+                ResourceKind::Node => icons::NODE,
+                ResourceKind::ServiceAccount => icons::SERVICE_ACCOUNT,
+                ResourceKind::Role => icons::ROLE,
+                ResourceKind::RoleBinding => icons::ROLE_BINDING,
+                ResourceKind::ClusterRole => icons::CLUSTER_ROLE,
+                ResourceKind::ClusterRoleBinding => icons::CLUSTER_ROLE_BINDING,
+                ResourceKind::NetworkPolicy => icons::NETWORK_POLICY,
+                ResourceKind::StorageClass => icons::STORAGE_CLASS,
+                ResourceKind::HorizontalPodAutoscaler => icons::HPA,
+                ResourceKind::PodDisruptionBudget => icons::PDB,
+                ResourceKind::Event => icons::EVENT,
+                ResourceKind::CustomResourceDefinition => icons::CRD,
+            },
+            ActiveView::Logs(_) => icons::LOGS,
+            ActiveView::Accelerators => icons::HPA,
+            ActiveView::Inference => icons::TELEMETRY,
+            ActiveView::Training => icons::JOB,
+            ActiveView::Data => icons::STORAGE,
+            ActiveView::VirtualMachines => icons::NODE,
+        }
+    }
+
+    fn render_titlebar_nav_button(
+        &self,
+        id: &'static str,
+        icon_path: &'static str,
+        enabled: bool,
+        back: bool,
+        colors: &ThemeColors,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let icon_color = if enabled {
+            colors.text_secondary
+        } else {
+            colors.text_muted.opacity(0.38)
+        };
+        let hover_bg = Hsla::from(colors.bg_element).alpha(0.75);
+        let button = div()
+            .id(id)
+            .w(px(24.0))
+            .h(px(24.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .text_color(icon_color)
+            .tooltip_content(
+                if back { "Back" } else { "Forward" },
+                if back {
+                    "Go back (⌘[)"
+                } else {
+                    "Go forward (⌘])"
+                },
+                colors,
+            )
+            .child(icons::icon(icon_path, 12.0, icon_color));
+        if enabled {
+            button
+                .cursor(CursorStyle::PointingHand)
+                .hover(move |style| style.bg(hover_bg))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if back {
+                        this.navigate_back(cx);
+                    } else {
+                        this.navigate_forward(cx);
+                    }
+                }))
+        } else {
+            button
+        }
+    }
+
     fn render_titlebar_tabs(
         &self,
         colors: &ThemeColors,
@@ -12222,7 +12312,7 @@ impl KubeSparkApp {
                 .unwrap_or_else(|| timestamp.to_string());
             active_title.push_str(&format!(" · REPLAY {stamp}"));
         }
-        let entries: Vec<(u64, String, bool)> = self
+        let entries: Vec<(u64, String, bool, &'static str)> = self
             .tabs
             .entries()
             .iter()
@@ -12236,6 +12326,7 @@ impl KubeSparkApp {
                         entry.title.clone()
                     },
                     is_active,
+                    Self::tab_icon_for_view(&entry.state.view),
                 )
             })
             .collect();
@@ -12243,190 +12334,203 @@ impl KubeSparkApp {
         let can_forward = self.nav_history.can_go_forward();
         let can_close = self.tabs.len() > 1;
         let split_active = self.split_pane.is_some();
-        let hover_bg = colors.bg_element_hover;
 
-        let mut strip = div()
+        let nav_capsule = div()
             .flex()
             .items_center()
-            .gap_1()
-            .flex_1()
-            .min_w_0()
-            .h_full();
-
-        strip = strip
-            .child(
-                div()
-                    .id("nav-back-btn")
-                    .w(px(26.0))
-                    .h(px(26.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_md()
-                    .text_sm()
-                    .text_color(if can_back {
-                        colors.text_secondary
-                    } else {
-                        colors.text_muted
-                    })
-                    .when(can_back, |el| {
-                        el.cursor(CursorStyle::PointingHand)
-                            .hover(move |s| s.bg(hover_bg))
-                            .on_click(cx.listener(|this, _, _, cx| this.navigate_back(cx)))
-                    })
-                    .child("‹"),
-            )
-            .child(
-                div()
-                    .id("nav-forward-btn")
-                    .w(px(26.0))
-                    .h(px(26.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_md()
-                    .text_sm()
-                    .text_color(if can_forward {
-                        colors.text_secondary
-                    } else {
-                        colors.text_muted
-                    })
-                    .when(can_forward, |el| {
-                        el.cursor(CursorStyle::PointingHand)
-                            .hover(move |s| s.bg(hover_bg))
-                            .on_click(cx.listener(|this, _, _, cx| this.navigate_forward(cx)))
-                    })
-                    .child("›"),
-            );
+            .gap_0p5()
+            .h(px(28.0))
+            .px_0p5()
+            .rounded_full()
+            .bg(Hsla::from(colors.bg_panel).alpha(0.85))
+            .border_1()
+            .border_color(Hsla::from(colors.border_subtle).alpha(0.85))
+            .child(self.render_titlebar_nav_button(
+                "nav-back-btn",
+                icons::CHEVRON_LEFT,
+                can_back,
+                true,
+                colors,
+                cx,
+            ))
+            .child(self.render_titlebar_nav_button(
+                "nav-forward-btn",
+                icons::CHEVRON_RIGHT,
+                can_forward,
+                false,
+                colors,
+                cx,
+            ));
 
         let mut tabs_row = div()
             .flex()
             .items_center()
             .gap_1()
-            .flex_1()
             .min_w_0()
+            .h_full()
             .overflow_x_hidden();
-        for (id, title, is_active) in entries {
-            let tab_bg = if is_active {
-                colors.bg_element
+        for (id, title, is_active, icon_path) in entries {
+            let hover_bg = Hsla::from(colors.bg_element).alpha(0.55);
+            let active_bg = Hsla::from(colors.accent).alpha(0.15);
+            let active_border = Hsla::from(colors.accent).alpha(0.4);
+            let transparent_border = Hsla::from(colors.border).alpha(0.0);
+            let icon_color = if is_active {
+                colors.accent
             } else {
-                colors.bg_panel
+                colors.text_muted
             };
-            let tab_fg = if is_active {
-                colors.text_primary
-            } else {
+            let close_color = if is_active {
                 colors.text_secondary
+            } else {
+                colors.text_muted
             };
+            let close_hover_bg = Hsla::from(colors.bg_element_hover).alpha(0.7);
             let mut tab = div()
                 .id(SharedString::from(format!("workspace-tab-{id}")))
                 .flex()
                 .items_center()
                 .gap_1p5()
-                .h(px(28.0))
+                .h(px(30.0))
                 .px_2p5()
-                .rounded_md()
-                .bg(tab_bg)
-                .text_xs()
-                .when(is_active, |el| el.font_weight(FontWeight::SEMIBOLD))
-                .text_color(tab_fg)
-                .cursor(CursorStyle::PointingHand)
-                .when(!is_active, |el| {
-                    el.hover({
-                        let hover_bg = colors.bg_element_hover;
-                        move |s| s.bg(hover_bg)
-                    })
+                .rounded_lg()
+                .border_1()
+                .when(is_active, |el| {
+                    el.bg(active_bg)
+                        .border_color(active_border)
+                        .text_color(colors.text_primary)
+                        .font_weight(FontWeight::SEMIBOLD)
                 })
+                .when(!is_active, |el| {
+                    el.border_color(transparent_border)
+                        .text_color(colors.text_secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |style| style.bg(hover_bg))
+                })
+                .when(is_active, |el| el.cursor(CursorStyle::PointingHand))
+                .text_xs()
+                .tooltip_content(
+                    title.clone(),
+                    if is_active {
+                        "Active workspace tab"
+                    } else {
+                        "Switch to this workspace tab"
+                    },
+                    colors,
+                )
                 .on_click(cx.listener(move |this, _, _, cx| this.switch_tab(id, cx)))
-                .child(div().max_w(px(190.0)).truncate().child(title));
+                .child(icons::icon(icon_path, 13.0, icon_color))
+                .child(div().max_w(px(176.0)).truncate().child(title));
             if can_close {
                 let close_title = format!("Close tab {id}");
                 tab = tab.child(
                     div()
                         .id(SharedString::from(format!("close-tab-{id}")))
-                        .w(px(16.0))
-                        .h(px(16.0))
+                        .w(px(18.0))
+                        .h(px(18.0))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_sm()
-                        .text_xs()
-                        .text_color(colors.text_muted)
-                        .hover({
-                            let hover_bg = colors.bg_element_hover;
-                            let fg = colors.text_primary;
-                            move |s| s.bg(hover_bg).text_color(fg)
-                        })
+                        .rounded_md()
+                        .text_color(close_color)
+                        .hover(move |style| style.bg(close_hover_bg))
                         .tooltip_content("Close tab", close_title, colors)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.save_active_tab_state();
-                            if let Some(active) = this.tabs.active_id() {
-                                if id == active {
-                                    this.close_active_tab(cx);
-                                } else {
-                                    this.tabs.remove(id);
-                                    cx.notify();
-                                }
+                            if Some(id) == this.tabs.active_id() {
+                                this.close_active_tab(cx);
+                            } else {
+                                this.tabs.remove(id);
+                                cx.notify();
                             }
                         }))
-                        .child("×"),
+                        .child(icons::icon(icons::CLOSE, 9.0, close_color)),
                 );
             }
             tabs_row = tabs_row.child(tab);
         }
-        strip = strip.child(tabs_row).child(
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .child(
-                    div()
-                        .id("new-tab-btn")
-                        .w(px(26.0))
-                        .h(px(26.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_md()
-                        .cursor(CursorStyle::PointingHand)
-                        .text_color(colors.text_secondary)
-                        .hover(move |s| s.bg(hover_bg))
-                        .tooltip_content("New tab", "Open a new workspace tab (⌘T)", colors)
-                        .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx)))
-                        .child("+"),
-                )
-                .child(
-                    div()
-                        .id("toggle-split-btn")
-                        .h(px(26.0))
-                        .px_2p5()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_md()
-                        .cursor(CursorStyle::PointingHand)
-                        .text_xs()
-                        .font_weight(FontWeight::MEDIUM)
-                        .when(split_active, |el| {
-                            el.bg(colors.accent_subtle).text_color(colors.accent)
-                        })
-                        .when(!split_active, |el| el.text_color(colors.text_secondary))
-                        .hover(move |s| s.bg(hover_bg))
-                        .tooltip_content(
-                            if split_active {
-                                "Close split pane"
-                            } else {
-                                "Split view side by side"
-                            },
-                            "Keep a second copy of this view visible while you navigate (⌘\\)",
-                            colors,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_split(cx)))
-                        .child(if split_active { "Unsplit" } else { "Split" }),
-                ),
-        );
 
-        strip
+        let new_tab_button = div()
+            .id("new-tab-btn")
+            .w(px(28.0))
+            .h(px(28.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .border_1()
+            .border_color(Hsla::from(colors.border_subtle).alpha(0.85))
+            .cursor(CursorStyle::PointingHand)
+            .text_color(colors.text_secondary)
+            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.75)))
+            .tooltip_content("New tab", "Open a new workspace tab (⌘T)", colors)
+            .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx)))
+            .child(icons::icon(icons::PLUS, 12.0, colors.text_secondary));
+
+        let split_fg = if split_active {
+            colors.accent
+        } else {
+            colors.text_secondary
+        };
+        let split_button = div()
+            .id("toggle-split-btn")
+            .h(px(28.0))
+            .px(px(9.0))
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .when(split_active, |el| {
+                el.bg(colors.accent_subtle).text_color(colors.accent)
+            })
+            .when(!split_active, |el| {
+                el.text_color(colors.text_secondary)
+                    .border_1()
+                    .border_color(Hsla::from(colors.border_subtle).alpha(0.0))
+            })
+            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.75)))
+            .tooltip_content(
+                if split_active {
+                    "Close split pane"
+                } else {
+                    "Split view side by side"
+                },
+                "Keep a second copy of this view visible while you navigate (⌘\\)",
+                colors,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_split(cx)))
+            .child(icons::icon(icons::SPLIT, 12.0, split_fg))
+            .child(div().child(if split_active { "Unsplit" } else { "Split" }));
+
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(nav_capsule)
+            .child(tabs_row)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .flex_shrink_0()
+                    .child(
+                        div()
+                            .w(px(1.0))
+                            .h(px(18.0))
+                            .mx_0p5()
+                            .bg(Hsla::from(colors.border_subtle).alpha(0.8)),
+                    )
+                    .child(new_tab_button)
+                    .child(split_button),
+            )
     }
 
     fn render_split_pane(
@@ -13791,6 +13895,27 @@ mod tests {
             &accelerators,
             &ActiveView::Inference
         ));
+
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::Dashboard),
+            super::icons::DASHBOARD
+        );
+        for kind in ResourceKind::all() {
+            let view = ActiveView::Resources(kind.clone());
+            assert!(
+                !super::KubeSparkApp::tab_icon_for_view(&view).is_empty(),
+                "missing tab icon for {kind:?}"
+            );
+        }
+        for view in [
+            ActiveView::Accelerators,
+            ActiveView::Inference,
+            ActiveView::Training,
+            ActiveView::Data,
+            ActiveView::VirtualMachines,
+        ] {
+            assert!(!super::KubeSparkApp::tab_icon_for_view(&view).is_empty());
+        }
     }
 
     #[test]
