@@ -186,14 +186,14 @@ impl Sidebar {
                 ActiveView::Accelerators,
                 "Accelerators",
                 "GPU/MIG allocation, DCGM telemetry, idle waste and DRA claims",
-                icons::HPA,
+                icons::ACCELERATORS,
                 "nav-ext-accelerators",
             ),
             (
                 ActiveView::Inference,
                 "Inference",
                 "vLLM, SGLang, Triton and inference CRDs with live telemetry",
-                icons::TELEMETRY,
+                icons::INFERENCE,
                 "nav-ext-inference",
             ),
         ];
@@ -209,7 +209,7 @@ impl Sidebar {
                 ActiveView::Training,
                 "Training",
                 "Kueue/Volcano queues and grouped distributed training jobs",
-                icons::JOB,
+                icons::TRAINING,
                 "nav-ext-training",
             ));
         }
@@ -227,7 +227,7 @@ impl Sidebar {
                 ActiveView::VirtualMachines,
                 "Virtual Machines",
                 "KubeVirt VM lifecycle, serial console and VNC bridge",
-                icons::NODE,
+                icons::VIRTUAL_MACHINE,
                 "nav-ext-vms",
             ));
         }

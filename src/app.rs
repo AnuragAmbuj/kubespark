@@ -12237,11 +12237,11 @@ impl KubeSparkApp {
                 ResourceKind::CustomResourceDefinition => icons::CRD,
             },
             ActiveView::Logs(_) => icons::LOGS,
-            ActiveView::Accelerators => icons::HPA,
-            ActiveView::Inference => icons::TELEMETRY,
-            ActiveView::Training => icons::JOB,
+            ActiveView::Accelerators => icons::ACCELERATORS,
+            ActiveView::Inference => icons::INFERENCE,
+            ActiveView::Training => icons::TRAINING,
             ActiveView::Data => icons::STORAGE,
-            ActiveView::VirtualMachines => icons::NODE,
+            ActiveView::VirtualMachines => icons::VIRTUAL_MACHINE,
         }
     }
 
@@ -13892,15 +13892,26 @@ mod tests {
                 "missing tab icon for {kind:?}"
             );
         }
-        for view in [
-            ActiveView::Accelerators,
-            ActiveView::Inference,
-            ActiveView::Training,
-            ActiveView::Data,
-            ActiveView::VirtualMachines,
-        ] {
-            assert!(!super::KubeSparkApp::tab_icon_for_view(&view).is_empty());
-        }
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::Accelerators),
+            super::icons::ACCELERATORS
+        );
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::Inference),
+            super::icons::INFERENCE
+        );
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::Training),
+            super::icons::TRAINING
+        );
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::Data),
+            super::icons::STORAGE
+        );
+        assert_eq!(
+            super::KubeSparkApp::tab_icon_for_view(&ActiveView::VirtualMachines),
+            super::icons::VIRTUAL_MACHINE
+        );
     }
 
     #[test]

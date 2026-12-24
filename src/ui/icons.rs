@@ -51,6 +51,10 @@ pub const THEME: &str = "icons/theme.svg";
 pub const TERMINAL: &str = "icons/terminal.svg";
 pub const SEARCH: &str = "icons/search.svg";
 pub const TELEMETRY: &str = "icons/telemetry.svg";
+pub const ACCELERATORS: &str = "icons/accelerators.svg";
+pub const INFERENCE: &str = "icons/inference.svg";
+pub const TRAINING: &str = "icons/training.svg";
+pub const VIRTUAL_MACHINE: &str = "icons/virtualmachine.svg";
 pub const REFRESH: &str = "icons/refresh.svg";
 pub const PLUS: &str = "icons/plus.svg";
 pub const MENU: &str = "icons/menu.svg";
@@ -133,6 +137,10 @@ impl AssetSource for EmbeddedAssets {
             TERMINAL => Some(include_bytes!("../../assets/icons/terminal.svg")),
             SEARCH => Some(include_bytes!("../../assets/icons/search.svg")),
             TELEMETRY => Some(include_bytes!("../../assets/icons/telemetry.svg")),
+            ACCELERATORS => Some(include_bytes!("../../assets/icons/accelerators.svg")),
+            INFERENCE => Some(include_bytes!("../../assets/icons/inference.svg")),
+            TRAINING => Some(include_bytes!("../../assets/icons/training.svg")),
+            VIRTUAL_MACHINE => Some(include_bytes!("../../assets/icons/virtualmachine.svg")),
             REFRESH => Some(include_bytes!("../../assets/icons/refresh.svg")),
             PLUS => Some(include_bytes!("../../assets/icons/plus.svg")),
             MENU => Some(include_bytes!("../../assets/icons/menu.svg")),
@@ -193,6 +201,10 @@ impl AssetSource for EmbeddedAssets {
             TERMINAL.into(),
             SEARCH.into(),
             TELEMETRY.into(),
+            ACCELERATORS.into(),
+            INFERENCE.into(),
+            TRAINING.into(),
+            VIRTUAL_MACHINE.into(),
             REFRESH.into(),
             PLUS.into(),
             MENU.into(),
@@ -220,7 +232,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 53);
+        assert_eq!(paths.len(), 57);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())
