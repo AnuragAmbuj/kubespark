@@ -12259,15 +12259,15 @@ impl KubeSparkApp {
         } else {
             colors.text_muted.opacity(0.38)
         };
-        let hover_bg = Hsla::from(colors.bg_element).alpha(0.75);
+        let hover_bg = Hsla::from(colors.bg_element).alpha(0.55);
         let button = div()
             .id(id)
-            .w(px(24.0))
-            .h(px(24.0))
+            .w(px(26.0))
+            .h(px(26.0))
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded_md()
             .text_color(icon_color)
             .tooltip_content(
                 if back { "Back" } else { "Forward" },
@@ -12335,16 +12335,10 @@ impl KubeSparkApp {
         let can_close = self.tabs.len() > 1;
         let split_active = self.split_pane.is_some();
 
-        let nav_capsule = div()
+        let nav_controls = div()
             .flex()
             .items_center()
             .gap_0p5()
-            .h(px(28.0))
-            .px_0p5()
-            .rounded_full()
-            .bg(Hsla::from(colors.bg_panel).alpha(0.85))
-            .border_1()
-            .border_color(Hsla::from(colors.border_subtle).alpha(0.85))
             .child(self.render_titlebar_nav_button(
                 "nav-back-btn",
                 icons::CHEVRON_LEFT,
@@ -12370,21 +12364,17 @@ impl KubeSparkApp {
             .h_full()
             .overflow_x_hidden();
         for (id, title, is_active, icon_path) in entries {
-            let hover_bg = Hsla::from(colors.bg_element).alpha(0.55);
-            let active_bg = Hsla::from(colors.accent).alpha(0.15);
-            let active_border = Hsla::from(colors.accent).alpha(0.4);
-            let transparent_border = Hsla::from(colors.border).alpha(0.0);
+            let hover_bg = Hsla::from(colors.bg_element).alpha(0.38);
             let icon_color = if is_active {
-                colors.accent
-            } else {
-                colors.text_muted
-            };
-            let close_color = if is_active {
                 colors.text_secondary
             } else {
                 colors.text_muted
             };
-            let close_hover_bg = Hsla::from(colors.bg_element_hover).alpha(0.7);
+            let close_color = colors.text_muted;
+            let close_hover_bg = Hsla::from(colors.bg_element_hover).alpha(0.45);
+            let matte_shadow = vec![BoxShadow::new(px(0.0), px(1.0), hsla(0.0, 0.0, 0.0, 0.14))
+                .blur_radius(px(4.0))
+                .spread_radius(px(-1.0))];
             let mut tab = div()
                 .id(SharedString::from(format!("workspace-tab-{id}")))
                 .flex()
@@ -12392,22 +12382,18 @@ impl KubeSparkApp {
                 .gap_1p5()
                 .h(px(30.0))
                 .px_2p5()
-                .rounded_lg()
-                .border_1()
+                .rounded_md()
                 .when(is_active, |el| {
-                    el.bg(active_bg)
-                        .border_color(active_border)
+                    el.bg(colors.bg_panel)
+                        .shadow(matte_shadow)
                         .text_color(colors.text_primary)
-                        .font_weight(FontWeight::SEMIBOLD)
                 })
                 .when(!is_active, |el| {
-                    el.border_color(transparent_border)
-                        .text_color(colors.text_secondary)
-                        .font_weight(FontWeight::MEDIUM)
-                        .cursor(CursorStyle::PointingHand)
+                    el.text_color(colors.text_secondary)
                         .hover(move |style| style.bg(hover_bg))
                 })
-                .when(is_active, |el| el.cursor(CursorStyle::PointingHand))
+                .cursor(CursorStyle::PointingHand)
+                .font_weight(FontWeight::MEDIUM)
                 .text_xs()
                 .tooltip_content(
                     title.clone(),
@@ -12453,30 +12439,28 @@ impl KubeSparkApp {
 
         let new_tab_button = div()
             .id("new-tab-btn")
-            .w(px(28.0))
-            .h(px(28.0))
+            .w(px(26.0))
+            .h(px(26.0))
             .flex()
             .items_center()
             .justify_center()
             .rounded_md()
-            .border_1()
-            .border_color(Hsla::from(colors.border_subtle).alpha(0.85))
             .cursor(CursorStyle::PointingHand)
-            .text_color(colors.text_secondary)
-            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.75)))
+            .text_color(colors.text_muted)
+            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.55)))
             .tooltip_content("New tab", "Open a new workspace tab (⌘T)", colors)
             .on_click(cx.listener(|this, _, _, cx| this.new_tab(cx)))
-            .child(icons::icon(icons::PLUS, 12.0, colors.text_secondary));
+            .child(icons::icon(icons::PLUS, 12.0, colors.text_muted));
 
         let split_fg = if split_active {
-            colors.accent
+            colors.text_primary
         } else {
-            colors.text_secondary
+            colors.text_muted
         };
         let split_button = div()
             .id("toggle-split-btn")
-            .h(px(28.0))
-            .px(px(9.0))
+            .h(px(26.0))
+            .px(px(8.0))
             .flex()
             .items_center()
             .gap_1p5()
@@ -12485,14 +12469,11 @@ impl KubeSparkApp {
             .text_xs()
             .font_weight(FontWeight::MEDIUM)
             .when(split_active, |el| {
-                el.bg(colors.accent_subtle).text_color(colors.accent)
+                el.bg(Hsla::from(colors.bg_element).alpha(0.55))
+                    .text_color(colors.text_primary)
             })
-            .when(!split_active, |el| {
-                el.text_color(colors.text_secondary)
-                    .border_1()
-                    .border_color(Hsla::from(colors.border_subtle).alpha(0.0))
-            })
-            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.75)))
+            .when(!split_active, |el| el.text_color(colors.text_muted))
+            .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.55)))
             .tooltip_content(
                 if split_active {
                     "Close split pane"
@@ -12513,7 +12494,7 @@ impl KubeSparkApp {
             .flex_1()
             .min_w_0()
             .h_full()
-            .child(nav_capsule)
+            .child(nav_controls)
             .child(tabs_row)
             .child(
                 div()
@@ -12521,13 +12502,6 @@ impl KubeSparkApp {
                     .items_center()
                     .gap_1()
                     .flex_shrink_0()
-                    .child(
-                        div()
-                            .w(px(1.0))
-                            .h(px(18.0))
-                            .mx_0p5()
-                            .bg(Hsla::from(colors.border_subtle).alpha(0.8)),
-                    )
                     .child(new_tab_button)
                     .child(split_button),
             )
