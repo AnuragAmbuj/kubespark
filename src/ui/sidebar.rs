@@ -160,15 +160,19 @@ impl Sidebar {
                         .child(
                             div()
                                 .id(SharedString::from(format!("unpin-ns-{}", namespace)))
+                                .flex()
+                                .items_center()
                                 .px_1()
-                                .text_xs()
-                                .text_color(colors.status_warning)
                                 .cursor(CursorStyle::PointingHand)
                                 .on_click(move |_, win, app| {
                                     app.stop_propagation();
                                     on_unpin(unpin_name.clone(), win, app);
                                 })
-                                .child("★"),
+                                .child(icons::icon(
+                                    icons::STAR_FILLED,
+                                    12.0,
+                                    colors.status_warning,
+                                )),
                         ),
                 );
             }
@@ -626,18 +630,27 @@ impl Sidebar {
                         .child(
                             div()
                                 .id(SharedString::from(format!("pin-ctx-{}", ctx.name)))
+                                .flex()
+                                .items_center()
                                 .px_1()
-                                .text_color(if is_pinned {
-                                    colors.status_warning
-                                } else {
-                                    colors.text_muted
-                                })
                                 .cursor(CursorStyle::PointingHand)
                                 .on_click(move |_, win, app| {
                                     app.stop_propagation();
                                     on_pin(pin_name.clone(), win, app);
                                 })
-                                .child(if is_pinned { "★" } else { "☆" }),
+                                .child(icons::icon(
+                                    if is_pinned {
+                                        icons::STAR_FILLED
+                                    } else {
+                                        icons::STAR
+                                    },
+                                    13.0,
+                                    if is_pinned {
+                                        colors.status_warning
+                                    } else {
+                                        colors.text_muted
+                                    },
+                                )),
                         )
                         .tooltip_content(ctx.provider.display_name(), tooltip, colors),
                 );

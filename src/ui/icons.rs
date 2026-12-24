@@ -61,6 +61,24 @@ pub const MENU: &str = "icons/menu.svg";
 pub const CHEVRON_LEFT: &str = "icons/chevron-left.svg";
 pub const CHEVRON_RIGHT: &str = "icons/chevron-right.svg";
 pub const SPLIT: &str = "icons/split.svg";
+pub const CHECK: &str = "icons/check.svg";
+pub const STAR: &str = "icons/star.svg";
+pub const STAR_FILLED: &str = "icons/star-filled.svg";
+pub const MINUS: &str = "icons/minus.svg";
+pub const PLAY: &str = "icons/play.svg";
+pub const PAUSE: &str = "icons/pause.svg";
+pub const STOP: &str = "icons/stop.svg";
+pub const HISTORY: &str = "icons/history.svg";
+pub const COPY: &str = "icons/copy.svg";
+pub const INSPECT: &str = "icons/inspect.svg";
+pub const DOWNLOAD: &str = "icons/download.svg";
+pub const COST: &str = "icons/cost.svg";
+pub const INFO: &str = "icons/info.svg";
+pub const CODE: &str = "icons/code.svg";
+pub const FLOWS: &str = "icons/flows.svg";
+pub const ACTIVITY: &str = "icons/activity.svg";
+pub const ALERT: &str = "icons/alert.svg";
+pub const CLOUD: &str = "icons/cloud.svg";
 
 pub struct EmbeddedAssets;
 
@@ -147,6 +165,24 @@ impl AssetSource for EmbeddedAssets {
             CHEVRON_LEFT => Some(include_bytes!("../../assets/icons/chevron-left.svg")),
             CHEVRON_RIGHT => Some(include_bytes!("../../assets/icons/chevron-right.svg")),
             SPLIT => Some(include_bytes!("../../assets/icons/split.svg")),
+            CHECK => Some(include_bytes!("../../assets/icons/check.svg")),
+            STAR => Some(include_bytes!("../../assets/icons/star.svg")),
+            STAR_FILLED => Some(include_bytes!("../../assets/icons/star-filled.svg")),
+            MINUS => Some(include_bytes!("../../assets/icons/minus.svg")),
+            PLAY => Some(include_bytes!("../../assets/icons/play.svg")),
+            PAUSE => Some(include_bytes!("../../assets/icons/pause.svg")),
+            STOP => Some(include_bytes!("../../assets/icons/stop.svg")),
+            HISTORY => Some(include_bytes!("../../assets/icons/history.svg")),
+            COPY => Some(include_bytes!("../../assets/icons/copy.svg")),
+            INSPECT => Some(include_bytes!("../../assets/icons/inspect.svg")),
+            DOWNLOAD => Some(include_bytes!("../../assets/icons/download.svg")),
+            COST => Some(include_bytes!("../../assets/icons/cost.svg")),
+            INFO => Some(include_bytes!("../../assets/icons/info.svg")),
+            CODE => Some(include_bytes!("../../assets/icons/code.svg")),
+            FLOWS => Some(include_bytes!("../../assets/icons/flows.svg")),
+            ACTIVITY => Some(include_bytes!("../../assets/icons/activity.svg")),
+            ALERT => Some(include_bytes!("../../assets/icons/alert.svg")),
+            CLOUD => Some(include_bytes!("../../assets/icons/cloud.svg")),
             _ => None,
         };
         Ok(bytes.map(Cow::Borrowed))
@@ -211,6 +247,24 @@ impl AssetSource for EmbeddedAssets {
             CHEVRON_LEFT.into(),
             CHEVRON_RIGHT.into(),
             SPLIT.into(),
+            CHECK.into(),
+            STAR.into(),
+            STAR_FILLED.into(),
+            MINUS.into(),
+            PLAY.into(),
+            PAUSE.into(),
+            STOP.into(),
+            HISTORY.into(),
+            COPY.into(),
+            INSPECT.into(),
+            DOWNLOAD.into(),
+            COST.into(),
+            INFO.into(),
+            CODE.into(),
+            FLOWS.into(),
+            ACTIVITY.into(),
+            ALERT.into(),
+            CLOUD.into(),
         ])
     }
 }
@@ -232,7 +286,7 @@ mod tests {
     fn all_embedded_icons_load_valid_svg() {
         let assets = EmbeddedAssets;
         let paths = assets.list("").expect("list should succeed");
-        assert_eq!(paths.len(), 57);
+        assert_eq!(paths.len(), 75);
         for path in paths {
             let bytes = assets
                 .load(path.as_ref())

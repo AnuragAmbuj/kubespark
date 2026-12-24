@@ -1,7 +1,8 @@
 use super::config::*;
 use super::manager::SettingsManager;
 use crate::theme::{ThemeColors, ThemeExt};
-use crate::ui::components::{ui_button, ui_section_header, ButtonVariant};
+use crate::ui::components::{ui_button, ui_button_with_icon, ui_section_header, ButtonVariant};
+use crate::ui::icons;
 use gpui::prelude::*;
 use gpui::*;
 use std::sync::Arc;
@@ -141,10 +142,17 @@ impl SettingsPanel {
                     .gap_0p5()
                     .child(
                         div()
-                            .text_lg()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(colors.text_primary)
-                            .child("Settings"),
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(icons::icon(icons::SETTINGS, 18.0, colors.accent))
+                            .child(
+                                div()
+                                    .text_lg()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_primary)
+                                    .child("Settings"),
+                            ),
                     )
                     .child(
                         div()
@@ -153,8 +161,9 @@ impl SettingsPanel {
                             .child("Appearance, themes, and cluster preferences"),
                     ),
             )
-            .child(ui_button(
+            .child(ui_button_with_icon(
                 "settings-done-btn",
+                icons::CHECK,
                 "Done",
                 ButtonVariant::Primary,
                 colors,
@@ -787,7 +796,7 @@ impl SettingsPanel {
                                         .update_settings(|s| setter(&mut s.finops, value_dec));
                                     cb_dec(win, app);
                                 })
-                                .child("−"),
+                                .child(icons::icon(icons::MINUS, 12.0, colors.text_secondary)),
                         )
                         .child(
                             div()
@@ -815,7 +824,7 @@ impl SettingsPanel {
                                         .update_settings(|s| setter(&mut s.finops, value_inc));
                                     cb_inc(win, app);
                                 })
-                                .child("+"),
+                                .child(icons::icon(icons::PLUS, 12.0, colors.text_secondary)),
                         ),
                 )
                 .into_any_element()

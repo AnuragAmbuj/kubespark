@@ -12,8 +12,9 @@ use crate::modules::snapshot::{
 use crate::modules::training::grouping::TrainingJobGroup;
 use crate::modules::training::rank_logs::pod_short_name;
 use crate::theme::ThemeColors;
-use crate::ui::components::{ui_badge, ui_button, ButtonVariant, TooltipExt};
+use crate::ui::components::{ui_badge, ui_button_with_icon, ButtonVariant, TooltipExt};
 use crate::ui::glass::{GlassExt, GlassStyle};
+use crate::ui::icons;
 use crate::ui::sparkline::sparkline;
 use gpui::prelude::*;
 use gpui::*;
@@ -117,6 +118,17 @@ fn stat_chip(
         )
 }
 
+fn tab_icon(label: &str) -> Option<&'static str> {
+    match label {
+        "Nodes & Topology" => Some(icons::NODE),
+        "Idle Waste" => Some(icons::COST),
+        "DRA Claims" => Some(icons::PERSISTENT_VOLUME_CLAIM),
+        "Queues & Quotas" => Some(icons::SCALE),
+        "Training Jobs" => Some(icons::TRAINING),
+        _ => None,
+    }
+}
+
 fn render_tabs(
     tabs: &[&'static str],
     active: usize,
@@ -127,33 +139,41 @@ fn render_tabs(
     for (index, label) in tabs.iter().enumerate() {
         let is_active = index == active;
         let on_select = on_select.clone();
-        row = row.child(
-            div()
-                .id(SharedString::from(format!("ext-tab-{index}")))
-                .px_3()
-                .h(px(30.0))
-                .flex()
-                .items_center()
-                .rounded_md()
-                .cursor(CursorStyle::PointingHand)
-                .text_xs()
-                .font_weight(FontWeight::MEDIUM)
-                .when(is_active, |tab| {
-                    tab.bg(colors.bg_element).text_color(colors.text_primary)
-                })
-                .when(!is_active, |tab| {
-                    tab.text_color(colors.text_secondary)
-                        .hover(move |style| style.bg(colors.bg_element_hover))
-                })
-                .on_click(move |_, window, cx| on_select(index, window, cx))
-                .child(*label),
-        );
+        let icon_color = if is_active {
+            colors.text_secondary
+        } else {
+            colors.text_muted
+        };
+        let mut tab = div()
+            .id(SharedString::from(format!("ext-tab-{index}")))
+            .px_3()
+            .h(px(30.0))
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .when(is_active, |tab| {
+                tab.bg(colors.bg_element).text_color(colors.text_primary)
+            })
+            .when(!is_active, |tab| {
+                tab.text_color(colors.text_secondary)
+                    .hover(move |style| style.bg(colors.bg_element_hover))
+            })
+            .on_click(move |_, window, cx| on_select(index, window, cx));
+        if let Some(icon_path) = tab_icon(label) {
+            tab = tab.child(icons::icon(icon_path, 12.0, icon_color));
+        }
+        row = row.child(tab.child(*label));
     }
     row
 }
 
 fn action_button(
     id: impl Into<SharedString>,
+    icon_path: &'static str,
     label: &'static str,
     enabled: bool,
     variant: ButtonVariant,
@@ -162,7 +182,7 @@ fn action_button(
 ) -> AnyElement {
     let id: SharedString = id.into();
     if enabled {
-        ui_button(id, label, variant, colors, on_click).into_any_element()
+        ui_button_with_icon(id, icon_path, label, variant, colors, on_click).into_any_element()
     } else {
         div()
             .id(id)
@@ -171,6 +191,7 @@ fn action_button(
             .flex()
             .items_center()
             .justify_center()
+            .gap_1p5()
             .rounded_md()
             .bg(colors.bg_element)
             .border_1()
@@ -184,6 +205,7 @@ fn action_button(
                 "Disable Read-only mode in Settings to run this action",
                 colors,
             )
+            .child(icons::icon(icon_path, 14.0, colors.text_muted))
             .child(label)
             .into_any_element()
     }
@@ -230,6 +252,13 @@ fn render_view_shell(
     tabs: Option<(&[&'static str], usize, TabCallback)>,
     content: AnyElement,
 ) -> AnyElement {
+    let header_icon = match kind {
+        ExtensionViewKind::Accelerators => icons::ACCELERATORS,
+        ExtensionViewKind::Inference => icons::INFERENCE,
+        ExtensionViewKind::Training => icons::TRAINING,
+        ExtensionViewKind::Data => icons::STORAGE,
+        ExtensionViewKind::VirtualMachines => icons::VIRTUAL_MACHINE,
+    };
     let mut header = div()
         .flex()
         .flex_col()
@@ -250,10 +279,17 @@ fn render_view_shell(
                         .gap_1()
                         .child(
                             div()
-                                .text_base()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(colors.text_primary)
-                                .child(kind.label()),
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(icons::icon(header_icon, 18.0, colors.accent))
+                                .child(
+                                    div()
+                                        .text_base()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(colors.text_primary)
+                                        .child(kind.label()),
+                                ),
                         )
                         .child(
                             div()
@@ -1074,8 +1110,9 @@ fn render_inference_card(
             .child({
                 let workload = workload.clone();
                 let on_smoke_test = actions.on_smoke_test.clone();
-                ui_button(
+                ui_button_with_icon(
                     SharedString::from(format!("smoke-{}-{}", workload.namespace, workload.pod)),
+                    icons::ACTIVITY,
                     "Smoke Test",
                     ButtonVariant::Primary,
                     colors,
@@ -1511,8 +1548,9 @@ fn render_training_jobs(
                                     group.rank0_pod.clone().unwrap_or_else(|| "—".into())
                                 ))),
                         )
-                        .child(ui_button(
+                        .child(ui_button_with_icon(
                             SharedString::from(format!("rank-logs-{}-{}", group.namespace, group.job_name)),
+                            icons::LOGS,
                             "Rank Logs",
                             ButtonVariant::Secondary,
                             colors,
@@ -1646,10 +1684,12 @@ fn render_data_view(
                     .child(
                         div()
                             .flex()
+                            .flex_wrap()
                             .items_center()
                             .gap_2()
                             .child(action_button(
                                 SharedString::from(format!("cnpg-backup-{}", cluster.name)),
+                                icons::DOWNLOAD,
                                 "On-demand Backup",
                                 !read_only,
                                 ButtonVariant::Secondary,
@@ -1658,6 +1698,7 @@ fn render_data_view(
                             ))
                             .child(action_button(
                                 SharedString::from(format!("cnpg-reload-{}", cluster.name)),
+                                icons::REFRESH,
                                 "Reload Config",
                                 !read_only,
                                 ButtonVariant::Secondary,
@@ -1876,6 +1917,13 @@ fn render_virtual_machines(
             let vm_clone = vm.clone();
             let on_vm_action = actions.on_vm_action.clone();
             let enabled = !read_only || !action.is_destructive();
+            let action_icon = match action {
+                VmAction::Start | VmAction::Unpause => icons::PLAY,
+                VmAction::Stop => icons::STOP,
+                VmAction::Restart => icons::RESTART,
+                VmAction::Pause => icons::PAUSE,
+                VmAction::LiveMigrate => icons::FLOWS,
+            };
             actions_row = actions_row.child(action_button(
                 SharedString::from(format!(
                     "vm-{}-{}-{}",
@@ -1883,6 +1931,7 @@ fn render_virtual_machines(
                     vm.name,
                     action.label()
                 )),
+                action_icon,
                 action.label(),
                 enabled,
                 if action.is_destructive() {
@@ -1896,8 +1945,9 @@ fn render_virtual_machines(
         }
         let serial_vm = vm.clone();
         let on_serial = actions.on_vm_serial.clone();
-        actions_row = actions_row.child(ui_button(
+        actions_row = actions_row.child(ui_button_with_icon(
             SharedString::from(format!("vm-serial-{}-{}", vm.namespace, vm.name)),
+            icons::TERMINAL,
             "Serial Console",
             ButtonVariant::Secondary,
             colors,
@@ -1905,8 +1955,9 @@ fn render_virtual_machines(
         ));
         let vnc_vm = vm.clone();
         let on_vnc = actions.on_vm_vnc.clone();
-        actions_row = actions_row.child(ui_button(
+        actions_row = actions_row.child(ui_button_with_icon(
             SharedString::from(format!("vm-vnc-{}-{}", vm.namespace, vm.name)),
+            icons::VIRTUAL_MACHINE,
             "Open VNC",
             ButtonVariant::Secondary,
             colors,

@@ -2,8 +2,9 @@ use crate::core::log_tools::{
     filtered_indices, parse_log_line, LogLevel, ParsedLogLine, MAX_LOG_LINES,
 };
 use crate::theme::ThemeColors;
-use crate::ui::components::{ui_button, ButtonVariant};
+use crate::ui::components::{ui_button_with_icon, ButtonVariant};
 use crate::ui::glass::{GlassExt, GlassStyle};
+use crate::ui::icons;
 use gpui::component::input::{Input, InputState};
 use gpui::prelude::*;
 use gpui::*;
@@ -226,10 +227,17 @@ impl LogView {
             .min_w_0()
             .child(
                 div()
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(colors.text_primary)
-                    .child("Logs"),
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(icons::icon(icons::LOGS, 18.0, colors.accent))
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(colors.text_primary)
+                            .child("Logs"),
+                    ),
             )
             .child(
                 div()
@@ -250,8 +258,9 @@ impl LogView {
                                 .text_color(colors.accent)
                                 .child(container_label),
                         )
-                        .child(ui_button(
+                        .child(ui_button_with_icon(
                             "log-cycle-container",
+                            icons::REFRESH,
                             "Cycle",
                             ButtonVariant::Ghost,
                             colors,
@@ -264,22 +273,29 @@ impl LogView {
             .flex()
             .items_center()
             .gap_2()
-            .child(ui_button(
+            .child(ui_button_with_icon(
                 "log-copy-command",
+                icons::TERMINAL,
                 "Copy kubectl",
                 ButtonVariant::Ghost,
                 colors,
                 on_copy_command,
             ))
-            .child(ui_button(
+            .child(ui_button_with_icon(
                 "log-download",
+                icons::DOWNLOAD,
                 "Download",
                 ButtonVariant::Secondary,
                 colors,
                 on_download,
             ))
-            .child(ui_button(
+            .child(ui_button_with_icon(
                 "log-follow",
+                if self.is_following {
+                    icons::PAUSE
+                } else {
+                    icons::PLAY
+                },
                 if self.is_following {
                     "Stop Follow"
                 } else {
@@ -293,21 +309,14 @@ impl LogView {
                 colors,
                 on_toggle_follow,
             ))
-            .child(
-                div()
-                    .id("close-logs")
-                    .px_2()
-                    .py_1()
-                    .text_sm()
-                    .text_color(colors.text_secondary)
-                    .hover({
-                        let cloned = colors.clone();
-                        move |style| style.text_color(cloned.text_primary)
-                    })
-                    .cursor(CursorStyle::PointingHand)
-                    .on_click(on_close)
-                    .child("Close"),
-            );
+            .child(ui_button_with_icon(
+                "close-logs",
+                icons::CLOSE,
+                "Close",
+                ButtonVariant::Ghost,
+                colors,
+                on_close,
+            ));
 
         div()
             .flex()

@@ -19,15 +19,8 @@ pub enum ButtonVariant {
     Ghost,
 }
 
-/// Reusable button component with consistent styling
-pub fn ui_button(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
-    variant: ButtonVariant,
-    colors: &ThemeColors,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let (bg, hover_bg, fg, border) = match variant {
+fn button_palette(variant: ButtonVariant, colors: &ThemeColors) -> (Rgba, Rgba, Rgba, Rgba) {
+    match variant {
         ButtonVariant::Primary => (
             colors.accent,
             colors.accent_hover,
@@ -58,13 +51,22 @@ pub fn ui_button(
             colors.text_secondary,
             colors.bg_app,
         ),
-    };
+    }
+}
 
-    let mut el = div()
+fn styled_button(
+    id: impl Into<SharedString>,
+    variant: ButtonVariant,
+    colors: &ThemeColors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let (bg, hover_bg, fg, border) = button_palette(variant, colors);
+    let el = div()
         .id(id.into())
         .flex()
         .items_center()
         .justify_center()
+        .gap_1p5()
         .h(px(36.0))
         .px_4()
         .rounded_md()
@@ -72,20 +74,42 @@ pub fn ui_button(
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .cursor(CursorStyle::PointingHand)
-        .on_click(on_click)
-        .child(label.into());
+        .on_click(on_click);
 
     if variant == ButtonVariant::Ghost {
-        el = el.bg(bg).hover(|s| s.bg(hover_bg));
+        el.bg(bg).hover(|s| s.bg(hover_bg))
     } else {
-        el = el
-            .bg(bg)
+        el.bg(bg)
             .border_1()
             .border_color(border)
-            .hover(|s| s.bg(hover_bg).border_color(hover_bg));
+            .hover(|s| s.bg(hover_bg).border_color(hover_bg))
     }
+}
 
-    el
+/// Reusable button component with consistent styling
+pub fn ui_button(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    variant: ButtonVariant,
+    colors: &ThemeColors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    styled_button(id, variant, colors, on_click).child(label.into())
+}
+
+/// Reusable button with a leading icon and label.
+pub fn ui_button_with_icon(
+    id: impl Into<SharedString>,
+    icon_path: &'static str,
+    label: impl Into<SharedString>,
+    variant: ButtonVariant,
+    colors: &ThemeColors,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let (_, _, fg, _) = button_palette(variant, colors);
+    styled_button(id, variant, colors, on_click)
+        .child(crate::ui::icons::icon(icon_path, 14.0, fg))
+        .child(label.into())
 }
 
 /// Compact icon-only action button with a descriptive hover tooltip.

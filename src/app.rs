@@ -68,7 +68,7 @@ use crate::settings::ui::{SettingsPanel, SettingsTab};
 use crate::settings::Theme;
 use crate::settings::{DvrSettings, ResourceTableSort, SortDirection};
 use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
-use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
+use crate::ui::components::{ui_button_with_icon, ButtonVariant, TooltipExt};
 use crate::ui::dashboard::{UsageSample, MAX_USAGE_SAMPLES};
 use crate::ui::detail_view::AdminAction;
 use crate::ui::dvr_bar::{DvrBarActions, DvrBarView};
@@ -4365,7 +4365,7 @@ impl KubeSparkApp {
                                 move |style| style.bg(hover)
                             })
                             .on_click(close)
-                            .child("✕"),
+                            .child(icons::icon(icons::CLOSE, 12.0, colors.text_muted)),
                     ),
             )
             .child(
@@ -4833,7 +4833,7 @@ impl KubeSparkApp {
                                 move |style| style.bg(hover)
                             })
                             .on_click(close)
-                            .child("✕"),
+                            .child(icons::icon(icons::CLOSE, 13.0, colors.text_muted)),
                     ),
             )
             .child(
@@ -7763,7 +7763,7 @@ impl KubeSparkApp {
             entries.push(PaletteEntry::new(
                 namespace.clone(),
                 if kubernetes.pinned_namespaces.contains(&namespace) {
-                    "Namespace ★"
+                    "Pinned Namespace"
                 } else {
                     "Namespace"
                 },
@@ -9115,8 +9115,9 @@ impl KubeSparkApp {
                     if !self.is_mutation_blocked() {
                         let owner = owner.clone();
                         let weak = cx.entity().downgrade();
-                        banner = banner.child(ui_button(
+                        banner = banner.child(ui_button_with_icon(
                             "drift-reconcile",
+                            icons::REFRESH,
                             match owner.tool {
                                 GitOpsTool::ArgoCD => "Hard Refresh",
                                 GitOpsTool::Flux => "Reconcile now",
@@ -9171,8 +9172,9 @@ impl KubeSparkApp {
                             .items_center()
                             .gap_2()
                             .children(editor.can_delete.then(|| {
-                                ui_button(
+                                ui_button_with_icon(
                                     "manifest-delete",
+                                    icons::TRASH,
                                     if editor.delete_armed {
                                         "Confirm Delete"
                                     } else {
@@ -9197,17 +9199,20 @@ impl KubeSparkApp {
                                     }),
                                 )
                             }))
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "manifest-close",
+                                icons::CLOSE,
                                 "Close",
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| {
                                     this.close_overlay();
                                     cx.notify();
                                 }),
                             ))
-                            .child(ui_button(
+                            .child(ui_button_with_icon(
                                 "manifest-apply",
+                                icons::CHECK,
                                 if editor.is_busy {
                                     "Applying…"
                                 } else {
@@ -9219,6 +9224,7 @@ impl KubeSparkApp {
                             )),
                     );
                 Some(self.modal_shell(
+                    icons::EDIT,
                     editor.title.clone(),
                     editor.subtitle.clone(),
                     820.0,
@@ -9281,17 +9287,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "scale-cancel",
+                        icons::CLOSE,
                         "Cancel",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "scale-apply",
+                        icons::SCALE,
                         if editor.is_busy {
                             "Scaling…"
                         } else {
@@ -9302,6 +9311,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.submit_overlay(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::SCALE,
                     format!("Scale {}", editor.resource.kind.display_name()),
                     "Pods are created or removed by the controller to match the requested count."
                         .to_string(),
@@ -9416,17 +9426,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "exec-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "exec-run",
+                        icons::PLAY,
                         if editor.is_busy { "Running…" } else { "Run" },
                         ButtonVariant::Primary,
                         colors,
@@ -9434,6 +9447,7 @@ impl KubeSparkApp {
                     ));
                 Some(
                     self.modal_shell(
+                        icons::TERMINAL,
                         format!("Exec · {}", editor.resource.name),
                         editor
                             .resource
@@ -9549,17 +9563,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "port-forward-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "port-forward-start",
+                        icons::PLAY,
                         if editor.is_busy {
                             "Starting…"
                         } else {
@@ -9570,6 +9587,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.submit_overlay(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::PORT_FORWARD,
                     format!("Port Forward · {}", editor.resource.name),
                     "Binds an ephemeral local port to the pod through the API server.".to_string(),
                     520.0,
@@ -9619,7 +9637,9 @@ impl KubeSparkApp {
                             this.select_namespace(None, cx);
                         }))
                         .child("All Namespaces")
-                        .child(if all_selected { "✓" } else { "" })
+                        .when(all_selected, |el| {
+                            el.child(icons::icon(icons::CHECK, 14.0, colors.accent))
+                        })
                         .into_any_element(),
                 );
 
@@ -9666,20 +9686,32 @@ impl KubeSparkApp {
                                     .child(
                                         div()
                                             .id(SharedString::from(format!("pin-ns-{}", namespace)))
+                                            .flex()
+                                            .items_center()
                                             .px_1()
-                                            .text_color(if pinned {
-                                                colors.status_warning
-                                            } else {
-                                                colors.text_muted
-                                            })
+                                            .cursor(CursorStyle::PointingHand)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 cx.stop_propagation();
                                                 this.toggle_pin_namespace(pin_target.clone(), cx);
                                             }))
-                                            .child(if pinned { "★" } else { "☆" }),
+                                            .child(icons::icon(
+                                                if pinned {
+                                                    icons::STAR_FILLED
+                                                } else {
+                                                    icons::STAR
+                                                },
+                                                13.0,
+                                                if pinned {
+                                                    colors.status_warning
+                                                } else {
+                                                    colors.text_muted
+                                                },
+                                            )),
                                     ),
                             )
-                            .child(if selected { "✓" } else { "" })
+                            .when(selected, |el| {
+                                el.child(icons::icon(icons::CHECK, 14.0, colors.accent))
+                            })
                             .into_any_element(),
                     );
                 }
@@ -9702,9 +9734,11 @@ impl KubeSparkApp {
                         .items_center()
                         .justify_end()
                         .w_full()
-                        .child(ui_secondary_button(
+                        .child(ui_button_with_icon(
                             "namespace-close",
+                            icons::CLOSE,
                             "Close",
+                            ButtonVariant::Secondary,
                             colors,
                             cx.listener(|this, _, _, cx| {
                                 this.close_overlay();
@@ -9713,6 +9747,7 @@ impl KubeSparkApp {
                         ));
 
                 Some(self.modal_shell(
+                    icons::NAMESPACE,
                     "Switch Namespace".to_string(),
                     match &picker.current {
                         Some(namespace) => format!("Showing {namespace}"),
@@ -9972,9 +10007,11 @@ impl KubeSparkApp {
                             .items_center()
                             .gap_2()
                             .when(browser.selected.is_some(), |element| {
-                                element.child(ui_secondary_button(
+                                element.child(ui_button_with_icon(
                                     "catalog-back",
+                                    icons::CHEVRON_LEFT,
                                     "Back",
+                                    ButtonVariant::Secondary,
                                     colors,
                                     cx.listener(|this, _, window, cx| {
                                         this.catalog_back(window, cx);
@@ -9984,9 +10021,11 @@ impl KubeSparkApp {
                             .when(
                                 browser.selected.is_none() && browser.error.is_some(),
                                 |element| {
-                                    element.child(ui_secondary_button(
+                                    element.child(ui_button_with_icon(
                                         "catalog-retry",
+                                        icons::REFRESH,
                                         "Retry",
+                                        ButtonVariant::Secondary,
                                         colors,
                                         cx.listener(|this, _, _, cx| {
                                             this.load_catalog_types(cx);
@@ -9996,9 +10035,11 @@ impl KubeSparkApp {
                                 },
                             ),
                     )
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "catalog-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
@@ -10038,6 +10079,7 @@ impl KubeSparkApp {
                 };
 
                 Some(self.modal_shell(
+                    icons::CATALOG,
                     "API Catalog".to_string(),
                     subtitle,
                     720.0,
@@ -10162,9 +10204,11 @@ impl KubeSparkApp {
                             .text_color(colors.text_muted)
                             .child("Type to filter · ↑↓ to move · ↵ to open · Esc to close"),
                     )
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "palette-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
@@ -10173,6 +10217,7 @@ impl KubeSparkApp {
                     ));
 
                 Some(self.modal_shell(
+                    icons::SEARCH,
                     "Search".to_string(),
                     "Jump to any screen, namespace or context.".to_string(),
                     560.0,
@@ -10299,13 +10344,15 @@ impl KubeSparkApp {
                                 .text_color(colors.text_muted)
                                 .child("Choose a listed cluster or enter its exact name."),
                         )
-                        .child(ui_secondary_button(
+                        .child(ui_button_with_icon(
                             "cloud-list-clusters",
+                            icons::REFRESH,
                             if dialog.is_loading {
                                 "Listing…"
                             } else {
                                 "List clusters"
                             },
+                            ButtonVariant::Secondary,
                             colors,
                             cx.listener(|this, _, _, cx| this.load_cloud_clusters(cx)),
                         )),
@@ -10361,7 +10408,9 @@ impl KubeSparkApp {
                                                 .child(cluster.detail()),
                                         ),
                                 )
-                                .child(if is_selected { "✓" } else { "" })
+                                .when(is_selected, |el| {
+                                    el.child(icons::icon(icons::CHECK, 14.0, colors.accent))
+                                })
                                 .into_any_element()
                         })
                         .collect();
@@ -10406,9 +10455,11 @@ impl KubeSparkApp {
                                         .text_color(colors.text_primary)
                                         .border_color(colors.border),
                                 )
-                                .child(ui_secondary_button(
+                                .child(ui_button_with_icon(
                                     "cloud-use-kubeconfig",
+                                    icons::CONFIG,
                                     "Use kubeconfig",
+                                    ButtonVariant::Secondary,
                                     colors,
                                     cx.listener(|this, _, _, cx| this.connect_from_kubeconfig(cx)),
                                 )),
@@ -10426,17 +10477,20 @@ impl KubeSparkApp {
                     .items_center()
                     .justify_between()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "cloud-connect-cancel",
+                        icons::CLOSE,
                         "Cancel",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "cloud-connect-import",
+                        icons::CLOUD,
                         if dialog.is_busy {
                             "Connecting…"
                         } else {
@@ -10448,6 +10502,7 @@ impl KubeSparkApp {
                     ));
                 let status = overlay_status(dialog.message.as_deref(), dialog.error.as_deref());
                 Some(self.modal_shell(
+                    icons::CLOUD,
                     "Connect Cluster".to_string(),
                     "Add a cloud cluster to kubeconfig, then connect with its native exec credential plugin.".to_string(),
                     560.0,
@@ -10488,17 +10543,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "confirm-cancel",
+                        icons::CLOSE,
                         "Cancel",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "confirm-run",
+                        icons::ALERT,
                         if dialog.is_busy {
                             "Working…".to_string()
                         } else {
@@ -10509,6 +10567,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.submit_overlay(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::ALERT,
                     dialog.title.clone(),
                     "This operation changes live cluster state.".to_string(),
                     520.0,
@@ -10540,13 +10599,15 @@ impl KubeSparkApp {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "smoke-cycle-model",
+                                icons::REFRESH,
                                 if panel.models.is_empty() {
                                     "Model: default"
                                 } else {
                                     "Model"
                                 },
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| this.cycle_smoke_model(cx)),
                             ))
@@ -10560,13 +10621,15 @@ impl KubeSparkApp {
                                         .unwrap_or_else(|| "default".to_string()),
                                 ),
                             )
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "smoke-toggle-mode",
+                                icons::INFERENCE,
                                 if panel.mode_chat {
                                     "Chat Completions"
                                 } else {
                                     "Embeddings"
                                 },
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| this.toggle_smoke_mode(cx)),
                             )),
@@ -10622,17 +10685,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "smoke-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "smoke-run",
+                        icons::ACTIVITY,
                         if panel.is_busy {
                             "Running…"
                         } else {
@@ -10643,6 +10709,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.run_smoke_test(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::ACTIVITY,
                     format!("Smoke Test · {}", panel.workload.pod),
                     format!(
                             "{} · {} · local port-forward 127.0.0.1:{} → pod:{}",
@@ -10713,13 +10780,15 @@ impl KubeSparkApp {
                                     .text_color(colors.text_muted)
                                     .child(panel.status.clone()),
                             )
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "rank-logs-filter",
+                                icons::ALERT,
                                 if panel.errors_only {
                                     "Errors only"
                                 } else {
                                     "All lines"
                                 },
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| {
                                     if let Overlay::RankLogs(panel) = &mut this.overlay {
@@ -10819,9 +10888,11 @@ impl KubeSparkApp {
                         .items_center()
                         .justify_end()
                         .w_full()
-                        .child(ui_secondary_button(
+                        .child(ui_button_with_icon(
                             "rank-logs-close",
+                            icons::CLOSE,
                             "Close",
+                            ButtonVariant::Secondary,
                             colors,
                             cx.listener(|this, _, _, cx| {
                                 this.close_overlay();
@@ -10829,6 +10900,7 @@ impl KubeSparkApp {
                             }),
                         ));
                 Some(self.modal_shell(
+                    icons::LOGS,
                     format!("Rank Logs · {}", panel.group.job_name),
                     format!(
                         "{} · {}/{}",
@@ -10886,9 +10958,11 @@ impl KubeSparkApp {
                         .items_center()
                         .justify_end()
                         .w_full()
-                        .child(ui_secondary_button(
+                        .child(ui_button_with_icon(
                             "serial-close",
+                            icons::CLOSE,
                             "Close Console",
+                            ButtonVariant::Secondary,
                             colors,
                             cx.listener(|this, _, _, cx| {
                                 this.close_overlay();
@@ -10896,6 +10970,7 @@ impl KubeSparkApp {
                             }),
                         ));
                 Some(self.modal_shell(
+                    icons::TERMINAL,
                     format!("Serial Console · {}", panel.vm_name),
                     panel.namespace.clone(),
                     760.0,
@@ -10931,9 +11006,11 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "vnc-close",
+                        icons::CLOSE,
                         "Close",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
@@ -10941,8 +11018,9 @@ impl KubeSparkApp {
                         }),
                     ));
                 if let Some(url) = url {
-                    footer = footer.child(ui_button(
+                    footer = footer.child(ui_button_with_icon(
                         "vnc-open-system",
+                        icons::VIRTUAL_MACHINE,
                         "Open in System VNC Viewer",
                         ButtonVariant::Primary,
                         colors,
@@ -10950,6 +11028,7 @@ impl KubeSparkApp {
                     ));
                 }
                 Some(self.modal_shell(
+                    icons::VIRTUAL_MACHINE,
                     format!("VNC Bridge · {}", panel.vm_name),
                     format!(
                         "{} · local RFB proxy via Kubernetes WebSocket",
@@ -11066,9 +11145,11 @@ impl KubeSparkApp {
                                         .border_color(colors.border),
                                 ),
                             )
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "kv-stage-entry",
+                                icons::PLUS,
                                 "Add / Update",
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| this.kv_commit_entry(cx)),
                             )),
@@ -11083,9 +11164,11 @@ impl KubeSparkApp {
                                 "{} keys staged · Click a row to edit it, then Add / Update.",
                                 editor.entries.len()
                             )))
-                            .child(ui_secondary_button(
+                            .child(ui_button_with_icon(
                                 "kv-remove-entry",
+                                icons::TRASH,
                                 "Remove Selected",
+                                ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| this.kv_remove_selected(cx)),
                             )),
@@ -11106,17 +11189,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "kv-cancel",
+                        icons::CLOSE,
                         "Cancel",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "kv-apply",
+                        icons::CHECK,
                         if editor.is_busy {
                             "Previewing…".to_string()
                         } else {
@@ -11127,6 +11213,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.submit_kv_editor(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::CONFIG,
                     format!(
                         "Edit Keys · {} {}",
                         editor.resource.kind.display_name().trim_end_matches('s'),
@@ -11230,17 +11317,20 @@ impl KubeSparkApp {
                     .justify_end()
                     .gap_2()
                     .w_full()
-                    .child(ui_secondary_button(
+                    .child(ui_button_with_icon(
                         "image-cancel",
+                        icons::CLOSE,
                         "Cancel",
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
                             cx.notify();
                         }),
                     ))
-                    .child(ui_button(
+                    .child(ui_button_with_icon(
                         "image-apply",
+                        icons::REFRESH,
                         if editor.is_busy {
                             "Dry-running…".to_string()
                         } else {
@@ -11251,6 +11341,7 @@ impl KubeSparkApp {
                         cx.listener(|this, _, _, cx| this.submit_image_editor(cx)),
                     ));
                 Some(self.modal_shell(
+                    icons::EDIT,
                     format!(
                         "Update Image · {} {}",
                         editor.resource.kind.display_name().trim_end_matches('s'),
@@ -11379,6 +11470,7 @@ impl KubeSparkApp {
     #[allow(clippy::too_many_arguments)]
     fn modal_shell(
         &self,
+        icon_path: &'static str,
         title: String,
         subtitle: String,
         width: f32,
@@ -11423,10 +11515,17 @@ impl KubeSparkApp {
                             .gap_1()
                             .child(
                                 div()
-                                    .text_lg()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(colors.text_primary)
-                                    .child(title),
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(icons::icon(icon_path, 18.0, colors.accent))
+                                    .child(
+                                        div()
+                                            .text_lg()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child(title),
+                                    ),
                             )
                             .child(
                                 div()
@@ -11683,12 +11782,15 @@ impl KubeSparkApp {
                                                 "Toggle live $/hr & $/mo FinOps overlay",
                                                 colors,
                                             )
-                                            .child(
-                                                div()
-                                                    .text_sm()
-                                                    .font_weight(FontWeight::SEMIBOLD)
-                                                    .child("$"),
-                                            )
+                                            .child(icons::icon(
+                                                icons::COST,
+                                                15.0,
+                                                if enabled {
+                                                    accent
+                                                } else {
+                                                    text_secondary
+                                                },
+                                            ))
                                     })
                                     .when(self.finops_enabled, |el| {
                                         let snapshot = self.finops_snapshot.clone();
@@ -13589,15 +13691,6 @@ fn overlay_status(message: Option<&str>, error: Option<&str>) -> Option<(String,
         return Some((error.to_string(), true));
     }
     message.map(|message| (message.to_string(), false))
-}
-
-fn ui_secondary_button(
-    id: &'static str,
-    label: &'static str,
-    colors: &ThemeColors,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    ui_button(id, label, ButtonVariant::Secondary, colors, on_click)
 }
 
 fn describe_drain(report: &DrainReport) -> String {

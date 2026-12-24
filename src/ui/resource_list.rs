@@ -989,7 +989,7 @@ fn resource_menu_entries(resource: &ResourceItem) -> Vec<ResourceMenuEntry> {
     let mut entries = vec![ResourceMenuEntry::Item {
         action: ResourceMenuAction::Inspect,
         label: "Inspect".to_string(),
-        icon: icons::SEARCH,
+        icon: icons::INSPECT,
         danger: false,
     }];
     entries.push(ResourceMenuEntry::Separator);
@@ -1072,7 +1072,7 @@ fn resource_menu_entries(resource: &ResourceItem) -> Vec<ResourceMenuEntry> {
     entries.push(ResourceMenuEntry::Item {
         action: ResourceMenuAction::CopyYaml,
         label: "Copy clean YAML".to_string(),
-        icon: icons::CATALOG,
+        icon: icons::COPY,
         danger: false,
     });
     entries.push(ResourceMenuEntry::Item {

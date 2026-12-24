@@ -3,6 +3,7 @@ use crate::kubernetes::{ClusterEvent, ClusterOverview};
 use crate::observability::{relative_time, EbpfMetricsSnapshot, ObservabilitySnapshot};
 use crate::theme::ThemeColors;
 use crate::ui::glass::{GlassExt, GlassStyle};
+use crate::ui::icons;
 use gpui::component::chart::{AreaChart, BarChart, PieChart};
 use gpui::component::plot::shape::BarAlignment;
 use gpui::prelude::FluentBuilder;
@@ -371,24 +372,28 @@ impl DashboardView {
             .w_full()
             .gap_4()
             .child(self.render_stat_card(
+                icons::NODE,
                 "Nodes",
                 &value(overview.map(|overview| overview.total_nodes)),
                 &node_subtitle,
                 self.colors.status_ok,
             ))
             .child(self.render_stat_card(
+                icons::POD,
                 "Pods",
                 &value(overview.map(|overview| overview.total_pods)),
                 &pod_subtitle,
                 self.colors.status_ok,
             ))
             .child(self.render_stat_card(
+                icons::NAMESPACE,
                 "Namespaces",
                 &value(overview.map(|overview| overview.namespace_count)),
                 &self.context_name,
                 self.colors.accent,
             ))
             .child(self.render_stat_card(
+                icons::EVENT,
                 "Recent Events",
                 &value(event_count),
                 "Latest cluster activity",
@@ -398,6 +403,7 @@ impl DashboardView {
 
     fn render_stat_card(
         &self,
+        icon_path: &'static str,
         title: &str,
         value: &str,
         subtitle: &str,
@@ -419,10 +425,17 @@ impl DashboardView {
                     .gap_2()
                     .child(
                         div()
-                            .text_xs()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(self.colors.text_muted)
-                            .child(title.to_string()),
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(icons::icon(icon_path, 13.0, self.colors.text_muted))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(self.colors.text_muted)
+                                    .child(title.to_string()),
+                            ),
                     )
                     .child(
                         div()
@@ -778,10 +791,17 @@ impl DashboardView {
                             .gap_1()
                             .child(
                                 div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(self.colors.text_primary)
-                                    .child("Cluster Health"),
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(icons::icon(icons::ACTIVITY, 16.0, self.colors.accent))
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(self.colors.text_primary)
+                                            .child("Cluster Health"),
+                                    ),
                             )
                             .child(
                                 div()
@@ -930,10 +950,17 @@ impl DashboardView {
                             .gap_1()
                             .child(
                                 div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(self.colors.text_primary)
-                                    .child("Cluster Usage Trend"),
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(icons::icon(icons::TELEMETRY, 16.0, self.colors.accent))
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(self.colors.text_primary)
+                                            .child("Cluster Usage Trend"),
+                                    ),
                             )
                             .child(
                                 div()
@@ -1162,7 +1189,7 @@ impl DashboardView {
             .p_5()
             .gap_4()
             .glass_card(self.glass_style, &self.colors)
-            .child(self.render_panel_header("Application Health", &subtitle));
+            .child(self.render_panel_header(icons::ACTIVITY, "Application Health", &subtitle));
 
         if snapshot.backends.is_empty() {
             panel = panel.child(self.render_empty_state(if self.observability_loading {
@@ -1371,7 +1398,7 @@ impl DashboardView {
             .p_5()
             .gap_4()
             .glass_card(self.glass_style, &self.colors)
-            .child(self.render_panel_header("Network & Service Metrics", &subtitle));
+            .child(self.render_panel_header(icons::FLOWS, "Network & Service Metrics", &subtitle));
 
         if snapshot.agents_scraped == 0 {
             return panel.child(
@@ -2130,6 +2157,7 @@ impl DashboardView {
             .gap_4()
             .glass_card(self.glass_style, &self.colors)
             .child(self.render_panel_header(
+                icons::POD,
                 "Top Pods",
                 if self.pod_metrics.is_empty() {
                     "Metrics unavailable"
@@ -2166,6 +2194,7 @@ impl DashboardView {
             .gap_4()
             .glass_card(self.glass_style, &self.colors)
             .child(self.render_panel_header(
+                icons::NODE,
                 "Node Usage",
                 if self.node_metrics.is_empty() {
                     "Metrics unavailable"
@@ -2189,7 +2218,12 @@ impl DashboardView {
             ))
     }
 
-    fn render_panel_header(&self, title: &str, subtitle: &str) -> impl IntoElement {
+    fn render_panel_header(
+        &self,
+        icon_path: &'static str,
+        title: &str,
+        subtitle: &str,
+    ) -> impl IntoElement {
         div()
             .flex()
             .items_center()
@@ -2197,10 +2231,17 @@ impl DashboardView {
             .gap_3()
             .child(
                 div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(self.colors.text_primary)
-                    .child(title.to_string()),
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(icons::icon(icon_path, 16.0, self.colors.accent))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(self.colors.text_primary)
+                            .child(title.to_string()),
+                    ),
             )
             .child(
                 div()
@@ -2281,10 +2322,17 @@ impl DashboardView {
             .glass_card(self.glass_style, &self.colors)
             .child(
                 div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(self.colors.text_primary)
-                    .child("Recent Cluster Events"),
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(icons::icon(icons::EVENT, 16.0, self.colors.accent))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(self.colors.text_primary)
+                            .child("Recent Cluster Events"),
+                    ),
             );
 
         if let Some(error) = self

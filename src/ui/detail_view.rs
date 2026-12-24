@@ -14,7 +14,7 @@ use crate::observability::{
 };
 use crate::theme::ThemeColors;
 use crate::ui::components::{
-    ui_badge, ui_button, ui_kv_row, ui_section_header, ui_symbol_button, ButtonVariant,
+    ui_badge, ui_button_with_icon, ui_kv_row, ui_section_header, ui_symbol_button, ButtonVariant,
 };
 use crate::ui::glass::{GlassExt, GlassStyle};
 use crate::ui::icons;
@@ -278,13 +278,13 @@ impl DetailView {
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let mut tabs = vec![
-            ("Summary", InspectorTab::Summary),
-            ("YAML", InspectorTab::Yaml),
-            ("Logs", InspectorTab::Logs),
-            ("Telemetry", InspectorTab::Telemetry),
+            ("Summary", icons::INFO, InspectorTab::Summary),
+            ("YAML", icons::CODE, InspectorTab::Yaml),
+            ("Logs", icons::LOGS, InspectorTab::Logs),
+            ("Telemetry", icons::TELEMETRY, InspectorTab::Telemetry),
         ];
         if show_flows_tab {
-            tabs.push(("Flows", InspectorTab::NetworkFlows));
+            tabs.push(("Flows", icons::FLOWS, InspectorTab::NetworkFlows));
         }
 
         div()
@@ -295,15 +295,21 @@ impl DetailView {
             .py_2()
             .border_b_1()
             .border_color(colors.border)
-            .children(tabs.into_iter().map(move |(label, tab)| {
+            .children(tabs.into_iter().map(move |(label, icon_path, tab)| {
                 let is_active = active_tab == tab;
                 let on_change = on_tab_change.clone();
+                let icon_color = if is_active {
+                    colors.text_secondary
+                } else {
+                    colors.text_muted
+                };
                 div()
                     .id(SharedString::from(format!("inspector-tab-{}", label)))
                     .flex_1()
                     .flex()
                     .items_center()
                     .justify_center()
+                    .gap_1p5()
                     .h(px(28.0))
                     .rounded_md()
                     .text_xs()
@@ -325,6 +331,7 @@ impl DetailView {
                         move |s| s.bg(hover_bg).text_color(hover_fg)
                     })
                     .on_click(move |_, win, app| on_change(tab, win, app))
+                    .child(icons::icon(icon_path, 12.0, icon_color))
                     .child(label)
             }))
     }
@@ -647,8 +654,9 @@ impl DetailView {
                         .child("Deleting resource…"),
                 );
             } else {
-                let mut buttons = div().flex().flex_wrap().gap_2().child(ui_button(
+                let mut buttons = div().flex().flex_wrap().gap_2().child(ui_button_with_icon(
                     "inspector-confirm-delete-btn",
+                    icons::TRASH,
                     if force_delete_pending {
                         "Confirm Force Delete"
                     } else {
@@ -661,16 +669,18 @@ impl DetailView {
                 if !force_delete_pending {
                     let res_force = resource.clone();
                     let on_force = on_force_delete.clone();
-                    buttons = buttons.child(ui_button(
+                    buttons = buttons.child(ui_button_with_icon(
                         "inspector-force-delete-btn",
+                        icons::ALERT,
                         "Force Delete",
                         ButtonVariant::Secondary,
                         colors,
                         move |_, win, app| on_force(res_force.clone(), win, app),
                     ));
                 }
-                buttons = buttons.child(ui_button(
+                buttons = buttons.child(ui_button_with_icon(
                     "inspector-cancel-delete-btn",
+                    icons::CLOSE,
                     "Cancel",
                     ButtonVariant::Secondary,
                     colors,
@@ -865,8 +875,9 @@ impl DetailView {
                             },
                         )),
                 )
-                .child(ui_button(
+                .child(ui_button_with_icon(
                     "flows-toggle-dropped",
+                    icons::ALERT,
                     if extras.flow_dropped_only {
                         "Showing DROPPED only"
                     } else {
@@ -1037,31 +1048,34 @@ impl DetailView {
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .justify_between()
+                    .flex_col()
                     .gap_2()
                     .child(ui_section_header("Clean Manifest", colors))
                     .child(
                         div()
                             .flex()
                             .items_center()
+                            .flex_wrap()
                             .gap_1p5()
-                            .child(ui_button(
+                            .child(ui_button_with_icon(
                                 "yaml-copy-btn",
+                                icons::COPY,
                                 "Copy YAML",
                                 ButtonVariant::Secondary,
                                 colors,
                                 move |_, win, app| on_copy_yaml(res_copy_yaml.clone(), win, app),
                             ))
-                            .child(ui_button(
+                            .child(ui_button_with_icon(
                                 "yaml-export-btn",
+                                icons::DOWNLOAD,
                                 "Export .yaml",
                                 ButtonVariant::Secondary,
                                 colors,
                                 move |_, win, app| on_export_yaml(res_export.clone(), win, app),
                             ))
-                            .child(ui_button(
+                            .child(ui_button_with_icon(
                                 "yaml-kubectl-btn",
+                                icons::TERMINAL,
                                 "Copy kubectl",
                                 ButtonVariant::Secondary,
                                 colors,
@@ -1135,8 +1149,9 @@ impl DetailView {
                         resource.name
                     )),
             )
-            .child(ui_button(
+            .child(ui_button_with_icon(
                 "inspector-stream-logs",
+                icons::LOGS,
                 "Load Recent Logs",
                 ButtonVariant::Primary,
                 colors,

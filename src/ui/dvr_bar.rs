@@ -1,6 +1,7 @@
 use crate::core::dvr::{DvrEvent, DvrStatus};
 use crate::theme::ThemeColors;
 use crate::ui::components::TooltipExt;
+use crate::ui::icons;
 use gpui::prelude::*;
 use gpui::*;
 use std::cell::RefCell;
@@ -55,7 +56,8 @@ fn format_offset(delta_ms: i64) -> String {
 
 fn bar_button(
     id: &'static str,
-    label: impl Into<SharedString>,
+    icon_path: &'static str,
+    label: &'static str,
     tooltip: &'static str,
     colors: &ThemeColors,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -68,6 +70,7 @@ fn bar_button(
         .flex()
         .items_center()
         .justify_center()
+        .gap_1p5()
         .rounded_md()
         .flex_shrink_0()
         .cursor(CursorStyle::PointingHand)
@@ -77,7 +80,8 @@ fn bar_button(
         .hover(move |style| style.bg(hover_bg))
         .tooltip_content(tooltip, tooltip, colors)
         .on_click(on_click)
-        .child(label.into())
+        .child(icons::icon(icon_path, 12.0, colors.text_secondary))
+        .when(!label.is_empty(), |el| el.child(label))
 }
 
 pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElement {
@@ -88,7 +92,7 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
 
     let state_pill = if let Some(target) = replay {
         let label = format!(
-            "⏪ REPLAY: {} (-{})",
+            "REPLAY: {} (-{})",
             format_hms(target),
             format_offset(view.newest_ms - target)
         );
@@ -97,6 +101,7 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
             .px_2()
             .flex()
             .items_center()
+            .gap_1p5()
             .rounded_md()
             .bg(Hsla::from(colors.status_warning).alpha(0.18))
             .border_1()
@@ -104,6 +109,7 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(colors.status_warning)
+            .child(icons::icon(icons::HISTORY, 11.0, colors.status_warning))
             .child(label)
     } else {
         div()
@@ -111,6 +117,7 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
             .px_2()
             .flex()
             .items_center()
+            .gap_1p5()
             .rounded_md()
             .bg(Hsla::from(colors.status_ok).alpha(0.16))
             .border_1()
@@ -118,7 +125,14 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
             .text_xs()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(colors.status_ok)
-            .child("● LIVE")
+            .child(
+                div()
+                    .w(px(6.0))
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(colors.status_ok),
+            )
+            .child("LIVE")
     };
 
     let disk_pill = if disk_error {
@@ -167,7 +181,8 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
             .child(div().flex_1())
             .child(bar_button(
                 "dvr-expand",
-                "History ▴",
+                icons::CHEVRON_UP,
+                "History",
                 "Expand DVR Timeline",
                 colors,
                 move |_, window, cx| on_expand(window, cx),
@@ -419,13 +434,15 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
         .children(disk_pill)
         .child(bar_button(
             "dvr-pause",
-            if paused { "▶ Resume" } else { "⏸ Pause" },
+            if paused { icons::PLAY } else { icons::PAUSE },
+            if paused { "Resume" } else { "Pause" },
             "Pause or resume local DVR recording for this context",
             colors,
             move |_, window, cx| on_pause(window, cx),
         ))
         .child(bar_button(
             "dvr-clear",
+            icons::TRASH,
             "Clear",
             "Clear DVR history for this cluster context",
             colors,
@@ -434,36 +451,40 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
         .child(track)
         .child(bar_button(
             "dvr-prev",
-            "◀ Prev",
+            icons::CHEVRON_LEFT,
+            "Prev",
             "Previous incident marker",
             colors,
             move |_, window, cx| on_prev(window, cx),
         ))
         .child(bar_button(
             "dvr-next",
-            "Next ▶",
+            icons::CHEVRON_RIGHT,
+            "Next",
             "Next incident marker",
             colors,
             move |_, window, cx| on_next(window, cx),
         ))
         .child({
             let hover = colors.bg_element_hover;
+            let live_fg = if live_disabled {
+                colors.text_muted
+            } else {
+                colors.status_warning
+            };
             div()
                 .id("dvr-return-live")
                 .h(px(22.0))
                 .px_2()
                 .flex()
                 .items_center()
+                .gap_1p5()
                 .rounded_md()
                 .flex_shrink_0()
                 .cursor(CursorStyle::PointingHand)
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if live_disabled {
-                    colors.text_muted
-                } else {
-                    colors.status_warning
-                })
+                .text_color(live_fg)
                 .when(!live_disabled, |el| el.hover(move |style| style.bg(hover)))
                 .tooltip_content(
                     "Return to Live",
@@ -475,10 +496,12 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
                         on_live(window, cx);
                     }
                 })
+                .child(icons::icon(icons::ACTIVITY, 12.0, live_fg))
                 .child("Return to Live")
         })
         .child(bar_button(
             "dvr-export",
+            icons::DOWNLOAD,
             "Export Snapshot",
             "Export the redacted state at the playhead as Markdown",
             colors,
@@ -503,7 +526,8 @@ pub fn render_dvr_bar(view: DvrBarView<'_>, actions: DvrBarActions) -> AnyElemen
         })
         .child(bar_button(
             "dvr-collapse",
-            "▾",
+            icons::CHEVRON_DOWN,
+            "",
             "Collapse DVR Timeline",
             colors,
             move |_, window, cx| on_collapse(window, cx),
