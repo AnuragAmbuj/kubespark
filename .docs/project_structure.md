@@ -74,7 +74,7 @@ It implements `impl Render for KubeSparkApp`, composing the titlebar, resizable 
 - **`sidebar.rs`**: Navigation with context picker, resource groups, collapsible icon rail, footer with connection status/Refresh/Settings (all with tooltips).
 - **`dashboard.rs`**: Cluster overview — health gauges, usage trend, Top Pods/Node Usage charts (metrics-server), recent events, application telemetry (Prometheus/Loki/direct pod scrape).
 - **`resource_list.rs`**: Filterable, sortable table with alternating rows, status badges, namespace/age columns.
-- **`detail_view.rs`**: Inspector tabs (Summary, YAML, Logs, Telemetry, plus Flows for Pods with Cilium Hubble) with context-aware SVG icon actions.
+- **`detail_view.rs`**: Inspector tabs (Summary, YAML, Logs, Telemetry, plus Flows for Pods with Cilium Hubble) with context-aware SVG icon actions and inactive-window chrome dimming.
 - **`yaml_completion.rs`**: Pure completion engine (`completions_at`), `KubernetesYamlProvider` (`CompletionProvider`), 18 unit tests.
 - **`yaml_schema.rs`**: Kubernetes schema tables — `fields_for`, `choices_for`, `scalar_item_choices`, `KINDS`, `API_VERSIONS`, kind/apiVersion builders.
 - **`glass.rs`**: `GlassStyle`, `GlassExt` for translucent panels/sidebar/cards.
@@ -84,4 +84,4 @@ It implements `impl Render for KubeSparkApp`, composing the titlebar, resizable 
 ### `src/settings/`
 - **`config.rs`**: `AppSettings` with Appearance, Kubernetes, Observability, Editor, Window categories (26+ options).
 - **`manager.rs`**: `SettingsManager` — JSON persistence to platform config dir, atomic updates, defaults.
-- **`ui.rs`**: Scrollable settings panel (visual theme picker, Sidebar & Window, Kubernetes, Observability, Editor, FinOps, DVR) with toggles, sliders and miniature theme preview cards.
+- **`ui.rs`**: Dedicated `SettingsWindow` with six topic tabs (Appearance, Kubernetes, Observability, DVR, FinOps, Editor), 520px grouped forms, System appearance, visual theme preview cards, confirmation-gated reset, shortcut reference and no Done button.

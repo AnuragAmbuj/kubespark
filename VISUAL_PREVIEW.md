@@ -172,8 +172,8 @@ Failed   ← ● #EF4444  text #EF4444
 | Window (default) | 1400×900px |
 | Window (minimum) | 800×600px |
 | Titlebar | Full width × 44px |
-| Sidebar (expanded) | 220px (persisted, draggable 160–420px) |
-| Sidebar (collapsed) | 52px |
+| Sidebar (expanded) | 220px (persisted, draggable 180–420px) |
+| Sidebar (collapsed) | 96px |
 | Detail panel | 400px fixed |
 | Sidebar footer | Full sidebar width × ~60px |
 | Table header | Full width × 30px |
@@ -202,10 +202,11 @@ Failed   ← ● #EF4444  text #EF4444
 
 ## Shadows & Effects
 
-- **Glassmorphism** (toggleable): `backdrop-filter: blur(20px)` + `bg opacity 0.85` on sidebar, panels, cards
-- **Hover**: Background color transition (150ms)
-- **Active**: Accent-tinted background, bold text
+- **Opaque content**: panels, cards, tables and editors use solid theme surfaces; only the optional sidebar navigation material may be translucent
+- **Hover**: Background color transition (150ms; suppressed with Reduce Motion / animations off)
+- **Active**: Neutral matte tab surface with one soft shadow; accent reserved for semantic state/focus
 - **Focus**: Accent ring (keyboard navigation)
+- **Inactive window**: custom titlebar/sidebar/inspector chrome dims until the window regains focus
 - **Matte tab shadow** — active title-bar tab uses one soft shadow (`y=1`, `blur=4`, `spread=-1`, 14% black); tooltips and modals add subtle elevation
 - **Custom icon family** — 75 SVG icons on a 24×24 viewBox with a consistent 2px stroke across chrome, tables, inspector and dialogs
 
@@ -214,9 +215,9 @@ Failed   ← ● #EF4444  text #EF4444
 - Window resizable ≥ 800×600
 - Sidebar width persisted (drag divider handle)
 - Detail panel fixed 400px, shown when resource selected
-- Collapsed sidebar: 52px rail, hover expands tooltip
+- Collapsed sidebar: 96px rail, hover expands tooltip
 - All layouts flex-based, adapt to window size
-- Titlebar toolbar buttons always visible, tooltips on hover
+- Titlebar grouped toolbar buttons stay over their columns; tooltips on hover end with shortcuts
 
 ## Key Screenshots (in `docs/assets/screenshots/`)
 
@@ -225,8 +226,9 @@ Failed   ← ● #EF4444  text #EF4444
 | dashboard.jpg | Cluster overview — health gauges, live trend, title-bar tabs and DVR timeline |
 | dashboard-metrics.jpg | Application Health — Prometheus RED, Beyla HTTP/database metrics and direct pod metrics |
 | light-theme.jpg | Dashboard in the Parchment light theme |
-| settings.jpg | Settings — visual theme picker (dark) |
-| theme-picker-light.jpg | Settings — visual theme picker (light) |
+| settings.jpg | Dedicated Settings window — topic tabs, System appearance and visual theme picker (dark) |
+| theme-picker-light.jpg | Dedicated Settings window — light palette selected |
+| command-palette.jpg | Command Palette — scoped search, result count and fuzzy results |
 | pods.jpg | Pods list with filter, status badges, sparklines and new icons |
 | pods-filter.jpg | Filtered pod list (instant client-side) |
 | pod-detail.jpg | Inspector — Summary tab with SVG actions and related resources |

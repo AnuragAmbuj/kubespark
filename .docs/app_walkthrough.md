@@ -5,7 +5,7 @@ This guide explains how to use the specific features of KubeSpark.
 ## 1. The Interface Layout
 
 - **Left Sidebar**: Primary navigation. Contains the Context Switcher at the top, resource categories (Cluster, Workloads, Network, Config & Storage, Access Control, Cluster), a collapsible icon rail, and a footer with connection status, Refresh and Settings buttons (all with hover tooltips).
-- **Top Titlebar**: 44px native macOS traffic lights (centered), workspace tabs with back/forward history, a new-tab `+` and Split control, plus icon-only toolbar buttons for Cost Lens, Search (Command Palette), Create Resources, Namespace picker, Refresh, Theme cycle, and Settings — each with a descriptive tooltip.
+- **Top Titlebar**: 44px native macOS traffic lights (centered), anchored sidebar toggle, workspace tabs with back/forward history, a new-tab `+` and Split control, plus grouped icon-only toolbar buttons for Cost Lens, Search (Command Palette), Create Resources, Namespace picker, Refresh and Inspector — each with a shortcut-ending tooltip. Settings opens from the app menu or `Cmd+,`.
 - **Main Content**: Dashboard overview, resource lists, or inspector/detail panel.
 - **Bottom Status Bar** (sidebar footer): Connection indicator with tooltip, Refresh, Settings.
 
@@ -61,7 +61,7 @@ Press **Double Shift**, or `⌘K` (macOS) / `Ctrl+K`, to open the search palette
 
 ## 6. Themes & Layout
 
-Seventeen built-in themes: seven light and ten dark palettes, including **Obsidian Dark** (default), **Alabaster Light**, **Parchment**, **Sage Mist**, **Tokyo Night**, **Catppuccin Mocha**, **Dracula**, **Nord**, **Twilight Slate**, **Cinder**, high-contrast options and **Ember Contrast**. Settings shows each palette as a miniature window preview with a sidebar, title bar, content card and status tiles; click a card or use the toolbar theme button to switch. The default theme follows the design system: slate surfaces, green accent, 4px spacing grid and 8px radii. Native macOS traffic lights centered in the 44px title bar; custom window chrome on Linux and Windows. Translucent sidebar effect (toggleable), sidebar icons toggle, 13px UI type and JetBrains Mono for YAML/code. Window state: 1400×900 default, minimum 800×600.
+System appearance follows your Mac/Linux desktop by default, with seventeen explicit palettes available: seven light and ten dark, including **Obsidian Dark**, **Alabaster Light**, **Parchment**, **Sage Mist**, **Tokyo Night**, **Catppuccin Mocha**, **Dracula**, **Nord**, **Twilight Slate**, **Cinder**, high-contrast options and **Ember Contrast**. The dedicated Settings window has six topic tabs; Appearance shows System plus each palette as a miniature window preview and click-to-apply cards. Use `View > Next Theme` (`⌥⌘T` / `Ctrl+Alt+T`) to cycle. Content panels/cards are opaque and solid; only the optional sidebar navigation material may be translucent. The design uses a 4px spacing grid, 8px radii, 28px controls, 13px UI type and JetBrains Mono for YAML/code. Sidebar groups collapse and rows can be hidden/reordered from their context menu. Table rows support multi-select for bulk actions. Window frame, tabs, selection and inspector restore on relaunch (1400×900 default, minimum 800×600).
 
 ## 7. Keyboard Shortcuts
 

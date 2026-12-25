@@ -205,4 +205,9 @@
 | Nord | #2E3440 | #88C0D0 |
 | High Contrast | #000000 | #FFFF00 |
 
-All 17 palettes also express semantic status colors and are previewed live in Settings.
+All 17 palettes also express semantic status colors and are previewed live in the dedicated Settings window. System appearance follows macOS/Linux by default.
+
+## Materials
+- **Content** — opaque solid theme surfaces for panels, cards, tables, inspector and editors.
+- **Navigation** — only the optional sidebar may use a translucent navigation material; never stack glass on cards or toolbars.
+- **Chrome behavior** — custom title bar/sidebar/inspector chrome dims when the window is inactive; Reduce Motion and Reduce Transparency are respected.

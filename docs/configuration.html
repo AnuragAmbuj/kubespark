@@ -57,7 +57,16 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Action</th><th>macOS</th><th>Linux and Windows</th></tr></thead>
     <tbody>
-      <tr><td>Command palette and search</td><td><code>Double Shift</code> or <code>Cmd+K</code></td><td><code>Double Shift</code> or <code>Ctrl+K</code></td></tr>
+      <tr><td>Command palette and search</td><td><code>Double Shift</code>, <code>Cmd+K</code>, <code>Cmd+F</code> or <code>Option+Cmd+F</code></td><td><code>Double Shift</code>, <code>Ctrl+K</code>, <code>Ctrl+F</code> or <code>Ctrl+Alt+F</code></td></tr>
+      <tr><td>Create resource</td><td><code>Cmd+N</code></td><td><code>Ctrl+N</code></td></tr>
+      <tr><td>Namespace picker</td><td><code>Cmd+Shift+N</code></td><td><code>Ctrl+Shift+N</code></td></tr>
+      <tr><td>Toggle sidebar</td><td><code>Ctrl+Cmd+S</code></td><td><code>Ctrl+Alt+S</code></td></tr>
+      <tr><td>Toggle inspector</td><td><code>Ctrl+Cmd+I</code></td><td><code>Ctrl+Shift+I</code></td></tr>
+      <tr><td>Next theme</td><td><code>Option+Cmd+T</code></td><td><code>Ctrl+Alt+T</code></td></tr>
+      <tr><td>New tab / Close tab</td><td><code>Cmd+T</code> / <code>Cmd+W</code></td><td><code>Ctrl+T</code> / <code>Ctrl+W</code></td></tr>
+      <tr><td>Switch tabs</td><td><code>Cmd+Shift+[</code> / <code>Cmd+Shift+]</code></td><td><code>Ctrl+Shift+[</code> / <code>Ctrl+Shift+]</code></td></tr>
+      <tr><td>Split view</td><td><code>Cmd+\\</code></td><td><code>Ctrl+\\</code></td></tr>
+      <tr><td>Multi-select rows</td><td><code>Cmd+Click</code> / <code>Shift+Click</code></td><td><code>Ctrl+Click</code> / <code>Shift+Click</code></td></tr>
       <tr><td>Open Settings</td><td><code>Cmd+,</code></td><td><code>Ctrl+,</code></td></tr>
       <tr><td>Quit KubeSpark</td><td><code>Cmd+Q</code></td><td><code>Ctrl+Q</code></td></tr>
       <tr><td>Apply a manifest</td><td><code>Cmd+Enter</code></td><td><code>Ctrl+Enter</code></td></tr>
@@ -73,12 +82,18 @@
   </table></div>
 </section>
 <section id="settings-panel">
-  <h2>Settings panel</h2>
-  <p>Open Settings with <code>Cmd+,</code> or <code>Ctrl+,</code> or the gear button in the title bar. Changes save immediately. Reset to Defaults restores every preference.</p>
+  <h2>Settings window</h2>
+  <p>Open the dedicated Settings window with <code>Cmd+,</code>, <code>Ctrl+,</code>, or <code>KubeSpark &gt; Settings…</code>. Settings is organized into Appearance, Kubernetes, Observability, DVR, FinOps and Editor tabs, each with a focused form. Changes save immediately, the last-used tab is remembered, and there is no Done or Save step. Reset to Defaults asks for confirmation and keeps local DVR history.</p>
   <h3>Theme</h3>
-  <p>Choose from seventeen built-in palettes in a visual picker: each card previews the palette&rsquo;s sidebar, title bar, content card and status tiles, and the selected card shows an accent border and check mark. The toolbar theme button also cycles themes. The full list is covered in the <a href="features.html#themes">themes section</a>.</p>
+  <p>System (Follow system appearance) is selected by default and follows macOS or Linux light and dark appearance live. Seventeen built-in palettes are available in the same visual picker: each card previews the palette&rsquo;s sidebar, title bar, content card and status tiles, and the selected card shows an accent border and check mark. Use <code>View &gt; Next Theme</code> or the theme shortcut to cycle palettes. The full list is covered in the <a href="features.html#themes">themes section</a>.</p>
   <h3>Sidebar and window</h3>
-  <p>Toggle the translucent sidebar effect and sidebar icons. Sidebar width and collapsed state are remembered automatically. Window size and position are restored when window state persistence is enabled.</p>
+  <p>Toggle the translucent sidebar material and sidebar icons. Content panels and cards stay opaque while the sidebar can use a translucent navigation material. Sidebar groups collapse from their headings, and right-clicking a row hides it or moves it up and down; a Show hidden items row restores hidden rows. Sidebar width, collapsed state, group collapse and item order are remembered automatically. Window frame, workspace tabs, selection and inspector state restore when Remember Window is enabled. Interface Animations respects system Reduce Motion, and Reduce Transparency disables sidebar translucency.</p>
+  <h3>Resources, menus and selection</h3>
+  <ul class="check-list">
+    <li><strong>Multi-select</strong> &mdash; Cmd/Ctrl-click toggles rows and Shift-click selects a range. The count appears next to the table total.</li>
+    <li><strong>Bulk actions</strong> &mdash; Copy clean YAML, Copy as kubectl and Delete/Force Delete apply to every selected row; unsupported single-resource actions are withheld while multiple rows are selected.</li>
+    <li><strong>Resource menu</strong> &mdash; every resource context-menu and inspector action is also available from the menu bar, with disabled states for read-only or Time-Travel mode.</li>
+  </ul>
   <h3>Kubernetes</h3>
   <ul class="check-list">
     <li><strong>Show system namespaces</strong> &mdash; include or hide kube-system, kube-public and kube-node-lease in namespace pickers.</li>
@@ -110,7 +125,7 @@
     <li><strong>Catalog status</strong> &mdash; shows the embedded catalog and the last successful refresh time.</li>
   </ul>
   <h3>Editor and window</h3>
-  <p>Configure syntax highlighting, line numbers, YAML validation, word wrap, whitespace display, tab size, spaces versus tabs, window persistence, fullscreen start, traffic-light visibility and transparent title bar in the settings file.</p>
+  <p>Configure syntax highlighting, line numbers, YAML validation, word wrap, whitespace display, tab size, spaces versus tabs, interface animations and window persistence. The Editor tab also lists every keyboard shortcut. Additional window options such as fullscreen start, traffic-light visibility and transparent title bar live in the settings file.</p>
 </section>
 <section id="settings-file">
   <h2>Settings file</h2>

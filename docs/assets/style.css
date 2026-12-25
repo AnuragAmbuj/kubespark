@@ -1369,3 +1369,11 @@ tr:last-child td {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.doc-shot.portrait img {
+  max-width: 620px;
+  margin: 0 auto;
+}
+@media (max-width: 720px) {
+  .doc-shot.portrait img { max-width: 100%; }
+}

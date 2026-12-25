@@ -149,6 +149,9 @@
     <article class="card"><h3>Quick actions with a safety net</h3><p>Restart rollouts with a server-side dry run and confirmation, update a container image tag through a strategic merge patch, edit ConfigMap and Secret keys in a key-value editor (Secrets decode in memory and re-encode as base64), and force-delete with grace period 0 when a pod refuses to terminate.</p></article>
     <article class="card"><h3>Global fuzzy resource jump</h3><p>Open the Command Palette to fuzzy-search every resource KubeSpark has cached in the current context alongside views, namespaces, contexts and actions. Exact substrings rank above loose subsequence matches.</p></article>
     <article class="card"><h3>Painless kubeconfig and auth</h3><p>KubeSpark watches kubeconfig on disk and automatically reloads contexts and credentials when a provider rewrites it. Expired or soon-to-expire JWT and auth-provider tokens show a clear warning with Re-authenticate, and clusters and namespaces can be pinned from the context picker, namespace picker or palette.</p></article>
+    <article class="card"><h3>Multi-select and bulk actions</h3><p>Cmd/Ctrl-click toggles rows and Shift-click selects a range. The table header shows the selected count; Copy clean YAML, Copy as kubectl and Delete/Force Delete apply to every selected row, with confirmation for bulk deletion and selection moving to the next row afterwards.</p></article>
+    <article class="card"><h3>Customizable sidebar</h3><p>Collapse any sidebar group from its heading, right-click a resource row to hide it or move it up and down, and restore hidden rows at any time. Group, hide and order preferences persist across launches.</p></article>
+    <article class="card"><h3>Keyboard-first menus and accessibility</h3><p>Every context-menu and inspector action has a menu bar command in the Resource menu. Tooltips end with shortcuts, VoiceOver labels cover icon-only controls, custom chrome dims when the window is inactive, and Reduce Motion/Transparency are respected.</p></article>
   </div>
 </section>
 
@@ -167,12 +170,13 @@
 
 <section id="palette">
   <h2>Command palette, search and keyboard flow</h2>
-  <p>Double-tap Shift or press Cmd+K on macOS or Ctrl+K on Linux and Windows to open the Command Palette. It is a single search box for the whole application.</p>
+  <p>Double-tap Shift, press Cmd/Ctrl+K, or press Cmd/Ctrl+F or Option+Cmd+F / Ctrl+Alt+F to open the Command Palette. It is the primary search across the whole application.</p>
   <ul class="check-list">
     <li>Jump to any built-in resource kind, the dashboard, the API Catalog, Settings or Connect Cluster.</li>
     <li>Switch namespaces or contexts without hunting through menus.</li>
     <li>Fuzzy matching finds entries by name, keyword or label; Up and Down move, Enter opens, Esc closes.</li>
-    <li>The table filter is always visible above resource lists and searches name, namespace and status instantly.</li>
+    <li>The palette shows its result count and scope, remembers up to five recent searches as clickable chips, and echoes the query in its no-results state.</li>
+    <li>The table filter is scoped to the current list and searches name, namespace and status instantly; its placeholder says so explicitly.</li>
     <li>Every dialog and overlay supports Esc; manifest apply uses Cmd/Ctrl+Enter; DVR and Cost Lens have global shortcuts.</li>
   </ul>
 </section>
@@ -362,7 +366,7 @@
 
 <section id="themes">
   <h2>Themes, settings and personalization</h2>
-  <p>KubeSpark ships with seventeen carefully tuned themes: seven light and ten dark, plus purpose-built comfort and high-contrast palettes. Settings shows every palette as a miniature window preview &mdash; sidebar, title bar, content card and status tiles &mdash; so palettes are easy to compare before choosing. Switch live from the visual cards or cycle with the toolbar theme button.</p>
+  <p>KubeSpark ships with seventeen carefully tuned themes: seven light and ten dark, plus purpose-built comfort and high-contrast palettes. The dedicated Settings window opens with six topic tabs, and Appearance defaults to <strong>System</strong> so KubeSpark follows macOS or Linux light and dark appearance automatically. Every palette is shown as a miniature window preview &mdash; sidebar, title bar, content card and status tiles &mdash; so palettes are easy to compare before choosing. Switch live from the visual cards or cycle with <code>View &gt; Next Theme</code> and its shortcut.</p>
   <div class="theme-grid">
     <div><strong>Dark</strong><span>Default slate and green accent</span></div>
     <div><strong>Tokyo Night</strong><span>Deep navy with blue accent</span></div>
@@ -382,10 +386,10 @@
     <div><strong>GitHub Light</strong><span>Crisp white and Primer blue</span></div>
     <div><strong>High Contrast Light</strong><span>Pure white with electric blue</span></div>
   </div>
-  <p>Settings also control sidebar translucency and icons, sidebar width, system namespaces, auto-refresh interval, telemetry discovery and scraping, telemetry refresh, DVR enable/retention/disk cap, FinOps discount/catalog refresh/fallback rates, editor preferences and window behaviour. Everything saves automatically, and Reset to Defaults restores every preference.</p>
-  <figure class="doc-shot"><img src="assets/screenshots/settings.jpg" alt="Settings theme picker showing miniature visual previews of all seventeen palettes"><figcaption>Visual theme picker: every palette previews its sidebar, title bar, content card and status tiles before you choose.</figcaption></figure>
-  <figure class="doc-shot"><img src="assets/screenshots/theme-picker-light.jpg" alt="Light Settings panel with visual theme preview cards"><figcaption>The preview cards adapt to light palettes and mark the active theme with an accent border and check mark.</figcaption></figure>
-  <p>The design also includes a collapsible 52-pixel icon rail, a 44-pixel native title bar that holds workspace tabs alongside global actions, a persistent connection and action footer, a custom 75-icon SVG family drawn on a 24-pixel grid with a consistent 2-pixel stroke across navigation, tables, panels, inspector tabs and dialogs, descriptive tooltips that wrap long copy inside the popup, and keyboard access across the application.</p>
+  <p>Settings also control sidebar translucency and icons, sidebar width, system namespaces, auto-refresh interval, telemetry discovery and scraping, telemetry refresh, DVR enable/retention/disk cap, FinOps discount/catalog refresh/fallback rates, editor preferences, interface animations and window behaviour. Everything saves automatically; Reset to Defaults uses a destructive confirmation and keeps local DVR history.</p>
+  <figure class="doc-shot portrait"><img src="assets/screenshots/settings.jpg" alt="Dedicated Settings window in dark mode with topic tabs and visual theme preview cards"><figcaption>The dedicated Settings window: six topic tabs, a System appearance card, and miniature previews for every palette.</figcaption></figure>
+  <figure class="doc-shot portrait"><img src="assets/screenshots/theme-picker-light.jpg" alt="Light Settings window with Alabaster Light selected"><figcaption>The same visual theme cards in the light palette, with the active choice marked by an accent border and check mark.</figcaption></figure>
+  <p>The design also includes a collapsible 96-pixel icon rail, a 44-pixel native title bar that holds workspace tabs alongside grouped toolbar actions, a persistent connection status with word label, an opaque content layer with sidebar-only translucency, 28-pixel controls, a custom 75-icon SVG family drawn on a 24-pixel grid with a consistent 2-pixel stroke across navigation, tables, panels, inspector tabs and dialogs, wrapping tooltips that end with shortcuts, VoiceOver labels on icon-only controls, inactive-window chrome dimming and full keyboard access across the application.</p>
 </section>
 </div>
 </div>

@@ -5,17 +5,18 @@
 KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS, Linux, and Windows.
 
 ### Titlebar (44px height)
-- **macOS**: Native traffic lights centered; custom background; 80px leading inset for lights.
-- **Linux/Windows**: Custom window chrome with minimize/maximize/close buttons.
+- **macOS**: Native traffic lights centered; custom background; sidebar toggle stays anchored over the sidebar column in both expanded and collapsed states (collapsed rail is 96px wide to make room beside the traffic lights).
+- **Linux/Windows**: Custom window chrome with minimize/maximize/close buttons; the platform app-menu button appears at the leading edge.
 - **Workspace tabs**: open views live in the titlebar tab strip with an icon, title and close button; `+` creates a tab and `Split` toggles side-by-side panes; back/forward history arrows sit at the leading edge of the strip. The active tab is a neutral matte surface with one soft shadow and no border.
-- **Toolbar buttons** (icon-only, 28×28px, custom SVG icons, with wrapping tooltips):
-  - Cost Lens (`$`) — `⌘$` / `Ctrl+$`
-  - Search (Command Palette) — `Double Shift` / `⌘K` / `Ctrl+K`
-  - Create (+) — opens Create Resources manifest editor
-  - Namespace — cycles `All Namespaces` → specific namespace
-  - Refresh — reloads current view
-  - Theme — cycles through 17 built-in themes
-  - Settings (gear) — opens Settings panel (`⌘,` / `Ctrl+,`)
+- **Toolbar groups** (at most three visual groups): sidebar zone, content/tab navigation, and trailing actions. Controls are icon-only 28×28px custom SVG buttons with wrapping tooltips that end in shortcuts.
+- **Trailing toolbar buttons** (Grouped):
+  - Cost Lens (`$`) with optional FinOps burn pill — `⌘$` / `Ctrl+$`
+  - Search (Command Palette) — `Double Shift`, `⌘K`, or `⌘F` / `Option+⌘F`
+  - Create (+) — opens Create Resources manifest editor (`⌘N` / `Ctrl+N`)
+  - Namespace — opens namespace picker (`⇧⌘N` / `Ctrl+Shift+N`)
+  - Refresh — reloads current view (`⌘R` / `Ctrl+R`)
+  - Inspector toggle — shows/hides inspector (`⌃⌘I` / `Ctrl+Shift+I`)
+- No Theme button and no Settings gear in the toolbar; theme cycling lives in View > Next Theme (`⌥⌘T`) and Settings opens from `KubeSpark > Settings…` with `⌘,`.
 
 ### Window Chrome
 - Minimum size: 800×600
@@ -128,12 +129,13 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 ## Component Highlights
 
 ### Sidebar
-- **Groups**: Cluster, Workloads, Network, Config & Storage, Access Control, Cluster
+- **Groups**: AI & Platform, Workloads, Network, Config & Storage, Access Control, Cluster — each heading is a disclosure control with chevron that collapses/expands the group; state persists.
+- **Customization**: Right-click any resource row to hide it from the sidebar or move it up/down. A “Show N hidden items” row restores hidden rows; order and hidden state persist in settings.
 - **Icons**: Custom SVG icon family (75 icons on a 24×24 viewBox with a consistent 2px stroke), family-tinted per group and accented on active rows
-- **Collapse rail**: 52px wide, icons only, hover tooltip shows name + description
-- **Context picker**: Dropdown at top with connection indicator and a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local K8s, other); menu rows show provider badges with provider/cluster/API-server tooltips and a **Connect cluster…** entry
-- **Connect Cluster dialog**: AWS EKS / Google GKE / Azure AKS tabs import clusters to kubeconfig via the installed `aws`, `gcloud` or `az` CLI, or connect any existing kubeconfig path (with `~` expansion); saved path and context persist
-- **Footer**: Connection status (colored dot + tooltip), Refresh, Settings — all symbol-only with tooltips
+- **Collapse rail**: 96px wide, icons only, hover tooltip shows name + description; status shows an icon + accessible label rather than color alone.
+- **Context picker**: Dropdown at top with connection indicator and a compact provider badge (EKS, GKE, AKS, DOKS, OCI, local K8s, other); menu rows show provider badges with provider/cluster/API-server tooltips and a **Connect cluster…** entry.
+- **Connect Cluster dialog**: AWS EKS / Google GKE / Azure AKS tabs import clusters to kubeconfig via the installed `aws`, `gcloud` or `az` CLI, or connect any existing kubeconfig path (with `~` expansion); saved path and context persist.
+- **Footer**: Connection status now shows a colored dot and visible word (`Connected`, `Connecting…`, or `Connection issue`) plus tooltip; Refresh button with shortcut tooltip. Settings is no longer duplicated in the footer.
 
 ### Workspace Tabs
 - Title-bar tabs keep multiple views open: dashboard, resource lists, extension modules, logs and inspectors
@@ -151,6 +153,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Alerts**: **OOM risk** (red pill and red memory sparkline when memory usage is ≥90% of the limit) and **No req** (amber pill when CPU and/or memory requests are missing), each with an explanatory tooltip
 - **Sorting**: click a column's sort control to cycle descending → ascending → default (cluster order); the active column and direction persist in `settings.json`
 - **Keyboard navigation**: once focused, Up/Down/Home/End/PageUp/PageDown move row selection and sync the inspector; Esc clears selection; programmatic selection remaps by stable resource key (kind + namespace + name) across sort/filter/watch updates
+- **Multi-selection and bulk actions**: Cmd/Ctrl-click toggles rows, Shift-click selects a visible range, and the header count includes `N selected`. Context menus reduce to supported bulk actions while multiple rows are selected; Copy clean YAML, Copy as kubectl and Delete/Force Delete apply to every selected row. Bulk delete opens a counted confirmation; after deletion selection moves to the next row. The menu bar Resource menu mirrors every context-menu and inspector action with disabled states for read-only/Time-Travel mode.
 - **Column management**: drag column edges to resize, double-click an edge to fit content, drag headers to reorder, with **Name** fixed left and **Age** fixed right while middle columns scroll; widths and order persist in `settings.json`
 - **Row context menu**: right-click any row for Inspect, View Pod Logs, Restart Rollout, Exec Command, Port Forward, Scale Replicas, Rollback Revision, Cordon/Uncordon, Drain, Edit YAML and Delete Resource — reusing the app's existing overlays and confirmations
 - Table tokens and context-menu colors follow all 17 KubeSpark palettes through `sync_component_theme`
@@ -199,24 +202,28 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - `Ctrl+Space` reopens completion menu
 - Apply with `⌘↵` / `Ctrl+↵`; `Esc` closes (first closes completions, then modal)
 
-### Icon System & Tooltips
+### Icon System, Tooltips & Controls
 - 75 hand-crafted SVG icons on a 24×24 viewBox with a uniform `stroke-width="2"` and consistent optical weight
 - Used across the sidebar, title-bar tabs, panel headers, stat cards, inspector tabs, modal headers, toolbar, DVR bar and primary/secondary buttons; text-glyph icons were replaced app-wide
 - Contextual sizes: 12–13px in chips/cards, 14px on text buttons, 15–16px in panel headers, 18px in Settings and modal headers
-- Rich tooltips use an explicit bounded width and wrap long descriptions so the popup grows vertically instead of leaking text outside its background
+- Standard buttons, symbol controls, inputs and filter fields use 28px control height (symbol buttons 28×28); sidebar/top-bar controls are 28px.
+- Rich tooltips use an explicit bounded width, wrap long descriptions and grow vertically; icon-only controls carry roles and accessibility labels, and tooltip descriptions end with shortcuts when one exists.
 
 ### Command Palette
-- `Double Shift`, `⌘K` / `Ctrl+K`
-- Fuzzy filters: screens, actions, namespaces, contexts
-- `↑/↓` navigate, `↵` run, `Esc` close
+- `Double Shift`, `⌘K` / `Ctrl+K`, or `⌘F` / `Ctrl+F` and `Option+⌘F` / `Ctrl+Alt+F`
+- Fuzzy filters: screens, resources, actions, namespaces, contexts
+- Shows live result count and `Scope: All`; remembers up to five recent searches as clickable chips; no-results message echoes the query
+- `↑/↓` navigate, `↵` run, `Esc` close; list filter is explicitly scoped to the current resource list
 
-### Settings Panel (`⌘,` / `Ctrl+,`)
-- Single scrollable panel with Visual Theme picker, Sidebar & Window, Kubernetes, Observability, Incident DVR and FinOps & Pricing sections
-- Visual theme picker with 17 themes (including seven light palettes and eye-comfort options): each card previews the palette's sidebar, title bar, content card and status tiles, with an accent border and check mark on the active theme; glassmorphism toggles/sliders
-- Auto-refresh interval, watch mode, system namespaces, and a read-only Kubeconfig & Context summary with a hint to Connect Cluster
-- Prometheus/Loki auto-discovery + explicit URL overrides
-- Editor: syntax highlighting, line numbers, YAML validation, word wrap, tab size
-- Window: remember state, fullscreen, traffic lights, transparent titlebar
+### Settings Window (`⌘,` / `Ctrl+,` or KubeSpark > Settings…)
+- Dedicated window opened from the app menu / shortcut; native title follows the active tab and reopens on the last-used tab
+- Six topic tabs: **Appearance**, **Kubernetes**, **Observability**, **DVR**, **FinOps**, **Editor**; each tab is a centered 520px grouped form with no Done/Save step (changes save immediately)
+- Appearance starts with a **System** card that follows macOS/Linux light/dark appearance, followed by the 17-palette visual picker with miniature previews and check mark; translucent sidebar toggle, sidebar icons and Interface Animations
+- Reset to Defaults uses a destructive two-step confirmation with Cancel and keeps local DVR history
+- Collapsible sidebar groups, hidden/reordered sidebar items, sidebar width; Remember Window restores frame, tabs, selection and inspector state
+- Editor lists every keyboard shortcut and exposes editor preferences; Window includes Interface Animations (respects system Reduce Motion); Reduce Transparency disables sidebar translucency
+- Auto-refresh interval, watch mode, system namespaces, read-only mode and Kubeconfig & Context summary
+- Prometheus/Loki auto-discovery + explicit URL overrides; DVR and FinOps sections as before
 
 ## Themes (17 built-in)
 
@@ -246,9 +253,11 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - Clear hover/focus states
 - Cursor feedback (pointer on clickable)
 - Keyboard navigation: `Tab` traversal, `Esc` closes, `↵` activates
-- Wrapping tooltips on all icon-only controls
+- VoiceOver roles and labels on icon-only controls; wrapping tooltips ending in shortcuts
+- Full keyboard shortcut coverage: sidebar (`⌃⌘S`), inspector (`⌃⌘I`), create (`⌘N`), namespace (`⇧⌘N`), theme (`⌥⌘T`), search (`⌘F` / `⌥⌘F`), plus tab/split/DVR/Cost Lens
+- Custom titlebar, sidebar, footer and inspector chrome dim when the window is inactive; Reduce Motion and Reduce Transparency are respected
 - Consistent 2px-stroke SVG icon family at readable sizes across light and dark palettes
-- Native macOS traffic lights; custom chrome on Linux/Windows
+- Native macOS traffic lights; custom chrome on Linux/Windows; Linux-friendly Ctrl shortcuts and tooltip labels
 
 ## Platform Responsiveness
 

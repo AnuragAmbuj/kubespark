@@ -6,7 +6,7 @@
 - macOS: `Cmd + ,`
 - Linux/Windows: `Ctrl + ,`
 
-**Titlebar:** Gear icon button with tooltip
+**Menu:** `KubeSpark > Settings…` (there is no gear button in the title bar)
 
 **First Time:**
 Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Library/Application Support/kubespark/settings.json`, Windows: `%APPDATA%\\kubespark\\settings.json`) with sensible defaults.
@@ -24,9 +24,9 @@ Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Libra
 
 ### Change Theme (17 built-in)
 
-1. Open Settings (`Cmd+,` / `Ctrl+,`)
-2. Each theme is shown as a miniature window preview — sidebar, title bar, content card and status tiles. Click any card to apply it immediately; the selected card gets an accent border and check mark.
-3. Or use the titlebar Theme button to cycle through palettes
+1. Open the Settings window (`Cmd+,` / `Ctrl+,` or `KubeSpark > Settings…`) on the **Appearance** tab
+2. **System** follows macOS/Linux appearance by default. Every theme is also shown as a miniature window preview — sidebar, title bar, content card and status tiles. Click any card to apply immediately; the selected card gets an accent border and check mark.
+3. Or use `View > Next Theme` (`⌥⌘T` / `Ctrl+Alt+T`) to cycle palettes
 
 ### Configure Kubernetes Auto-Refresh
 

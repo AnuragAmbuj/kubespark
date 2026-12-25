@@ -51,7 +51,8 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
 - **Custom Controls**:
   - **macOS**: Native traffic lights centered in 44px title bar; custom background.
   - **Linux/Windows**: Custom window chrome via GPUI window control APIs.
-- **Workspace tabs**: Open views live in the title-bar tab strip with back/forward history, a new-tab `+`, and a split-pane toggle.
+- **Workspace tabs**: Open views live in the title-bar tab strip with back/forward history, a new-tab `+`, and a split-pane toggle; toolbar actions are grouped and the sidebar toggle stays anchored over the sidebar when collapsed.
+- **Settings**: A dedicated window opened from the app menu / Command-comma with six topic tabs, 520px grouped forms and persisted last tab.
 - **Glassmorphism**: Transparency, blurs, and overlays for a modern aesthetic.
 
 ## Tech Stack
@@ -127,8 +128,10 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
 - **Typography** — UI: SF Pro Display / Inter stack; code & YAML: JetBrains Mono stack.
 - **Spacing & shape** — 4px spacing grid, 8px radii, 44px title bar with centered macOS traffic lights, 28px nav rows, 20px content insets.
 - **Icons** — custom 75-icon SVG family in `assets/icons/`, drawn on a 24×24 viewBox with a consistent 2px stroke and tinted per state.
-- **Themes** — 17 palettes previewed as miniature window cards in Settings.
-- **Tooltips** — bounded-width rich tooltips that wrap long descriptions and grow vertically.
+- **Themes** — System appearance follows the OS by default; 17 palettes previewed as miniature window cards in the Settings window. Content surfaces are opaque; only the sidebar navigation material may be translucent.
+- **Controls** — 28px default buttons, inputs and symbol controls.
+- **Tooltips & accessibility** — bounded-width rich tooltips that wrap long descriptions and end with shortcuts; roles/VoiceOver labels on icon-only controls; inactive-window chrome dimming; Reduce Motion/Transparency support.
+- **Menus & state** — standard App/View/Window/Help menus plus a Resource menu mirroring context-menu/inspector actions; window frame, workspace tabs, selection and inspector state restore on relaunch.
 
 ## Build & Packaging
 
