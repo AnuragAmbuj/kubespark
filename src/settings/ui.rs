@@ -34,9 +34,9 @@ impl SettingsTab {
             SettingsTab::Appearance => "Appearance",
             SettingsTab::Kubernetes => "Kubernetes",
             SettingsTab::Observability => "Observability",
-            SettingsTab::IncidentDvr => "Incident DVR",
+            SettingsTab::IncidentDvr => "DVR",
             SettingsTab::FinOps => "FinOps",
-            SettingsTab::EditorWindow => "Editor & Window",
+            SettingsTab::EditorWindow => "Editor",
         }
     }
 
@@ -245,9 +245,9 @@ impl Render for SettingsWindow {
                     .aria_label(tab.name().to_string())
                     .flex()
                     .items_center()
-                    .gap_1p5()
+                    .gap_1()
                     .h(px(28.0))
-                    .px_2p5()
+                    .px_2()
                     .rounded_md()
                     .cursor(CursorStyle::PointingHand)
                     .when(is_active, |el| {
@@ -342,8 +342,8 @@ impl Render for SettingsWindow {
                 div()
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .gap_1()
+                    .justify_start()
+                    .gap_0p5()
                     .h(px(46.0))
                     .px_4()
                     .border_b_1()
