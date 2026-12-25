@@ -81,7 +81,7 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - **Table row**: 34px
 - **Content insets**: 20px
 - **Sidebar width**: 220px default (persisted, draggable, min 160px, max 420px)
-- **Collapsed sidebar**: 52px (icon rail)
+- **Collapsed sidebar**: 96px (icon rail)
 - **Detail panel**: 400px
 
 ## Layout

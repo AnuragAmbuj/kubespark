@@ -66,7 +66,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
 
 - **Keyboard Shortcut**: `Cmd+,` (macOS) / `Ctrl+,` (Linux/Windows)
 - **Action**: `ToggleSettings`
-- **Titlebar**: Gear button (⚙️) with tooltip
+- **Menu / Settings window**: `KubeSpark > Settings…` opens the dedicated Settings window (no title-bar gear button)
 
 ### Settings Persistence
 
@@ -77,7 +77,7 @@ Settings are automatically saved to:
 
 ### Resetting to Defaults
 
-Click the "Reset to Defaults" button in the settings panel header to restore all settings to their default values.
+Use "Reset to Defaults" at the bottom of Settings > Appearance. It asks for destructive confirmation and keeps local DVR history.
 
 ## Glassomorphic Effects
 
@@ -244,7 +244,7 @@ When adding new settings:
 - Increase `blur_intensity` and adjust `glass_opacity`
 - Check GPU acceleration is available
 
-**Settings panel won't open?**
+**Settings window won't open?**
 - Verify Cmd+, keybinding is not conflicting
 - Check console for errors
 - Restart the application

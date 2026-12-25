@@ -8,7 +8,7 @@
 - **Target**: Developers, DevOps, Platform Engineers
 
 ## Visual Language
-- **Style**: Dark Mode OLED with Glassmorphism
+- **Style**: Dark Mode OLED with optional sidebar navigation translucency; content surfaces stay opaque
 - **Mood**: Technical, Precise, Developer-focused, Clean
 - **Keywords**: Code, Terminal, Dashboard, Kubernetes, Infrastructure
 
@@ -101,14 +101,13 @@
 | 3 | 0 8px 24px rgba(0,0,0,0.5) | Modals, popovers |
 | 4 | 0 16px 48px rgba(0,0,0,0.6) | Large modals, drawers |
 
-## Glassmorphism Spec
-| Property | Value |
-|----------|-------|
-| Background | rgba(15, 23, 42, 0.78) |
-| Border | 1px solid rgba(71, 85, 105, 0.25) |
-| Blur | 30px (backdrop-filter) |
-| Sidebar Blur | 40px, opacity 0.92 |
-| Popover Blur | 30px, opacity 0.96 |
+## Material Spec
+| Surface | Treatment |
+|---------|-----------|
+| Content panels, cards, tables, inspector, editors | Opaque theme surfaces (`bg_app` / `bg_panel`) with 1px standard borders |
+| Sidebar navigation | Optional translucent material when enabled; disabled by Reduce Transparency |
+| Toolbar/header | Solid theme surface; never stacked glass |
+| Popovers/tooltips | Opaque theme panel with subtle elevation |
 
 ## Animation & Transitions
 | Type | Duration | Easing | Usage |

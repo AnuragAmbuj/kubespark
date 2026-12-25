@@ -67,8 +67,13 @@ System appearance follows your Mac/Linux desktop by default, with seventeen expl
 
 | Action | macOS | Linux / Windows |
 |---|---|---|
-| Command palette / search | `Double Shift` or `⌘K` | `Double Shift` or `Ctrl+K` |
+| Command palette / search | `Double Shift`, `⌘K`, `⌘F` or `⌥⌘F` | `Double Shift`, `Ctrl+K`, `Ctrl+F` or `Ctrl+Alt+F` |
 | Settings | `⌘,` | `Ctrl+,` |
+| Create resource | `⌘N` | `Ctrl+N` |
+| Namespace picker | `⇧⌘N` | `Ctrl+Shift+N` |
+| Toggle sidebar / inspector | `⌃⌘S` / `⌃⌘I` | `Ctrl+Alt+S` / `Ctrl+Shift+I` |
+| Next theme | `⌥⌘T` | `Ctrl+Alt+T` |
+| Cost Lens | `⌘$` | `Ctrl+$` |
 | Quit | `⌘Q` | `Ctrl+Q` |
 | Apply manifest | `⌘↵` | `Ctrl+↵` |
 | Show YAML completions | `Ctrl+Space` | `Ctrl+Space` |

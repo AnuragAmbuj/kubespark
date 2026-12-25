@@ -53,7 +53,7 @@ KubeSpark uses a custom windowing implementation to ensure a consistent, theme-a
   - **Linux/Windows**: Custom window chrome via GPUI window control APIs.
 - **Workspace tabs**: Open views live in the title-bar tab strip with back/forward history, a new-tab `+`, and a split-pane toggle; toolbar actions are grouped and the sidebar toggle stays anchored over the sidebar when collapsed.
 - **Settings**: A dedicated window opened from the app menu / Command-comma with six topic tabs, 520px grouped forms and persisted last tab.
-- **Glassmorphism**: Transparency, blurs, and overlays for a modern aesthetic.
+- **Materials**: Opaque content surfaces with an optional translucent sidebar navigation material; system Reduce Transparency disables it.
 
 ## Tech Stack
 

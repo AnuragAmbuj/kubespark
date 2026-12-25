@@ -42,7 +42,7 @@
 └────────────────────────────────────────────────────────────────┘
 ```
 
-### Collapsed Sidebar (52px rail)
+### Collapsed Sidebar (96px rail)
 ```
 ┌──┬────────────────────────────────────────────────────────────┐
 │● │ ◧ ‹ ›  [ Cluster Overview × ]  +  Split   $ ⌕ + ◫ ⟳ ☼ ⚙ │ ← Titlebar
@@ -149,7 +149,7 @@ Pods (hover)   ← #F8FAFC, bg #334155 (rounded_md)
 Pods (active)  ← #F8FAFC, bg #334155, bold, accent-tinted icon
 ```
 
-### Collapsed Rail Icons (52px wide, centered)
+### Collapsed Rail Icons (96px wide, centered)
 - Icons: custom SVG family at 15–16px, family-tinted per group and accented on the active row
 - Hover: bg #334155, tooltip shows name + description and wraps long copy inside the popup
 

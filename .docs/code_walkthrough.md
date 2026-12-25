@@ -90,15 +90,12 @@ impl Render for KubeSparkApp {
 
         // Live sidebar width (collapsed or persisted)
         let live_sidebar_width = if self.is_sidebar_collapsed {
-            px(52.0)
+            px(96.0)
         } else {
             self.resizable_state.read(cx).sizes().first().copied().unwrap_or(self.sidebar_width)
         };
 
-        // If settings are shown, render settings panel instead
-        if self.show_settings { ... }
-
-        // Otherwise render main layout with overlays
+        // Settings opens in its own window; the main layout always renders the workspace and overlays.
         div()
             .flex().flex_col().h_full().w_full()
             .child(self.render_title_bar(live_sidebar_width, cx, &colors))
