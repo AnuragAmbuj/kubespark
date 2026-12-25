@@ -84,6 +84,7 @@ impl DetailView {
         extras: InspectorExtras,
         observability: ObservabilitySnapshot,
         observability_loading: bool,
+        chrome_active: bool,
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let mut base = div()
@@ -93,22 +94,32 @@ impl DetailView {
             .glass_panel(glass_style, colors)
             .border_l_1()
             .border_color(colors.border)
-            .child(Self::render_header(
-                selected.as_ref(),
-                extras.gitops_owner.as_ref(),
-                glass_style,
-                on_close,
-                colors,
-            ));
+            .child(
+                div()
+                    .w_full()
+                    .when(!chrome_active, |el| el.opacity(0.68))
+                    .child(Self::render_header(
+                        selected.as_ref(),
+                        extras.gitops_owner.as_ref(),
+                        glass_style,
+                        on_close,
+                        colors,
+                    )),
+            );
 
         if let Some(resource) = selected {
             base = base
-                .child(Self::render_tab_bar(
-                    active_tab,
-                    extras.show_flows_tab,
-                    on_tab_change,
-                    colors,
-                ))
+                .child(
+                    div()
+                        .w_full()
+                        .when(!chrome_active, |el| el.opacity(0.76))
+                        .child(Self::render_tab_bar(
+                            active_tab,
+                            extras.show_flows_tab,
+                            on_tab_change,
+                            colors,
+                        )),
+                )
                 .child(
                     div()
                         .id("inspector-scroll")
@@ -252,6 +263,8 @@ impl DetailView {
             .child(
                 div()
                     .id("close-detail-btn")
+                    .role(Role::Button)
+                    .aria_label("Close inspector")
                     .w(px(26.0))
                     .h(px(26.0))
                     .flex()
@@ -305,6 +318,9 @@ impl DetailView {
                 };
                 div()
                     .id(SharedString::from(format!("inspector-tab-{}", label)))
+                    .role(Role::Tab)
+                    .aria_label(label.to_string())
+                    .when(is_active, |el| el.aria_selected(true))
                     .flex_1()
                     .flex()
                     .items_center()
