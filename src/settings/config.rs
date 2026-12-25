@@ -15,6 +15,39 @@ pub struct AppSettings {
     pub dvr: DvrSettings,
     #[serde(default)]
     pub finops: FinOpsSettings,
+    #[serde(default)]
+    pub ui: UiSessionSettings,
+}
+
+/// Persisted workspace UI session (UI state only, never cluster data).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiSessionSettings {
+    /// Open workspace tabs with their active view and selection.
+    pub workspace_tabs: Vec<PersistedWorkspaceTab>,
+    /// Index into `workspace_tabs` for the active tab.
+    pub active_tab: usize,
+    /// Sidebar group names collapsed by the user.
+    pub sidebar_collapsed_groups: Vec<String>,
+    /// Sidebar row ids hidden by the user.
+    pub sidebar_hidden_items: Vec<String>,
+    /// Optional custom order for sidebar rows within their groups.
+    pub sidebar_item_order: Vec<String>,
+}
+
+/// Serializable description of a workspace tab.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PersistedWorkspaceTab {
+    /// Logical view identifier such as "dashboard", "resource:Pod",
+    /// "accelerators", "inference", "training", "data" or "virtualmachines".
+    pub view: String,
+    pub selected_namespace: Option<String>,
+    pub selected_resource_kind: String,
+    pub selected_resource_name: String,
+    pub selected_resource_namespace: Option<String>,
+    pub show_detail: bool,
+    pub inspector_tab: String,
 }
 
 /// Local Incident DVR configuration.
@@ -118,7 +151,12 @@ impl Default for ObservabilitySettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppearanceSettings {
+    /// Follow macOS/desktop light/dark appearance when true; `theme` is then
+    /// resolved to the matching default light or dark palette.
+    pub follow_system_appearance: bool,
+
     /// Enable glassomorphic effects (blur, transparency)
     pub glassomorphism_enabled: bool,
 
@@ -162,6 +200,7 @@ pub struct AppearanceSettings {
 impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
+            follow_system_appearance: true,
             glassomorphism_enabled: true,
             blur_intensity: 20.0,
             glass_opacity: 0.85,
@@ -177,6 +216,23 @@ impl Default for AppearanceSettings {
             animations_enabled: true,
             animation_duration: 200,
             sidebar_collapsed: false,
+        }
+    }
+}
+
+impl AppearanceSettings {
+    /// Resolve the active palette from the system light/dark state.
+    /// When `follow_system_appearance` is enabled, the resolved palette is
+    /// Obsidian Dark on a dark desktop and Alabaster Light on a light desktop.
+    pub fn resolved_theme(&self, system_is_dark: bool) -> Theme {
+        if self.follow_system_appearance {
+            if system_is_dark {
+                Theme::Dark
+            } else {
+                Theme::Light
+            }
+        } else {
+            self.theme
         }
     }
 }
@@ -375,9 +431,22 @@ impl Default for EditorSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct WindowSettings {
     /// Remember window size and position
     pub remember_window_state: bool,
+
+    /// Last window frame saved when the window moved or resized.
+    pub last_window_x: Option<f32>,
+    pub last_window_y: Option<f32>,
+    pub last_window_width: Option<f32>,
+    pub last_window_height: Option<f32>,
+
+    /// Last selected Settings topic, restored when Settings opens.
+    pub last_settings_tab: String,
+
+    /// Whether the title-bar trailing toolbar group is visible.
+    pub toolbar_visible: bool,
 
     /// Start in fullscreen
     pub start_fullscreen: bool,
@@ -402,6 +471,12 @@ impl Default for WindowSettings {
     fn default() -> Self {
         Self {
             remember_window_state: true,
+            last_window_x: None,
+            last_window_y: None,
+            last_window_width: None,
+            last_window_height: None,
+            last_settings_tab: "Appearance".to_string(),
+            toolbar_visible: true,
             start_fullscreen: false,
             show_traffic_lights: true,
             traffic_light_x: 20.0,

@@ -6,8 +6,18 @@ use crate::ui::components::TooltipExt;
 use crate::ui::glass::{GlassExt, GlassStyle};
 use crate::ui::icons;
 use crate::ui::ActiveView;
+use gpui::component::menu::{ContextMenuExt, PopupMenuItem};
 use gpui::prelude::*;
 use gpui::*;
+
+/// Sidebar customization events sent back to the app for persistence.
+#[derive(Clone, Debug)]
+pub enum SidebarPref {
+    ToggleGroup(String),
+    ToggleHidden(String),
+    ShowAllHidden,
+    Reorder(Vec<String>),
+}
 
 pub struct Sidebar;
 
@@ -24,12 +34,16 @@ impl Sidebar {
         available_contexts: Vec<ContextInfo>,
         pinned_contexts: Vec<String>,
         pinned_namespaces: Vec<String>,
+        collapsed_groups: Vec<String>,
+        hidden_items: Vec<String>,
+        item_order: Vec<String>,
+        on_pref: impl Fn(SidebarPref, &mut Window, &mut App) + 'static + Clone,
         show_context_menu: bool,
         connection_color: Rgba,
         connection_label: String,
         auth_status: Option<(String, bool)>,
         on_refresh: impl Fn(&mut Window, &mut App) + 'static + Clone,
-        on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        _on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_select: impl Fn(ActiveView, &mut Window, &mut App) + 'static + Clone,
         on_open_catalog: impl Fn(&mut Window, &mut App) + 'static + Clone,
         on_toggle_context_menu: impl Fn(&mut Window, &mut App) + 'static + Clone,
@@ -96,6 +110,9 @@ impl Sidebar {
             is_collapsed,
             show_icons,
             None,
+            None,
+            None,
+            on_pref.clone(),
             move |_, win, app| on_dash(ActiveView::Dashboard, win, app),
             &colors,
         ));
@@ -109,6 +126,9 @@ impl Sidebar {
             is_collapsed,
             show_icons,
             None,
+            None,
+            None,
+            on_pref.clone(),
             move |_, win, app| on_open_catalog(win, app),
             &colors,
         ));
@@ -235,58 +255,103 @@ impl Sidebar {
                 "nav-ext-vms",
             ));
         }
+        let group_expanded = |name: &str| !collapsed_groups.iter().any(|g| g == name);
+        let ai_collapsed = !group_expanded("AI & Platform");
         if !is_collapsed {
-            items = items.child(
-                div()
-                    .px_2p5()
-                    .pt_2()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(colors.text_muted)
-                    .child("AI & Platform"),
-            );
-        }
-        let mut ext_group = div().flex().flex_col().gap_0p5();
-        for (view, label, description, icon, id) in extension_rows {
-            let is_active = matches!(
-                (&view, &active_view),
-                (ActiveView::Accelerators, ActiveView::Accelerators)
-                    | (ActiveView::Inference, ActiveView::Inference)
-                    | (ActiveView::Training, ActiveView::Training)
-                    | (ActiveView::Data, ActiveView::Data)
-                    | (ActiveView::VirtualMachines, ActiveView::VirtualMachines)
-            );
-            let on_click = on_select.clone();
-            let view_clone = view.clone();
-            ext_group = ext_group.child(Self::render_row(
-                id,
-                label,
-                description,
-                icon,
-                is_active,
-                is_collapsed,
-                show_icons,
-                Some(colors.status_info),
-                move |_, win, app| on_click(view_clone.clone(), win, app),
+            let pref_toggle = on_pref.clone();
+            items = items.child(Self::render_group_header(
+                "sidebar-group-ai",
+                "AI & Platform",
+                ai_collapsed,
                 &colors,
+                move |_, win, app| {
+                    pref_toggle(
+                        SidebarPref::ToggleGroup("AI & Platform".to_string()),
+                        win,
+                        app,
+                    );
+                },
             ));
         }
-        items = items.child(ext_group);
+        if !ai_collapsed || is_collapsed {
+            extension_rows.retain(|(_, _, _, _, id)| !hidden_items.iter().any(|h| h == id));
+            let order_pos = |id: &str| {
+                item_order
+                    .iter()
+                    .position(|x| x == id)
+                    .unwrap_or(usize::MAX)
+            };
+            extension_rows.sort_by_key(|(_, _, _, _, id)| order_pos(id));
+            let ext_ids: Vec<String> = extension_rows
+                .iter()
+                .map(|(_, _, _, _, id)| (*id).to_string())
+                .collect();
+            let mut ext_group = div().flex().flex_col().gap_0p5();
+            for (view, label, description, icon, id) in extension_rows {
+                let is_active = matches!(
+                    (&view, &active_view),
+                    (ActiveView::Accelerators, ActiveView::Accelerators)
+                        | (ActiveView::Inference, ActiveView::Inference)
+                        | (ActiveView::Training, ActiveView::Training)
+                        | (ActiveView::Data, ActiveView::Data)
+                        | (ActiveView::VirtualMachines, ActiveView::VirtualMachines)
+                );
+                let on_click = on_select.clone();
+                let view_clone = view.clone();
+                ext_group = ext_group.child(Self::render_row(
+                    id,
+                    label,
+                    description,
+                    icon,
+                    is_active,
+                    is_collapsed,
+                    show_icons,
+                    Some(colors.status_info),
+                    Some(ext_ids.clone()),
+                    None,
+                    on_pref.clone(),
+                    move |_, win, app| on_click(view_clone.clone(), win, app),
+                    &colors,
+                ));
+            }
+            items = items.child(ext_group);
+        }
 
         // Resource groups (Apple HIG 2-level hierarchy)
         for (group_name, kinds) in Self::resource_groups() {
+            let group_collapsed = !group_expanded(group_name);
             if !is_collapsed {
-                items = items.child(
-                    div()
-                        .px_2p5()
-                        .pt_2()
-                        .text_xs()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(colors.text_muted)
-                        .child(group_name),
-                );
+                let pref_toggle = on_pref.clone();
+                let group_owned = group_name.to_string();
+                items = items.child(Self::render_group_header(
+                    SharedString::from(format!("sidebar-group-{group_name}")),
+                    group_name,
+                    group_collapsed,
+                    &colors,
+                    move |_, win, app| {
+                        pref_toggle(SidebarPref::ToggleGroup(group_owned.clone()), win, app);
+                    },
+                ));
             }
-
+            if group_collapsed && !is_collapsed {
+                continue;
+            }
+            let mut kinds: Vec<(ResourceKind, &'static str)> = kinds;
+            kinds.retain(|(kind, _)| {
+                let id = format!("nav-{}", kind.display_name());
+                !hidden_items.iter().any(|h| h == &id)
+            });
+            let order_pos = |id: &str| {
+                item_order
+                    .iter()
+                    .position(|x| x == id)
+                    .unwrap_or(usize::MAX)
+            };
+            kinds.sort_by_key(|(kind, _)| order_pos(&format!("nav-{}", kind.display_name())));
+            let group_ids: Vec<String> = kinds
+                .iter()
+                .map(|(kind, _)| format!("nav-{}", kind.display_name()))
+                .collect();
             let mut group = div().flex().flex_col().gap_0p5();
             let tint = Self::group_tint(group_name, &colors);
             for (kind, icon_path) in kinds {
@@ -304,11 +369,43 @@ impl Sidebar {
                     is_collapsed,
                     show_icons,
                     Some(tint),
+                    Some(group_ids.clone()),
+                    None,
+                    on_pref.clone(),
                     move |_, win, app| on_click(ActiveView::Resources(k_clone.clone()), win, app),
                     &colors,
                 ));
             }
             items = items.child(group);
+        }
+        if !is_collapsed && !hidden_items.is_empty() {
+            let pref_restore = on_pref.clone();
+            items = items.child(
+                div()
+                    .id("sidebar-restore-hidden")
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .h(px(28.0))
+                    .px_2p5()
+                    .rounded_md()
+                    .cursor(CursorStyle::PointingHand)
+                    .text_xs()
+                    .text_color(colors.text_muted)
+                    .hover({
+                        let hover_bg = colors.bg_element_hover;
+                        move |style| style.bg(hover_bg)
+                    })
+                    .on_click(move |_, win, app| {
+                        pref_restore(SidebarPref::ShowAllHidden, win, app);
+                    })
+                    .child(icons::icon(icons::PLUS, 12.0, colors.text_muted))
+                    .child(format!(
+                        "Show {} hidden item{}",
+                        hidden_items.len(),
+                        if hidden_items.len() == 1 { "" } else { "s" }
+                    )),
+            );
         }
 
         div()
@@ -334,7 +431,6 @@ impl Sidebar {
                 connection_color,
                 connection_label,
                 on_refresh,
-                on_open_settings,
                 &colors,
             ))
     }
@@ -344,7 +440,6 @@ impl Sidebar {
         connection_color: Rgba,
         connection_label: String,
         on_refresh: impl Fn(&mut Window, &mut App) + 'static + Clone,
-        on_open_settings: impl Fn(&mut Window, &mut App) + 'static + Clone,
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let mut footer = div()
@@ -371,60 +466,37 @@ impl Sidebar {
                 .child(Self::render_footer_button(
                     "sidebar-footer-refresh",
                     "Refresh",
-                    "Reload cluster resources and metrics",
+                    "Reload cluster resources and metrics (⌘R)",
                     icons::REFRESH,
                     true,
                     is_collapsed,
                     on_refresh,
                     colors,
-                ))
-                .child(Self::render_footer_button(
-                    "sidebar-footer-settings",
-                    "Settings",
-                    "Open appearance, behavior and telemetry settings",
-                    icons::SETTINGS,
-                    false,
-                    is_collapsed,
-                    on_open_settings,
-                    colors,
                 ));
         } else {
-            footer = footer
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(Self::render_connection_status(
-                    &connection_label,
-                    connection_color,
-                    colors,
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1p5()
-                        .child(Self::render_footer_button(
+            footer =
+                footer
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(Self::render_connection_status(
+                        &connection_label,
+                        connection_color,
+                        colors,
+                    ))
+                    .child(div().flex().items_center().gap_1p5().child(
+                        Self::render_footer_button(
                             "sidebar-footer-refresh",
                             "Refresh",
-                            "Reload cluster resources and metrics",
+                            "Reload cluster resources and metrics (⌘R)",
                             icons::REFRESH,
                             true,
                             is_collapsed,
                             on_refresh,
                             colors,
-                        ))
-                        .child(Self::render_footer_button(
-                            "sidebar-footer-settings",
-                            "Settings",
-                            "Open appearance, behavior and telemetry settings",
-                            icons::SETTINGS,
-                            false,
-                            is_collapsed,
-                            on_open_settings,
-                            colors,
-                        )),
-                );
+                        ),
+                    ));
         }
 
         footer
@@ -690,6 +762,45 @@ impl Sidebar {
         container
     }
 
+    fn render_group_header(
+        id: impl Into<SharedString>,
+        label: &'static str,
+        collapsed: bool,
+        colors: &ThemeColors,
+        on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> impl IntoElement {
+        div()
+            .id(id.into())
+            .role(Role::Button)
+            .aria_label(format!("Toggle {label} section"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .h(px(24.0))
+            .px_2p5()
+            .pt_1()
+            .rounded_md()
+            .cursor(CursorStyle::PointingHand)
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(colors.text_muted)
+            .hover({
+                let hover_fg = colors.text_secondary;
+                move |style| style.text_color(hover_fg)
+            })
+            .on_click(on_toggle)
+            .child(icons::icon(
+                if collapsed {
+                    icons::CHEVRON_RIGHT
+                } else {
+                    icons::CHEVRON_DOWN
+                },
+                10.0,
+                colors.text_muted,
+            ))
+            .child(label)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn render_row(
         id: impl Into<SharedString>,
@@ -700,13 +811,18 @@ impl Sidebar {
         is_collapsed: bool,
         show_icons: bool,
         icon_tint: Option<Rgba>,
+        order_group: Option<Vec<String>>,
+        _unused: Option<()>,
+        on_pref: impl Fn(SidebarPref, &mut Window, &mut App) + 'static + Clone + 'static,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         colors: &ThemeColors,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
+        let id: SharedString = id.into();
+        let id_string = id.to_string();
         let label = label.into();
         let description = description.into();
         let mut item = div()
-            .id(id.into())
+            .id(id)
             .flex()
             .items_center()
             .when(is_collapsed, |el| el.justify_center())
@@ -749,7 +865,54 @@ impl Sidebar {
             item = item.child(label);
         }
 
-        item
+        if is_collapsed {
+            return item.into_any_element();
+        }
+
+        let pref_hide = on_pref.clone();
+        let hide_id = id_string.clone();
+        let order_for_menu = order_group;
+        let id_for_up = id_string.clone();
+        let id_for_down = id_string;
+        let pref_move = on_pref;
+        item.context_menu(move |menu, _window, _cx| {
+            let mut menu =
+                menu.min_w(px(190.0))
+                    .item(PopupMenuItem::new("Hide from Sidebar").on_click({
+                        let pref_hide = pref_hide.clone();
+                        let hide_id = hide_id.clone();
+                        move |_, win, app| {
+                            pref_hide(SidebarPref::ToggleHidden(hide_id.clone()), win, app);
+                        }
+                    }));
+            if let Some(group) = order_for_menu.clone() {
+                if let Some(index) = group.iter().position(|entry| entry == &id_for_up) {
+                    if index > 0 {
+                        let mut next = group.clone();
+                        next.swap(index, index - 1);
+                        menu = menu.item(PopupMenuItem::new("Move Up").on_click({
+                            let pref = pref_move.clone();
+                            move |_, win, app| {
+                                pref(SidebarPref::Reorder(next.clone()), win, app);
+                            }
+                        }));
+                    }
+                    if index + 1 < group.len() {
+                        let mut next = group.clone();
+                        next.swap(index, index + 1);
+                        menu = menu.item(PopupMenuItem::new("Move Down").on_click({
+                            let pref = pref_move.clone();
+                            move |_, win, app| {
+                                pref(SidebarPref::Reorder(next.clone()), win, app);
+                            }
+                        }));
+                    }
+                }
+            }
+            let _ = &id_for_down;
+            menu
+        })
+        .into_any_element()
     }
 
     fn resource_description(kind: &ResourceKind) -> &'static str {

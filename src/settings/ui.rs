@@ -1,7 +1,7 @@
 use super::config::*;
 use super::manager::SettingsManager;
 use crate::theme::{ThemeColors, ThemeExt};
-use crate::ui::components::{ui_button, ui_button_with_icon, ui_section_header, ButtonVariant};
+use crate::ui::components::{ui_button, ui_section_header, ButtonVariant};
 use crate::ui::icons;
 use gpui::prelude::*;
 use gpui::*;
@@ -11,8 +11,10 @@ use std::sync::Arc;
 pub enum SettingsTab {
     Appearance,
     Kubernetes,
-    Editor,
-    Window,
+    Observability,
+    IncidentDvr,
+    FinOps,
+    EditorWindow,
 }
 
 impl SettingsTab {
@@ -20,8 +22,10 @@ impl SettingsTab {
         vec![
             SettingsTab::Appearance,
             SettingsTab::Kubernetes,
-            SettingsTab::Editor,
-            SettingsTab::Window,
+            SettingsTab::Observability,
+            SettingsTab::IncidentDvr,
+            SettingsTab::FinOps,
+            SettingsTab::EditorWindow,
         ]
     }
 
@@ -29,148 +33,273 @@ impl SettingsTab {
         match self {
             SettingsTab::Appearance => "Appearance",
             SettingsTab::Kubernetes => "Kubernetes",
-            SettingsTab::Editor => "Editor",
-            SettingsTab::Window => "Window",
+            SettingsTab::Observability => "Observability",
+            SettingsTab::IncidentDvr => "Incident DVR",
+            SettingsTab::FinOps => "FinOps",
+            SettingsTab::EditorWindow => "Editor & Window",
         }
+    }
+
+    pub fn icon(&self) -> &'static str {
+        match self {
+            SettingsTab::Appearance => icons::THEME,
+            SettingsTab::Kubernetes => icons::CLOUD,
+            SettingsTab::Observability => icons::ACTIVITY,
+            SettingsTab::IncidentDvr => icons::HISTORY,
+            SettingsTab::FinOps => icons::COST,
+            SettingsTab::EditorWindow => icons::CODE,
+        }
+    }
+
+    pub fn subtitle(&self) -> &str {
+        match self {
+            SettingsTab::Appearance => "Themes, sidebar and window behavior",
+            SettingsTab::Kubernetes => "Namespace visibility, refresh and safety",
+            SettingsTab::Observability => "Prometheus, Loki and direct pod metrics",
+            SettingsTab::IncidentDvr => "Local flight recorder retention and storage",
+            SettingsTab::FinOps => "Pricing, discounts and fallback rates",
+            SettingsTab::EditorWindow => "YAML editor and window preferences",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Self {
+        Self::all()
+            .into_iter()
+            .find(|tab| tab.name() == name)
+            .unwrap_or(SettingsTab::Appearance)
+    }
+}
+
+pub struct SettingsWindow {
+    settings_manager: Arc<SettingsManager>,
+    active_tab: SettingsTab,
+    reset_armed: bool,
+    weak_main: WeakEntity<crate::app::KubeSparkApp>,
+}
+
+impl SettingsWindow {
+    pub fn new(
+        settings_manager: Arc<SettingsManager>,
+        weak_main: WeakEntity<crate::app::KubeSparkApp>,
+        _cx: &mut Context<Self>,
+    ) -> Self {
+        let settings = settings_manager.get_settings();
+        let active_tab = SettingsTab::from_name(&settings.window.last_settings_tab);
+        Self {
+            settings_manager,
+            active_tab,
+            reset_armed: false,
+            weak_main,
+        }
+    }
+
+    fn select_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        if self.active_tab == tab {
+            return;
+        }
+        self.active_tab = tab;
+        self.reset_armed = false;
+        let tab_name = tab.name().to_string();
+        self.settings_manager
+            .update_settings(move |settings| {
+                settings.window.last_settings_tab = tab_name;
+            })
+            .ok();
+        cx.notify();
+    }
+}
+
+impl Render for SettingsWindow {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let settings = self.settings_manager.get_settings();
+        let system_is_dark = !matches!(
+            window.appearance(),
+            WindowAppearance::Light | WindowAppearance::VibrantLight
+        );
+        let active_palette = settings.appearance.resolved_theme(system_is_dark);
+        let colors = active_palette.colors();
+        window.set_window_title(&format!("{} Settings", self.active_tab.name()));
+
+        let closed_style = self.settings_manager.get_settings();
+        let _ = closed_style;
+        let weak_main = self.weak_main.clone();
+        let on_change = move |window: &mut Window, app: &mut App| {
+            let weak = weak_main.clone();
+            let _ = weak.update(app, |main, cx| {
+                main.apply_settings_from_settings_window(window, cx);
+            });
+        };
+
+        let tabs: Vec<AnyElement> = SettingsTab::all()
+            .into_iter()
+            .map(|tab| {
+                let is_active = tab == self.active_tab;
+                let entity = cx.entity().downgrade();
+                let icon_color = if is_active {
+                    colors.accent
+                } else {
+                    colors.text_muted
+                };
+                div()
+                    .id(SharedString::from(format!("settings-tab-{}", tab.name())))
+                    .role(Role::Tab)
+                    .aria_label(tab.name().to_string())
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    .h(px(28.0))
+                    .px_2p5()
+                    .rounded_md()
+                    .cursor(CursorStyle::PointingHand)
+                    .when(is_active, |el| {
+                        el.bg(colors.bg_element).font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .when(!is_active, |el| {
+                        el.hover({
+                            let hover_bg = colors.bg_element_hover;
+                            move |style| style.bg(hover_bg)
+                        })
+                    })
+                    .text_xs()
+                    .text_color(if is_active {
+                        colors.text_primary
+                    } else {
+                        colors.text_secondary
+                    })
+                    .on_click(move |_, _window, app| {
+                        let _ = entity.update(app, |this, cx| this.select_tab(tab, cx));
+                    })
+                    .child(icons::icon(tab.icon(), 13.0, icon_color))
+                    .child(tab.name().to_string())
+                    .into_any_element()
+            })
+            .collect();
+
+        let tab_body = match self.active_tab {
+            SettingsTab::Appearance => div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .child(SettingsPanel::render_theme_group(
+                    self.settings_manager.clone(),
+                    &settings,
+                    on_change.clone(),
+                    &colors,
+                    system_is_dark,
+                ))
+                .child(SettingsPanel::render_appearance_group(
+                    self.settings_manager.clone(),
+                    &settings,
+                    on_change.clone(),
+                    &colors,
+                ))
+                .child(SettingsPanel::render_footer(
+                    self.settings_manager.clone(),
+                    on_change.clone(),
+                    &colors,
+                ))
+                .into_any_element(),
+            SettingsTab::Kubernetes => SettingsPanel::render_kubernetes_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
+            SettingsTab::Observability => SettingsPanel::render_observability_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
+            SettingsTab::IncidentDvr => SettingsPanel::render_dvr_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
+            SettingsTab::FinOps => SettingsPanel::render_finops_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
+            SettingsTab::EditorWindow => SettingsPanel::render_editor_window_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(colors.bg_app)
+            .text_color(colors.text_primary)
+            .font_family(crate::theme::FONT_SANS)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap_1()
+                    .h(px(46.0))
+                    .px_4()
+                    .border_b_1()
+                    .border_color(colors.border_subtle)
+                    .children(tabs),
+            )
+            .child(
+                div()
+                    .id("settings-scroll")
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_5()
+                            .w_full()
+                            .max_w(px(520.0))
+                            .p_5()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_lg()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child(self.active_tab.name().to_string()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(self.active_tab.subtitle().to_string()),
+                                    ),
+                            )
+                            .child(tab_body),
+                    ),
+            )
     }
 }
 
 pub struct SettingsPanel;
 
 impl SettingsPanel {
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new(
-        settings_manager: Arc<SettingsManager>,
-        on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
-    ) -> impl IntoElement {
-        let settings = settings_manager.get_settings();
-        Self::render_panel(
-            settings_manager,
-            settings,
-            SettingsTab::Appearance,
-            on_close,
-            on_change,
-        )
-    }
-
-    pub fn render_panel(
-        settings_manager: Arc<SettingsManager>,
-        settings: AppSettings,
-        _active_tab: SettingsTab,
-        on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
-    ) -> impl IntoElement {
-        let colors = settings.appearance.theme.colors();
-
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .bg(colors.bg_app)
-            .items_center()
-            .child(
-                div()
-                    .id("settings-scroll")
-                    .flex()
-                    .flex_col()
-                    .w_full()
-                    .max_w(px(720.0))
-                    .flex_1()
-                    .min_h_0()
-                    .p_6()
-                    .gap_6()
-                    .overflow_y_scroll()
-                    .child(Self::render_header(on_close, &colors))
-                    .child(Self::render_theme_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_appearance_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_kubernetes_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_observability_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_dvr_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_finops_group(
-                        settings_manager.clone(),
-                        &settings,
-                        on_change.clone(),
-                        &colors,
-                    ))
-                    .child(Self::render_footer(settings_manager, on_change, &colors)),
-            )
-    }
-
-    fn render_header(
-        on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-        colors: &ThemeColors,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .pb_3()
-            .border_b_1()
-            .border_color(colors.border)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .child(icons::icon(icons::SETTINGS, 18.0, colors.accent))
-                            .child(
-                                div()
-                                    .text_lg()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(colors.text_primary)
-                                    .child("Settings"),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.text_muted)
-                            .child("Appearance, themes, and cluster preferences"),
-                    ),
-            )
-            .child(ui_button_with_icon(
-                "settings-done-btn",
-                icons::CHECK,
-                "Done",
-                ButtonVariant::Primary,
-                colors,
-                on_close,
-            ))
-    }
-
     fn render_theme_preview(tc: &ThemeColors) -> impl IntoElement {
         let subtle_bar = Hsla::from(tc.text_secondary).alpha(0.55);
         let muted_bar = Hsla::from(tc.text_muted).alpha(0.45);
@@ -327,21 +456,100 @@ impl SettingsPanel {
         settings: &AppSettings,
         on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
         colors: &ThemeColors,
+        system_is_dark: bool,
     ) -> impl IntoElement {
+        let follow_system = settings.appearance.follow_system_appearance;
         let current_theme = settings.appearance.theme;
+        let mgr_system = settings_manager.clone();
+        let cb_system = on_change.clone();
+
+        let system_card = div()
+            .id("theme-option-system")
+            .role(Role::Button)
+            .aria_label("Follow System appearance")
+            .flex()
+            .items_center()
+            .gap_3()
+            .w_full()
+            .p_2()
+            .rounded_lg()
+            .bg(colors.bg_panel)
+            .border_1()
+            .border_color(if follow_system {
+                colors.accent
+            } else {
+                colors.border
+            })
+            .cursor(CursorStyle::PointingHand)
+            .hover({
+                let hover_bg = colors.bg_element_hover;
+                let hover_border = colors.accent;
+                move |s| s.bg(hover_bg).border_color(hover_border)
+            })
+            .on_click(move |_, win, app| {
+                let is_dark = !matches!(
+                    win.appearance(),
+                    WindowAppearance::Light | WindowAppearance::VibrantLight
+                );
+                let _ = mgr_system.update_settings(|s| {
+                    s.appearance.follow_system_appearance = true;
+                    s.appearance.theme = if is_dark { Theme::Dark } else { Theme::Light };
+                });
+                cb_system(win, app);
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(34.0))
+                    .h(px(34.0))
+                    .rounded_md()
+                    .bg(colors.bg_element)
+                    .child(icons::icon(icons::THEME, 16.0, colors.text_secondary)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .flex_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(if follow_system {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::NORMAL
+                            })
+                            .text_color(colors.text_primary)
+                            .child("System"),
+                    )
+                    .child(div().text_xs().text_color(colors.text_secondary).child(
+                        if system_is_dark {
+                            "Follows system appearance — currently Dark (Obsidian Dark)"
+                        } else {
+                            "Follows system appearance — currently Light (Alabaster Light)"
+                        },
+                    )),
+            )
+            .when(follow_system, |row| {
+                row.child(icons::icon(icons::CHECK, 13.0, colors.accent))
+            });
 
         div()
             .flex()
             .flex_col()
             .gap_2p5()
             .child(ui_section_header("Theme", colors))
+            .child(div().flex().flex_col().gap_2().child(system_card))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .gap_2p5()
                     .children(Theme::all().into_iter().map(move |theme| {
-                        let is_selected = theme == current_theme;
+                        let is_selected = !follow_system && theme == current_theme;
                         let tc = theme.colors();
                         let mgr = settings_manager.clone();
                         let cb = on_change.clone();
@@ -369,6 +577,7 @@ impl SettingsPanel {
                             })
                             .on_click(move |_, win, app| {
                                 let _ = mgr.update_settings(|s| {
+                                    s.appearance.follow_system_appearance = false;
                                     s.appearance.theme = theme;
                                 });
                                 cb(win, app);
@@ -1391,12 +1600,13 @@ impl SettingsPanel {
     fn render_toggle_row(
         id: &'static str,
         title: &'static str,
-        subtitle: &'static str,
+        subtitle: impl Into<SharedString>,
         enabled: bool,
         with_divider: bool,
         colors: &ThemeColors,
         on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> impl IntoElement {
+        let subtitle = subtitle.into();
         let mut row = div().flex().items_center().justify_between().px_4().py_3();
 
         if with_divider {
@@ -1448,6 +1658,124 @@ impl SettingsPanel {
                         .bg(colors.text_inverse),
                 ),
         )
+    }
+
+    fn render_editor_window_group(
+        settings_manager: Arc<SettingsManager>,
+        settings: &AppSettings,
+        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let remember = settings.window.remember_window_state;
+        let mgr_remember = settings_manager.clone();
+        let cb_remember = on_change.clone();
+        let editor = &settings.editor;
+        let code_font = settings.appearance.code_font_size;
+        let word_wrap = editor.word_wrap;
+        let whitespace = editor.show_whitespace;
+        let line_numbers = editor.show_line_numbers;
+        let mgr_wrap = settings_manager.clone();
+        let cb_wrap = on_change.clone();
+        let mgr_ws = settings_manager.clone();
+        let cb_ws = on_change.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2p5()
+                    .child(ui_section_header("Window", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .rounded_xl()
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border)
+                            .child(Self::render_toggle_row(
+                                "toggle-remember-window",
+                                "Remember Window",
+                                "Restore window frame, tabs, selection and inspector position",
+                                remember,
+                                true,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_remember.update_settings(|s| {
+                                        s.window.remember_window_state =
+                                            !s.window.remember_window_state;
+                                    });
+                                    cb_remember(win, app);
+                                },
+                            )),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2p5()
+                    .child(ui_section_header("Editor", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .rounded_xl()
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border)
+                            .child(Self::render_toggle_row(
+                                "toggle-editor-line-numbers",
+                                "Line Numbers",
+                                format!("Show line numbers in YAML ({:.0}pt code font)", code_font),
+                                line_numbers,
+                                true,
+                                colors,
+                                {
+                                    let mgr = settings_manager.clone();
+                                    let cb = on_change.clone();
+                                    move |_, win, app| {
+                                        let _ = mgr.update_settings(|s| {
+                                            s.editor.show_line_numbers =
+                                                !s.editor.show_line_numbers;
+                                        });
+                                        cb(win, app);
+                                    }
+                                },
+                            ))
+                            .child(Self::render_toggle_row(
+                                "toggle-editor-wrap",
+                                "Word Wrap",
+                                "Wrap long YAML lines instead of horizontal scrolling",
+                                word_wrap,
+                                true,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_wrap.update_settings(|s| {
+                                        s.editor.word_wrap = !s.editor.word_wrap;
+                                    });
+                                    cb_wrap(win, app);
+                                },
+                            ))
+                            .child(Self::render_toggle_row(
+                                "toggle-editor-whitespace",
+                                "Show Whitespace",
+                                "Reveal spaces and tabs in YAML",
+                                whitespace,
+                                false,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_ws.update_settings(|s| {
+                                        s.editor.show_whitespace = !s.editor.show_whitespace;
+                                    });
+                                    cb_ws(win, app);
+                                },
+                            )),
+                    ),
+            )
     }
 
     fn render_footer(
