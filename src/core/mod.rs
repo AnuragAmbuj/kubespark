@@ -12,4 +12,5 @@ pub mod metrics_proxy;
 pub mod port_forward;
 pub mod references;
 pub mod ring_buffer;
+pub mod system_prefs;
 pub mod tabs;

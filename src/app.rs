@@ -108,6 +108,8 @@ pub struct KubeSparkApp {
     multi_selected: Vec<ResourceKey>,
     multi_anchor: Option<ResourceKey>,
     recent_palette_queries: Vec<String>,
+    system_reduce_transparency: bool,
+    force_reduce_motion: bool,
     suppress_table_select_event: bool,
     pending_delete: Option<ResourceItem>,
     is_deleting: bool,
@@ -1094,6 +1096,27 @@ impl KubeSparkApp {
             this.sync_system_appearance(window, cx);
             cx.notify();
         });
+        let activation_subscription = cx.observe_window_activation(window, |_this, _window, cx| {
+            cx.notify();
+        });
+        let prefs_weak = cx.entity().downgrade();
+        cx.spawn(async move |_this, cx| loop {
+            tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+            let reduced = tokio::task::spawn_blocking(
+                crate::core::system_prefs::prefers_reduced_transparency,
+            )
+            .await
+            .unwrap_or(false);
+            let motion = crate::core::system_prefs::prefers_reduced_motion();
+            let _ = prefs_weak.update(cx, |app, cx| {
+                if app.system_reduce_transparency != reduced || app.force_reduce_motion != motion {
+                    app.system_reduce_transparency = reduced;
+                    app.force_reduce_motion = motion;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         let bounds_subscription = cx.observe_window_bounds(window, |this, window, _cx| {
             if !this
                 .settings_manager
@@ -1442,8 +1465,9 @@ impl KubeSparkApp {
                 this.handle_resource_table_event(event, cx);
             });
 
+        let system_reduce_transparency = crate::core::system_prefs::prefers_reduced_transparency();
         let restore_glass = GlassStyle::new(
-            initial_appearance.glassomorphism_enabled,
+            initial_appearance.glassomorphism_enabled && !system_reduce_transparency,
             initial_appearance.blur_intensity,
             initial_appearance.glass_opacity,
         );
@@ -1508,6 +1532,8 @@ impl KubeSparkApp {
             multi_selected: Vec::new(),
             multi_anchor: None,
             recent_palette_queries: Vec::new(),
+            system_reduce_transparency,
+            force_reduce_motion: crate::core::system_prefs::prefers_reduced_motion(),
             suppress_table_select_event: false,
             pending_delete: None,
             is_deleting: false,
@@ -1549,6 +1575,7 @@ impl KubeSparkApp {
             _subscriptions: vec![
                 resizable_subscription,
                 appearance_subscription,
+                activation_subscription,
                 bounds_subscription,
                 filter_subscription,
                 manifest_subscription,
@@ -1867,9 +1894,15 @@ impl KubeSparkApp {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.toggle_sidebar(cx);
             }))
+            .role(Role::Button)
+            .aria_label("Toggle sidebar")
             .tooltip_content(
                 "Toggle sidebar",
-                "Collapse or expand the navigation sidebar",
+                if cfg!(target_os = "macos") {
+                    "Collapse or expand the navigation sidebar (⌃⌘S)"
+                } else {
+                    "Collapse or expand the navigation sidebar (Ctrl+Alt+S)"
+                },
                 colors,
             )
             .child(icons::icon(icons::SIDEBAR, 15.0, icon_color))
@@ -4214,6 +4247,14 @@ impl KubeSparkApp {
             .ok();
     }
 
+    fn glass_style_for(&self, appearance: &crate::settings::AppearanceSettings) -> GlassStyle {
+        GlassStyle::new(
+            appearance.glassomorphism_enabled && !self.system_reduce_transparency,
+            appearance.blur_intensity,
+            appearance.glass_opacity,
+        )
+    }
+
     fn apply_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {
         sync_component_theme(theme, &mut *cx);
         let colors = theme.colors();
@@ -4228,11 +4269,7 @@ impl KubeSparkApp {
             self.nav_history.record(location);
         }
         let appearance = self.settings_manager.get_settings().appearance;
-        let glass_style = GlassStyle::new(
-            appearance.glassomorphism_enabled,
-            appearance.blur_intensity,
-            appearance.glass_opacity,
-        );
+        let glass_style = self.glass_style_for(&appearance);
         let mut log_view = LogView::new(pod_name.clone(), namespace.clone(), glass_style);
         let containers: Vec<String> = self
             .selected_resource
@@ -12654,9 +12691,15 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_cost_lens(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label("Cost Lens")
                                             .tooltip_content(
                                                 if is_macos { "Cost Lens (⌘$)" } else { "Cost Lens (Ctrl+$)" },
-                                                "Toggle live $/hr & $/mo FinOps overlay",
+                                                if is_macos {
+                                                    "Toggle live $/hr & $/mo FinOps overlay (⌘$)"
+                                                } else {
+                                                    "Toggle live $/hr & $/mo FinOps overlay (Ctrl+$)"
+                                                },
                                                 colors,
                                             )
                                             .child(icons::icon(
@@ -12700,6 +12743,8 @@ impl KubeSparkApp {
                                         el.child(
                                         div()
                                             .id("finops-header-pill")
+                                            .role(Role::Button)
+                                            .aria_label("Open FinOps Summary")
                                             .h(px(26.0))
                                             .px_2p5()
                                             .flex()
@@ -12746,12 +12791,14 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_command_palette(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label("Command palette")
                                             .tooltip_content(
                                                 "Command palette",
                                                 if is_macos {
-                                                    "Search resources and run actions (⇧⇧ or ⌘K)"
+                                                    "Search resources and run actions (⇧⇧, ⌘K, or ⌥⌘F)"
                                                 } else {
-                                                    "Search resources and run actions (⇧⇧ or Ctrl K)"
+                                                    "Search resources and run actions (⇧⇧, Ctrl+K, or Ctrl+F)"
                                                 },
                                                 colors,
                                             )
@@ -12784,9 +12831,15 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.open_create_manifest(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label("Create resource")
                                             .tooltip_content(
                                                 "Create",
-                                                "Apply a new Kubernetes manifest",
+                                                if is_macos {
+                                                    "Apply a new Kubernetes manifest (⌘N)"
+                                                } else {
+                                                    "Apply a new Kubernetes manifest (Ctrl+N)"
+                                                },
                                                 colors,
                                             )
                                             .child(icons::icon(icons::PLUS, 14.0, colors.accent)),
@@ -12812,6 +12865,13 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.open_namespace_picker(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label(format!(
+                                                "Namespace: {}",
+                                                self.selected_namespace
+                                                    .as_deref()
+                                                    .unwrap_or("All Namespaces")
+                                            ))
                                             .tooltip_content(
                                                 format!(
                                                     "Namespace: {}",
@@ -12819,7 +12879,11 @@ impl KubeSparkApp {
                                                         .as_deref()
                                                         .unwrap_or("All Namespaces")
                                                 ),
-                                                "Switch the namespace filter",
+                                                if is_macos {
+                                                    "Switch the namespace filter (⇧⌘N)"
+                                                } else {
+                                                    "Switch the namespace filter (Ctrl+Shift+N)"
+                                                },
                                                 colors,
                                             )
                                             .child(icons::icon(
@@ -12849,9 +12913,15 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.refresh(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label("Refresh")
                                             .tooltip_content(
                                                 "Refresh",
-                                                "Reload the current view from the cluster",
+                                                if is_macos {
+                                                    "Reload the current view from the cluster (⌘R)"
+                                                } else {
+                                                    "Reload the current view from the cluster (Ctrl+R)"
+                                                },
                                                 colors,
                                             )
                                             .child(icons::icon(
@@ -12885,9 +12955,15 @@ impl KubeSparkApp {
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.toggle_inspector(cx);
                                             }))
+                                            .role(Role::Button)
+                                            .aria_label("Inspector")
                                             .tooltip_content(
                                                 "Inspector",
-                                                "Show or hide the inspector",
+                                                if is_macos {
+                                                    "Show or hide the inspector (⌃⌘I)"
+                                                } else {
+                                                    "Show or hide the inspector (Ctrl+Shift+I)"
+                                                },
                                                 colors,
                                             )
                                             .child(icons::icon(
@@ -13140,6 +13216,8 @@ impl KubeSparkApp {
                 .child(
                     div()
                         .id("dismiss-notice-btn")
+                        .role(Role::Button)
+                        .aria_label("Dismiss notice")
                         .w(px(20.0))
                         .h(px(20.0))
                         .flex()
@@ -13217,6 +13295,8 @@ impl KubeSparkApp {
         let hover_bg = Hsla::from(colors.bg_element).alpha(0.55);
         let button = div()
             .id(id)
+            .role(Role::Button)
+            .aria_label(if back { "Back" } else { "Forward" })
             .w(px(28.0))
             .h(px(28.0))
             .flex()
@@ -13332,6 +13412,9 @@ impl KubeSparkApp {
                 .spread_radius(px(-1.0))];
             let mut tab = div()
                 .id(SharedString::from(format!("workspace-tab-{id}")))
+                .role(Role::Tab)
+                .aria_label(format!("Workspace tab: {title}"))
+                .when(is_active, |el| el.aria_selected(true))
                 .flex()
                 .items_center()
                 .gap_1p5()
@@ -13367,13 +13450,15 @@ impl KubeSparkApp {
                         .top(px(1.0))
                         .max_w(px(176.0))
                         .truncate()
-                        .child(title),
+                        .child(title.clone()),
                 );
             if can_close {
                 let close_title = format!("Close tab {id}");
                 tab = tab.child(
                     div()
                         .id(SharedString::from(format!("close-tab-{id}")))
+                        .role(Role::Button)
+                        .aria_label(format!("Close tab {title}"))
                         .w(px(18.0))
                         .h(px(18.0))
                         .flex()
@@ -13401,6 +13486,8 @@ impl KubeSparkApp {
 
         let new_tab_button = div()
             .id("new-tab-btn")
+            .role(Role::Button)
+            .aria_label("New tab")
             .w(px(28.0))
             .h(px(28.0))
             .flex()
@@ -13421,6 +13508,12 @@ impl KubeSparkApp {
         };
         let split_button = div()
             .id("toggle-split-btn")
+            .role(Role::Button)
+            .aria_label(if split_active {
+                "Close split pane"
+            } else {
+                "Split view side by side"
+            })
             .h(px(28.0))
             .px(px(8.0))
             .flex()
@@ -13814,11 +13907,7 @@ impl Render for KubeSparkApp {
 
         // Get current settings for styling
         let settings = self.settings_manager.get_settings();
-        let glass_style = GlassStyle::new(
-            settings.appearance.glassomorphism_enabled,
-            settings.appearance.blur_intensity,
-            settings.appearance.glass_opacity,
-        );
+        let glass_style = self.glass_style_for(&settings.appearance);
 
         let live_sidebar_width = if self.is_sidebar_collapsed {
             COLLAPSED_SIDEBAR_WIDTH
@@ -13846,12 +13935,19 @@ impl Render for KubeSparkApp {
         // The window and every content surface stay opaque. Liquid Glass is
         // reserved for the optional sidebar navigation material only.
         let root_bg: Hsla = colors.bg_app.into();
+        let window_active = window.is_window_active();
+        // Nonessential app animations are gated by the preference and respect
+        // the platform Reduce Motion flag through GPUI's reduce_motion().
+        let _reduce_motion = cx.reduce_motion()
+            || self.force_reduce_motion
+            || !settings.appearance.animations_enabled;
 
         let sidebar_column = div()
             .w(sidebar_width)
             .h_full()
             .min_h_0()
             .overflow_hidden()
+            .when(!window_active, |el| el.opacity(0.72))
             .child({
                 let weak = cx.entity().downgrade();
                 let weak_catalog = weak.clone();
@@ -14402,6 +14498,7 @@ impl Render for KubeSparkApp {
                 inspector_extras,
                 self.observability.clone(),
                 self.observability_loading,
+                window_active,
                 &colors,
             ))
         } else {
@@ -14467,7 +14564,12 @@ impl Render for KubeSparkApp {
             .bg(root_bg)
             .text_color(colors.text_primary)
             .font_family(crate::theme::FONT_SANS)
-            .child(self.render_title_bar(sidebar_width, cx, &colors))
+            .child(
+                div()
+                    .w_full()
+                    .when(!window_active, |el| el.opacity(0.68))
+                    .child(self.render_title_bar(sidebar_width, cx, &colors)),
+            )
             .child(
                 div()
                     .flex_1()

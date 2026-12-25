@@ -6,9 +6,10 @@ use gpui::*;
 use kubespark::app::KubeSparkApp;
 use kubespark::ui;
 use kubespark::{
-    CloseTab, DvrBack10, DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, NavigateBack,
-    NavigateForward, NewTab, NextTab, OpenCommandPalette, PrevTab, Quit, Refresh,
-    ToggleCommandPalette, ToggleCostLens, ToggleSettings, ToggleSplit,
+    CloseTab, CreateResource, CycleTheme, DvrBack10, DvrBack60, DvrForward10, DvrForward60,
+    DvrReturnLive, NavigateBack, NavigateForward, NewTab, NextTab, OpenCatalog, OpenCommandPalette,
+    OpenNamespacePicker, PrevTab, Quit, Refresh, ToggleCommandPalette, ToggleCostLens,
+    ToggleInspector, ToggleSettings, ToggleSidebar, ToggleSplit,
 };
 use std::sync::Arc;
 
@@ -47,6 +48,18 @@ fn main() {
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-alt-f", OpenCommandPalette, None),
                 #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-ctrl-s", ToggleSidebar, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-ctrl-i", ToggleInspector, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-n", CreateResource, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-shift-n", OpenNamespacePicker, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-alt-t", CycleTheme, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-alt-c", OpenCatalog, None),
+                #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-r", Refresh, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-q", Quit, None),
@@ -58,6 +71,18 @@ fn main() {
                 KeyBinding::new("ctrl-f", OpenCommandPalette, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-alt-f", OpenCommandPalette, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-alt-s", ToggleSidebar, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-shift-i", ToggleInspector, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-n", CreateResource, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-shift-n", OpenNamespacePicker, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-alt-t", CycleTheme, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-alt-c", OpenCatalog, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-r", Refresh, None),
                 #[cfg(target_os = "macos")]

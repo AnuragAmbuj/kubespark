@@ -63,6 +63,7 @@ fn styled_button(
     let (bg, hover_bg, fg, border) = button_palette(variant, colors);
     let el = div()
         .id(id.into())
+        .role(Role::Button)
         .flex()
         .items_center()
         .justify_center()
@@ -94,7 +95,10 @@ pub fn ui_button(
     colors: &ThemeColors,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
-    styled_button(id, variant, colors, on_click).child(label.into())
+    let label = label.into();
+    styled_button(id, variant, colors, on_click)
+        .aria_label(label.clone())
+        .child(label)
 }
 
 /// Reusable button with a leading icon and label.
@@ -107,9 +111,11 @@ pub fn ui_button_with_icon(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let (_, _, fg, _) = button_palette(variant, colors);
+    let label = label.into();
     styled_button(id, variant, colors, on_click)
+        .aria_label(label.clone())
         .child(crate::ui::icons::icon(icon_path, 14.0, fg))
-        .child(label.into())
+        .child(label)
 }
 
 /// Compact icon-only action button with a descriptive hover tooltip.

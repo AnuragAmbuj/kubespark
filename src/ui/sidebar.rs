@@ -152,6 +152,8 @@ impl Sidebar {
                 pinned_group = pinned_group.child(
                     div()
                         .id(SharedString::from(format!("pinned-ns-{}", namespace)))
+                        .role(Role::Button)
+                        .aria_label(format!("Namespace {namespace}"))
                         .flex()
                         .items_center()
                         .justify_between()
@@ -180,6 +182,8 @@ impl Sidebar {
                         .child(
                             div()
                                 .id(SharedString::from(format!("unpin-ns-{}", namespace)))
+                                .role(Role::Button)
+                                .aria_label(format!("Unpin namespace {namespace}"))
                                 .flex()
                                 .items_center()
                                 .px_1()
@@ -567,6 +571,8 @@ impl Sidebar {
         let hover_bg = colors.bg_element_hover;
         let button = div()
             .id(id)
+            .role(Role::Button)
+            .aria_label(title)
             .flex()
             .items_center()
             .justify_center()
@@ -847,6 +853,9 @@ impl Sidebar {
         let description = description.into();
         let mut item = div()
             .id(id)
+            .role(Role::Button)
+            .aria_label(label.to_string())
+            .when(is_active, |el| el.aria_selected(true))
             .flex()
             .items_center()
             .when(is_collapsed, |el| el.justify_center())

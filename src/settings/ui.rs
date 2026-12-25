@@ -220,7 +220,9 @@ impl Render for SettingsWindow {
         let closed_style = self.settings_manager.get_settings();
         let _ = closed_style;
         let weak_main = self.weak_main.clone();
+        let entity_for_change = cx.entity().downgrade();
         let on_change = move |window: &mut Window, app: &mut App| {
+            let _ = entity_for_change.update(app, |_this, cx| cx.notify());
             let weak = weak_main.clone();
             let _ = weak.update(app, |main, cx| {
                 main.apply_settings_from_settings_window(window, cx);
@@ -1858,7 +1860,7 @@ impl SettingsPanel {
                                 "Show Whitespace",
                                 "Reveal spaces and tabs in YAML",
                                 whitespace,
-                                false,
+                                true,
                                 colors,
                                 move |_, win, app| {
                                     let _ = mgr_ws.update_settings(|s| {
@@ -1866,7 +1868,87 @@ impl SettingsPanel {
                                     });
                                     cb_ws(win, app);
                                 },
+                            ))
+                            .child(Self::render_toggle_row(
+                                "toggle-animations",
+                                "Interface Animations",
+                                "Allow nonessential motion (respects system Reduce Motion)",
+                                settings.appearance.animations_enabled,
+                                false,
+                                colors,
+                                {
+                                    let mgr = settings_manager.clone();
+                                    let cb = on_change.clone();
+                                    move |_, win, app| {
+                                        let _ = mgr.update_settings(|s| {
+                                            s.appearance.animations_enabled =
+                                                !s.appearance.animations_enabled;
+                                        });
+                                        cb(win, app);
+                                    }
+                                },
                             )),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2p5()
+                    .child(ui_section_header("Keyboard Shortcuts", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .rounded_xl()
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border)
+                            .children(
+                                [
+                                    ("Command Palette / Search", "⌘K · ⌥⌘F · Ctrl+K"),
+                                    ("Settings", "⌘, · Ctrl+,"),
+                                    ("Refresh", "⌘R · Ctrl+R"),
+                                    ("Create Resource", "⌘N · Ctrl+N"),
+                                    ("Namespace Picker", "⇧⌘N · Ctrl+Shift+N"),
+                                    ("Toggle Sidebar", "⌃⌘S · Ctrl+Alt+S"),
+                                    ("Toggle Inspector", "⌃⌘I · Ctrl+Shift+I"),
+                                    ("Next Theme", "⌥⌘T · Ctrl+Alt+T"),
+                                    ("New Tab / Close Tab", "⌘T / ⌘W · Ctrl+T / Ctrl+W"),
+                                    ("Switch Tabs", "⇧⌘[ / ⇧⌘] · Ctrl+Shift+[ / ]"),
+                                    ("Split View", "⌘\\ · Ctrl+\\"),
+                                    ("Cost Lens", "⌘$ · Ctrl+$"),
+                                    ("DVR Back / Forward 10s", "[ / ]"),
+                                    ("DVR Return to Live", "⌘L · Esc"),
+                                ]
+                                .into_iter()
+                                .enumerate()
+                                .map(
+                                    |(index, (action, shortcut))| {
+                                        let divider = index + 1 < 14;
+                                        let mut row = div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap_3()
+                                            .px_4()
+                                            .py_2p5()
+                                            .text_xs();
+                                        if divider {
+                                            row = row.border_b_1().border_color(colors.border);
+                                        }
+                                        row.child(
+                                            div().text_color(colors.text_primary).child(action),
+                                        )
+                                        .child(
+                                            div()
+                                                .font_family(crate::theme::FONT_MONO)
+                                                .text_color(colors.text_secondary)
+                                                .child(shortcut),
+                                        )
+                                    },
+                                ),
+                            ),
                     ),
             )
     }
