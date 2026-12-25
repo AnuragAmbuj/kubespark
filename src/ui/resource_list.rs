@@ -139,6 +139,8 @@ pub struct ResourceTableActions {
     pub on_copy_kubectl: ResourceCallback,
     pub on_admin: AdminCallback,
     pub on_cost: ResourceCallback,
+    /// Handles Cmd/Ctrl-click and Shift-click multi-row selection in the table.
+    pub on_modifier_select: Rc<dyn Fn(ResourceKey, bool, bool, &mut App)>,
 }
 
 /// Hook the delegate calls when the user changes the sort column or direction.
@@ -1117,6 +1119,7 @@ pub struct ResourceTableDelegate {
     available_width: Pixels,
     sort: Option<(String, ColumnSort)>,
     selected_key: Option<ResourceKey>,
+    selected_keys: Vec<ResourceKey>,
     table_weak: Option<WeakEntity<TableState<ResourceTableDelegate>>>,
     gpu_snapshot: GpuTableSnapshot,
     finops: Option<Arc<FinOpsSnapshot>>,
@@ -1164,6 +1167,7 @@ impl ResourceTableDelegate {
             available_width: px(DEFAULT_AVAILABLE_WIDTH),
             sort,
             selected_key: None,
+            selected_keys: Vec::new(),
             table_weak: None,
             gpu_snapshot: GpuTableSnapshot::default(),
             finops: None,
@@ -1181,6 +1185,21 @@ impl ResourceTableDelegate {
 
     pub fn set_selected_key(&mut self, key: Option<ResourceKey>) {
         self.selected_key = key;
+    }
+
+    pub fn set_selected_keys(&mut self, keys: Vec<ResourceKey>) {
+        self.selected_keys = keys;
+    }
+
+    pub fn selected_keys(&self) -> &[ResourceKey] {
+        &self.selected_keys
+    }
+
+    pub fn resource_keys(&self) -> Vec<ResourceKey> {
+        self.entries
+            .iter()
+            .map(|entry| ResourceKey::from_resource(&entry.resource))
+            .collect()
     }
 
     pub fn set_gpu_snapshot(&mut self, snapshot: GpuTableSnapshot) {
@@ -2102,10 +2121,32 @@ impl TableDelegate for ResourceTableDelegate {
     ) -> Stateful<Div> {
         let stripe = row_ix < self.entries.len() && row_ix % 2 == 1;
         let stripe_bg = Hsla::from(self.colors.bg_panel).alpha(0.45);
+        let key = self
+            .entries
+            .get(row_ix)
+            .map(|entry| ResourceKey::from_resource(&entry.resource));
+        let extra_selected = key.as_ref().is_some_and(|key| {
+            self.selected_keys.contains(key) && self.selected_key.as_ref() != Some(key)
+        });
+        let selected_bg = Hsla::from(self.colors.accent).alpha(0.10);
+        let on_modifier = self.actions.on_modifier_select.clone();
+        let key_for_click = key.clone();
         div()
             .id(("resource-row", row_ix))
             .cursor(CursorStyle::PointingHand)
-            .when(stripe, |row| row.bg(stripe_bg))
+            .when(extra_selected, |row| row.bg(selected_bg))
+            .when(stripe && !extra_selected, |row| row.bg(stripe_bg))
+            .when_some(
+                key_for_click.zip(Some(on_modifier)),
+                |row, (key, on_modifier)| {
+                    row.on_mouse_down(MouseButton::Left, move |event, _window, app| {
+                        let secondary = event.modifiers.secondary(app);
+                        if secondary || event.modifiers.shift {
+                            on_modifier(key.clone(), secondary, event.modifiers.shift, app);
+                        }
+                    })
+                },
+            )
     }
 
     fn render_td(
@@ -2401,9 +2442,17 @@ impl TableDelegate for ResourceTableDelegate {
             return menu;
         };
         let actions = self.actions.clone();
-        let mut menu = menu
-            .min_w(px(220.0))
-            .accessibility_label(format!("{} actions", resource.name));
+        let row_key = ResourceKey::from_resource(&resource);
+        let multi = self.selected_keys.len() > 1 && self.selected_keys.contains(&row_key);
+        let mut menu = menu.min_w(px(220.0)).accessibility_label(if multi {
+            format!(
+                "{} actions for {} selected resources",
+                resource.name,
+                self.selected_keys.len()
+            )
+        } else {
+            format!("{} actions", resource.name)
+        });
         for entry in resource_menu_entries(&resource) {
             match entry {
                 ResourceMenuEntry::Separator => {
@@ -2417,6 +2466,18 @@ impl TableDelegate for ResourceTableDelegate {
                     icon,
                     danger,
                 } => {
+                    if multi
+                        && !matches!(
+                            action,
+                            ResourceMenuAction::Inspect
+                                | ResourceMenuAction::CopyYaml
+                                | ResourceMenuAction::CopyKubectl
+                                | ResourceMenuAction::Delete
+                                | ResourceMenuAction::ForceDelete
+                        )
+                    {
+                        continue;
+                    }
                     let blocked = matches!(
                         action,
                         ResourceMenuAction::Restart
@@ -2665,6 +2726,7 @@ mod tests {
             on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
+            on_modifier_select: Rc::new(|_, _, _, _| {}),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -2890,6 +2952,7 @@ mod tests {
             on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
+            on_modifier_select: Rc::new(|_, _, _, _| {}),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -2978,6 +3041,7 @@ mod tests {
             on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
+            on_modifier_select: Rc::new(|_, _, _, _| {}),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),
@@ -3078,6 +3142,7 @@ mod tests {
             on_copy_kubectl: noop.clone(),
             on_admin: noop_admin,
             on_cost: noop.clone(),
+            on_modifier_select: Rc::new(|_, _, _, _| {}),
         };
         let mut delegate = ResourceTableDelegate::new(
             colors.clone(),

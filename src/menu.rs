@@ -15,12 +15,14 @@ use serde::Deserialize;
 
 use crate::kubernetes::ResourceKind;
 use crate::{
-    CloseTab, ConnectCloud, CreateResource, CycleTheme, DvrBack10, DvrBack60, DvrForward10,
-    DvrForward60, DvrReturnLive, NavigateBack, NavigateForward, NewTab, NextTab, OpenAccelerators,
-    OpenCatalog, OpenDashboard, OpenData, OpenDocumentation, OpenInference, OpenNamespacePicker,
-    OpenRepository, OpenTraining, OpenVirtualMachines, PrevTab, Quit, ReconnectCluster, Refresh,
-    ReportIssue, ToggleCommandPalette, ToggleCostLens, ToggleFinOps, ToggleSettings, ToggleSidebar,
-    ToggleSplit,
+    About, BringAllToFront, CloseTab, ConnectCloud, CreateResource, CycleTheme, DvrBack10,
+    DvrBack60, DvrForward10, DvrForward60, DvrReturnLive, EnterFullScreen, HideKubeSpark,
+    HideOtherApps, MinimizeWindow, NavigateBack, NavigateForward, NewTab, NextTab,
+    OpenAccelerators, OpenCatalog, OpenDashboard, OpenData, OpenDocumentation, OpenInference,
+    OpenNamespacePicker, OpenRepository, OpenTraining, OpenVirtualMachines, PrevTab, Quit,
+    ReconnectCluster, Refresh, ReportIssue, ShowAllApps, ToggleCommandPalette, ToggleCostLens,
+    ToggleFinOps, ToggleInspector, ToggleSettings, ToggleSidebar, ToggleSplit, ToggleToolbar,
+    ZoomWindow,
 };
 
 /// Public product documentation.
@@ -45,6 +47,36 @@ pub enum MenuModule {
     Training,
     Data,
     VirtualMachines,
+}
+
+/// A resource or inspector command invoked from the macOS menu bar.
+/// These mirror the actions offered by the resource table context menu and
+/// the inspector summary so every context-menu command also has a menu item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ResourceCommand {
+    Inspect,
+    ViewLogs,
+    Restart,
+    Exec,
+    PortForward,
+    Scale,
+    RolloutUndo,
+    Cordon,
+    Drain,
+    EditYaml,
+    EditKeys,
+    UpdateImage,
+    CopyYaml,
+    CopyKubectl,
+    Delete,
+    ForceDelete,
+}
+
+/// Dispatch a resource command against the currently selected resource.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Action)]
+#[action(namespace = kubespark, no_json)]
+pub struct RunResourceCommand {
+    pub command: ResourceCommand,
 }
 
 /// The parts of the active view that materialize as check marks in the menu.
@@ -75,6 +107,11 @@ pub struct MenuState {
     pub training_available: bool,
     pub data_available: bool,
     pub virtual_machines_available: bool,
+    pub has_selection: bool,
+    pub selection_count: usize,
+    pub selected_kind: Option<ResourceKind>,
+    pub inspector_visible: bool,
+    pub toolbar_visible: bool,
 }
 
 /// Build the complete application menu hierarchy.
@@ -85,6 +122,7 @@ pub fn menus(state: &MenuState) -> Vec<Menu> {
         edit_menu(),
         view_menu(state),
         cluster_menu(state),
+        resource_menu(state),
         window_menu(state),
         help_menu(),
     ]
@@ -102,14 +140,24 @@ pub fn native_menu(menus: Vec<Menu>) -> NativeMenu {
 }
 
 fn app_menu() -> Menu {
-    let mut items = vec![MenuItem::action("Settings…", ToggleSettings)];
+    let mut items = vec![
+        MenuItem::action("About KubeSpark", About),
+        MenuItem::separator(),
+        MenuItem::action("Settings…", ToggleSettings),
+    ];
     #[cfg(target_os = "macos")]
     items.push(MenuItem::os_submenu(
         "Services",
         gpui::SystemMenuType::Services,
     ));
     items.push(MenuItem::separator());
-    items.push(MenuItem::action("Quit KubeSpark", Quit));
+    items.extend([
+        MenuItem::action("Hide KubeSpark", HideKubeSpark),
+        MenuItem::action("Hide Others", HideOtherApps),
+        MenuItem::action("Show All", ShowAllApps),
+        MenuItem::separator(),
+        MenuItem::action("Quit KubeSpark", Quit),
+    ]);
     Menu::new("KubeSpark").items(items)
 }
 
@@ -140,6 +188,21 @@ fn edit_menu() -> Menu {
 }
 
 fn view_menu(state: &MenuState) -> Menu {
+    let sidebar_label = if state.sidebar_collapsed {
+        "Show Sidebar"
+    } else {
+        "Hide Sidebar"
+    };
+    let toolbar_label = if state.toolbar_visible {
+        "Hide Toolbar"
+    } else {
+        "Show Toolbar"
+    };
+    let inspector_label = if state.inspector_visible {
+        "Hide Inspector"
+    } else {
+        "Show Inspector"
+    };
     Menu::new("View").items([
         MenuItem::action("Cluster Overview", OpenDashboard)
             .checked(matches!(&state.active_view, ActiveMenuView::Dashboard)),
@@ -148,7 +211,12 @@ fn view_menu(state: &MenuState) -> Menu {
         MenuItem::separator(),
         MenuItem::submenu(modules_menu(state)),
         MenuItem::separator(),
-        MenuItem::action("Sidebar", ToggleSidebar).checked(!state.sidebar_collapsed),
+        MenuItem::action(sidebar_label, ToggleSidebar),
+        MenuItem::action(toolbar_label, ToggleToolbar),
+        MenuItem::action(inspector_label, ToggleInspector)
+            .disabled(!state.has_selection && !state.inspector_visible),
+        MenuItem::action("Enter Full Screen", EnterFullScreen),
+        MenuItem::separator(),
         MenuItem::action("Next Theme", CycleTheme),
         MenuItem::separator(),
         MenuItem::action("Command Palette", ToggleCommandPalette),
@@ -246,8 +314,119 @@ fn time_travel_menu(state: &MenuState) -> Menu {
     ])
 }
 
+fn resource_command(command: ResourceCommand) -> RunResourceCommand {
+    RunResourceCommand { command }
+}
+
+fn selected_resource_kind_enabled(state: &MenuState, kinds: &[ResourceKind]) -> bool {
+    state
+        .selected_kind
+        .as_ref()
+        .is_some_and(|kind| kinds.contains(kind))
+}
+
+fn resource_menu(state: &MenuState) -> Menu {
+    let has = state.has_selection;
+    let single = has && state.selection_count <= 1;
+    let mutating = !state.mutation_blocked && has;
+    let single_mutating = !state.mutation_blocked && single;
+    let pod_only = single && selected_resource_kind_enabled(state, &[ResourceKind::Pod]);
+    let port_forward = single
+        && selected_resource_kind_enabled(state, &[ResourceKind::Pod, ResourceKind::Service]);
+    let restart = single_mutating
+        && selected_resource_kind_enabled(
+            state,
+            &[
+                ResourceKind::Deployment,
+                ResourceKind::StatefulSet,
+                ResourceKind::DaemonSet,
+            ],
+        );
+    let scale = single_mutating
+        && selected_resource_kind_enabled(
+            state,
+            &[
+                ResourceKind::Deployment,
+                ResourceKind::StatefulSet,
+                ResourceKind::ReplicaSet,
+            ],
+        );
+    let rollback =
+        single_mutating && selected_resource_kind_enabled(state, &[ResourceKind::Deployment]);
+    let node = single_mutating && selected_resource_kind_enabled(state, &[ResourceKind::Node]);
+    let keys = single_mutating
+        && selected_resource_kind_enabled(state, &[ResourceKind::ConfigMap, ResourceKind::Secret]);
+
+    Menu::new("Resource").items([
+        MenuItem::action("Inspect", resource_command(ResourceCommand::Inspect)).disabled(!single),
+        MenuItem::action("View Pod Logs", resource_command(ResourceCommand::ViewLogs))
+            .disabled(!pod_only),
+        MenuItem::separator(),
+        MenuItem::action("Exec Command…", resource_command(ResourceCommand::Exec))
+            .disabled(!single_mutating || !pod_only),
+        MenuItem::action(
+            "Port Forward…",
+            resource_command(ResourceCommand::PortForward),
+        )
+        .disabled(!single_mutating || !port_forward),
+        MenuItem::action(
+            "Restart Rollout…",
+            resource_command(ResourceCommand::Restart),
+        )
+        .disabled(!restart),
+        MenuItem::action("Scale Replicas…", resource_command(ResourceCommand::Scale))
+            .disabled(!scale),
+        MenuItem::action(
+            "Rollback Revision…",
+            resource_command(ResourceCommand::RolloutUndo),
+        )
+        .disabled(!rollback),
+        MenuItem::action(
+            "Update Image…",
+            resource_command(ResourceCommand::UpdateImage),
+        )
+        .disabled(!single_mutating),
+        MenuItem::action("Edit YAML…", resource_command(ResourceCommand::EditYaml))
+            .disabled(!single_mutating),
+        MenuItem::action("Edit Keys…", resource_command(ResourceCommand::EditKeys)).disabled(!keys),
+        MenuItem::action(
+            "Cordon / Uncordon Node",
+            resource_command(ResourceCommand::Cordon),
+        )
+        .disabled(!node),
+        MenuItem::action("Drain Node…", resource_command(ResourceCommand::Drain)).disabled(!node),
+        MenuItem::separator(),
+        MenuItem::action(
+            "Copy Clean YAML",
+            resource_command(ResourceCommand::CopyYaml),
+        )
+        .disabled(!has),
+        MenuItem::action(
+            "Copy as kubectl",
+            resource_command(ResourceCommand::CopyKubectl),
+        )
+        .disabled(!has),
+        MenuItem::separator(),
+        MenuItem::action(
+            "Delete Resource…",
+            resource_command(ResourceCommand::Delete),
+        )
+        .disabled(!mutating || !has),
+        MenuItem::action(
+            "Force Delete (grace 0)…",
+            resource_command(ResourceCommand::ForceDelete),
+        )
+        .disabled(!mutating || !has),
+    ])
+}
+
 fn window_menu(state: &MenuState) -> Menu {
     Menu::new("Window").items([
+        MenuItem::action("Minimize", MinimizeWindow),
+        MenuItem::action("Zoom", ZoomWindow),
+        MenuItem::separator(),
+        MenuItem::action("Bring All to Front", BringAllToFront),
+        MenuItem::separator(),
         MenuItem::action("Next Tab", NextTab),
         MenuItem::action("Previous Tab", PrevTab),
         MenuItem::separator(),
@@ -260,6 +439,8 @@ fn window_menu(state: &MenuState) -> Menu {
 
 fn help_menu() -> Menu {
     Menu::new("Help").items([
+        MenuItem::action("KubeSpark Help", OpenDocumentation),
+        MenuItem::separator(),
         MenuItem::action("Documentation", OpenDocumentation),
         MenuItem::action("GitHub Repository", OpenRepository),
         MenuItem::action("Report an Issue", ReportIssue),
@@ -295,6 +476,7 @@ mod tests {
                 "Edit",
                 "View",
                 "Cluster",
+                "Resource",
                 "Window",
                 "Help"
             ]
@@ -345,7 +527,7 @@ mod tests {
         )));
         assert!(view.items.iter().any(|item| matches!(
             item,
-            MenuItem::Action { name, checked: false, .. } if name == "Sidebar"
+            MenuItem::Action { name, .. } if name.as_ref() == "Show Sidebar"
         )));
 
         let cluster = menus.iter().find(|menu| menu.name == "Cluster").unwrap();
@@ -375,7 +557,7 @@ mod tests {
         let view = menus.iter().find(|menu| menu.name == "View").unwrap();
         assert!(view.items.iter().any(|item| matches!(
             item,
-            MenuItem::Action { name, checked: true, .. } if name == "Sidebar"
+            MenuItem::Action { name, .. } if name.as_ref() == "Hide Sidebar"
         )));
         let cluster = menus.iter().find(|menu| menu.name == "Cluster").unwrap();
         assert!(cluster.items.iter().any(|item| matches!(

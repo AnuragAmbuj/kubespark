@@ -37,7 +37,17 @@ gpui::actions!(
         ToggleFinOps,
         OpenDocumentation,
         OpenRepository,
-        ReportIssue
+        ReportIssue,
+        About,
+        HideKubeSpark,
+        HideOtherApps,
+        ShowAllApps,
+        MinimizeWindow,
+        ZoomWindow,
+        BringAllToFront,
+        ToggleInspector,
+        ToggleToolbar,
+        EnterFullScreen
     ]
 );
 

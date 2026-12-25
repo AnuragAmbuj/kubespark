@@ -114,11 +114,29 @@ fn main() {
                 titlebar.traffic_light_position =
                     Some(point(px(9.0), kubespark::app::TRAFFIC_LIGHT_Y));
             }
-            options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(1400.0), px(900.0)),
-                cx,
-            )));
+            let startup_settings =
+                kubespark::settings::manager::SettingsManager::new().get_settings();
+            let centered =
+                WindowBounds::Windowed(Bounds::centered(None, size(px(1400.0), px(900.0)), cx));
+            let restored = if startup_settings.window.remember_window_state {
+                match (
+                    startup_settings.window.last_window_x,
+                    startup_settings.window.last_window_y,
+                    startup_settings.window.last_window_width,
+                    startup_settings.window.last_window_height,
+                ) {
+                    (Some(x), Some(y), Some(width), Some(height)) => {
+                        Some(WindowBounds::Windowed(Bounds::new(
+                            point(px(x), px(y)),
+                            size(px(width.max(800.0)), px(height.max(600.0))),
+                        )))
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            options.window_bounds = Some(restored.unwrap_or(centered));
             options.window_min_size = Some(size(px(800.0), px(600.0)));
             options.window_background = WindowBackgroundAppearance::Blurred;
             // Groups the window with its .desktop entry on Wayland/X11 and

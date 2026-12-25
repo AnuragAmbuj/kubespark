@@ -64,7 +64,7 @@ use crate::kubernetes::{
 use crate::menu::{ActiveMenuView, MenuModule, MenuState};
 use crate::observability::{EbpfCollector, EbpfMetricsSnapshot, ObservabilitySnapshot};
 use crate::settings::manager::SettingsManager;
-use crate::settings::ui::{SettingsPanel, SettingsTab};
+use crate::settings::ui::SettingsWindow;
 use crate::settings::Theme;
 use crate::settings::{DvrSettings, ResourceTableSort, SortDirection};
 use crate::theme::{sync_component_theme, ThemeColors, ThemeExt};
@@ -83,6 +83,10 @@ use crate::ui::{
 
 /// Height of the custom title bar shared by the renderer and the window setup.
 pub const TITLEBAR_HEIGHT: Pixels = px(44.0);
+/// Width of the sidebar icon rail when collapsed. Kept wide enough on macOS to
+/// hold the sidebar toggle beside the traffic lights without moving it into
+/// the content tab strip.
+pub const COLLAPSED_SIDEBAR_WIDTH: Pixels = px(96.0);
 /// macOS traffic-light inset that vertically centers the 14px native buttons
 /// inside the 44px title bar: (44 - 14) / 2 = 15.
 pub const TRAFFIC_LIGHT_Y: Pixels = px(15.0);
@@ -101,6 +105,9 @@ pub struct KubeSparkApp {
     dashboard_request_id: u64,
     context_generation: u64,
     selected_resource: Option<ResourceItem>,
+    multi_selected: Vec<ResourceKey>,
+    multi_anchor: Option<ResourceKey>,
+    suppress_table_select_event: bool,
     pending_delete: Option<ResourceItem>,
     is_deleting: bool,
     connection_status: ConnectionStatus,
@@ -111,6 +118,7 @@ pub struct KubeSparkApp {
     show_detail: bool,
     settings_manager: Arc<SettingsManager>,
     show_settings: bool,
+    toolbar_visible: bool,
     available_contexts: Vec<ContextInfo>,
     available_namespaces: Vec<String>,
     current_context: String,
@@ -244,6 +252,7 @@ enum Overlay {
     VncBridge(VncBridgePanel),
     KeyValues(KvEditor),
     ImageUpdate(ImageEditor),
+    About,
 }
 
 impl Overlay {
@@ -265,6 +274,7 @@ impl Overlay {
             Overlay::VncBridge(editor) => Some(editor.id),
             Overlay::KeyValues(editor) => Some(editor.id),
             Overlay::ImageUpdate(editor) => Some(editor.id),
+            Overlay::About => None,
         }
     }
 }
@@ -474,6 +484,10 @@ enum PendingCommand {
         removed: Vec<String>,
     },
     Restart(ResourceItem),
+    BulkDelete {
+        resources: Vec<ResourceItem>,
+        force: bool,
+    },
 }
 
 #[derive(Clone)]
@@ -608,6 +622,23 @@ impl KubeSparkApp {
 
         // Settings determine which kubeconfig and context to use from startup.
         let settings_manager = Arc::new(SettingsManager::new());
+        let startup_dark = !matches!(
+            window.appearance(),
+            WindowAppearance::Light | WindowAppearance::VibrantLight
+        );
+        let startup_prefs = settings_manager.get_settings();
+        if startup_prefs.appearance.follow_system_appearance {
+            let wanted = if startup_dark {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            if startup_prefs.appearance.theme != wanted {
+                let _ = settings_manager.update_settings(|settings| {
+                    settings.appearance.theme = wanted;
+                });
+            }
+        }
         let startup_settings = settings_manager.get_settings();
         let startup_kubeconfig_path = startup_settings.kubernetes.kubeconfig_path.clone();
         let startup_context = startup_settings.kubernetes.context.clone();
@@ -712,7 +743,11 @@ impl KubeSparkApp {
                         app.start_dvr(cx);
                         app.spawn_auth_refresh(cx);
                         app.start_kubeconfig_watcher(cx);
-                        app.sync_active_tab_title();
+                        if matches!(app.active_view, ActiveView::Dashboard) {
+                            app.sync_active_tab_title();
+                        } else {
+                            app.load_active_tab(cx);
+                        }
                         cx.notify();
                     });
                 }
@@ -739,7 +774,7 @@ impl KubeSparkApp {
         let weak_actions = cx.entity().downgrade();
         App::on_action(&mut *cx, move |_: &crate::ToggleSettings, cx| {
             let _ = weak_actions.update(cx, |app, cx| {
-                app.toggle_settings();
+                app.toggle_settings(cx);
                 cx.notify();
             });
         });
@@ -976,11 +1011,70 @@ impl KubeSparkApp {
         App::on_action(&mut *cx, |_: &crate::ReportIssue, cx| {
             cx.open_url(crate::menu::ISSUES_URL);
         });
+        let weak_about = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::About, cx| {
+            let _ = weak_about.update(cx, |app, cx| {
+                app.overlay = Overlay::About;
+                cx.notify();
+            });
+        });
+        App::on_action(&mut *cx, |_: &crate::HideKubeSpark, cx| {
+            cx.hide();
+        });
+        App::on_action(&mut *cx, |_: &crate::HideOtherApps, cx| {
+            cx.hide_other_apps();
+        });
+        App::on_action(&mut *cx, |_: &crate::ShowAllApps, cx| {
+            cx.unhide_other_apps();
+            cx.activate(true);
+        });
+        App::on_action(&mut *cx, |_: &crate::MinimizeWindow, cx| {
+            if let Some(handle) = cx.active_window() {
+                let _ = cx.update_window(handle, |_, window, _| window.minimize_window());
+            }
+        });
+        App::on_action(&mut *cx, |_: &crate::ZoomWindow, cx| {
+            if let Some(handle) = cx.active_window() {
+                let _ = cx.update_window(handle, |_, window, _| window.zoom_window());
+            }
+        });
+        App::on_action(&mut *cx, |_: &crate::BringAllToFront, cx| {
+            cx.activate(true);
+        });
+        App::on_action(&mut *cx, |_: &crate::EnterFullScreen, cx| {
+            if let Some(handle) = cx.active_window() {
+                let _ = cx.update_window(handle, |_, window, _| window.toggle_fullscreen());
+            }
+        });
+        let weak_inspector = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleInspector, cx| {
+            let _ = weak_inspector.update(cx, |app, cx| {
+                app.toggle_inspector(cx);
+            });
+        });
+        let weak_toolbar = cx.entity().downgrade();
+        App::on_action(&mut *cx, move |_: &crate::ToggleToolbar, cx| {
+            let _ = weak_toolbar.update(cx, |app, cx| {
+                app.toggle_toolbar(cx);
+            });
+        });
+        let weak_resource_cmd = cx.entity().downgrade();
+        App::on_action(
+            &mut *cx,
+            move |action: &crate::menu::RunResourceCommand, cx| {
+                let command = action.command;
+                let _ = weak_resource_cmd.update(cx, |app, cx| {
+                    app.run_resource_command(command, cx);
+                });
+            },
+        );
 
         // 6. Return Initial State
-        let initial_appearance = settings_manager.get_settings().appearance;
+        let startup_settings = settings_manager.get_settings();
+        let initial_appearance = startup_settings.appearance;
         sync_component_theme(initial_appearance.theme, &mut *cx);
         let is_sidebar_collapsed = initial_appearance.sidebar_collapsed;
+        let initial_toolbar_visible = startup_settings.window.toolbar_visible;
         let initial_sidebar_width = px(initial_appearance.sidebar_width.clamp(160.0, 420.0));
         let resizable_state = cx.new(|_| ResizableState::default());
         // Track live drags so the title bar column stays aligned with the
@@ -994,6 +1088,33 @@ impl KubeSparkApp {
                 }
             }
             cx.notify();
+        });
+        let appearance_subscription = cx.observe_window_appearance(window, |this, window, cx| {
+            this.sync_system_appearance(window, cx);
+            cx.notify();
+        });
+        let bounds_subscription = cx.observe_window_bounds(window, |this, window, _cx| {
+            if !this
+                .settings_manager
+                .get_settings()
+                .window
+                .remember_window_state
+            {
+                return;
+            }
+            let bounds = window.bounds();
+            let x = bounds.origin.x / px(1.0);
+            let y = bounds.origin.y / px(1.0);
+            let width = bounds.size.width / px(1.0);
+            let height = bounds.size.height / px(1.0);
+            if width >= 800.0 && height >= 600.0 {
+                let _ = this.settings_manager.update_settings(|settings| {
+                    settings.window.last_window_x = Some(x);
+                    settings.window.last_window_y = Some(y);
+                    settings.window.last_window_width = Some(width);
+                    settings.window.last_window_height = Some(height);
+                });
+            }
         });
         let filter = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Filter by name, namespace or status")
@@ -1183,8 +1304,13 @@ impl KubeSparkApp {
             let weak = weak_table_actions.clone();
             Rc::new(move |resource, _window, cx| {
                 let _ = weak.update(cx, |this, cx| {
-                    this.inspect_resource(resource.clone(), cx);
-                    this.request_delete(resource);
+                    let targets = this.selected_resources(&resource);
+                    if targets.len() > 1 {
+                        this.confirm_bulk_delete(targets, false, cx);
+                    } else {
+                        this.inspect_resource(resource.clone(), cx);
+                        this.request_delete(resource);
+                    }
                     cx.notify();
                 });
             })
@@ -1210,9 +1336,14 @@ impl KubeSparkApp {
             let weak = cx.entity().downgrade();
             Rc::new(move |resource, _window, cx| {
                 let _ = weak.update(cx, |this, cx| {
-                    this.inspect_resource(resource.clone(), cx);
-                    this.request_delete(resource);
-                    this.pending_force_delete = true;
+                    let targets = this.selected_resources(&resource);
+                    if targets.len() > 1 {
+                        this.confirm_bulk_delete(targets, true, cx);
+                    } else {
+                        this.inspect_resource(resource.clone(), cx);
+                        this.request_delete(resource);
+                        this.pending_force_delete = true;
+                    }
                     cx.notify();
                 });
             })
@@ -1221,7 +1352,12 @@ impl KubeSparkApp {
             let weak = cx.entity().downgrade();
             Rc::new(move |resource, _window, cx| {
                 let _ = weak.update(cx, |this, cx| {
-                    this.copy_clean_yaml(resource, cx);
+                    let targets = this.selected_resources(&resource);
+                    if targets.len() > 1 {
+                        this.copy_bulk_yaml(targets, cx);
+                    } else {
+                        this.copy_clean_yaml(resource, cx);
+                    }
                 });
             })
         };
@@ -1229,8 +1365,21 @@ impl KubeSparkApp {
             let weak = cx.entity().downgrade();
             Rc::new(move |resource, _window, cx| {
                 let _ = weak.update(cx, |this, cx| {
-                    let command = kubectl::kubectl_resource(&resource);
-                    this.copy_text(command, "kubectl command", cx);
+                    let targets = this.selected_resources(&resource);
+                    if targets.len() > 1 {
+                        this.copy_bulk_kubectl(targets, cx);
+                    } else {
+                        let command = kubectl::kubectl_resource(&resource);
+                        this.copy_text(command, "kubectl command", cx);
+                    }
+                });
+            })
+        };
+        let on_modifier_select: Rc<dyn Fn(ResourceKey, bool, bool, &mut App)> = {
+            let weak = cx.entity().downgrade();
+            Rc::new(move |key, secondary, shift, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.handle_modifier_selection(key, secondary, shift, cx);
                 });
             })
         };
@@ -1244,6 +1393,7 @@ impl KubeSparkApp {
             on_copy_kubectl,
             on_admin,
             on_cost,
+            on_modifier_select,
         };
         let table_settings = settings_manager.get_settings().resources_table;
         let sort_settings = settings_manager.clone();
@@ -1277,6 +1427,7 @@ impl KubeSparkApp {
                 .sortable(true)
                 .col_resizable(true)
                 .col_movable(true)
+                .select_on_modifier_click(false)
                 .loop_selection(false)
         });
         let table_weak = resource_table.downgrade();
@@ -1288,23 +1439,61 @@ impl KubeSparkApp {
                 this.handle_resource_table_event(event, cx);
             });
 
+        let restore_glass = GlassStyle::new(
+            initial_appearance.glassomorphism_enabled,
+            initial_appearance.blur_intensity,
+            initial_appearance.glass_opacity,
+        );
         let mut tabs = Tabs::new();
-        tabs.add(
-            "Cluster Overview",
-            TabState {
+        let persisted_tabs = startup_settings.ui.workspace_tabs.clone();
+        let persisted_active = startup_settings.ui.active_tab;
+        let mut restored_active_id = None;
+        for (index, persisted) in persisted_tabs.iter().enumerate() {
+            if let Some(state) = Self::restore_persisted_tab(persisted, restore_glass) {
+                let title = Self::tab_title_for_view(&state.view);
+                let id = tabs.add(title, state);
+                if index == persisted_active {
+                    restored_active_id = Some(id);
+                }
+            }
+        }
+        if tabs.is_empty() {
+            tabs.add(
+                "Cluster Overview",
+                TabState {
+                    view: ActiveView::Dashboard,
+                    selected_namespace: None,
+                    selected_resource: None,
+                    show_detail: false,
+                    inspector_tab: InspectorTab::Summary,
+                },
+            );
+        } else if let Some(id) = restored_active_id {
+            tabs.activate(id);
+        }
+        let restored_state = tabs
+            .active_entry()
+            .map(|entry| entry.state.clone())
+            .unwrap_or_else(|| TabState {
                 view: ActiveView::Dashboard,
                 selected_namespace: None,
                 selected_resource: None,
                 show_detail: false,
                 inspector_tab: InspectorTab::Summary,
-            },
-        );
+            });
+        let initial_view = restored_state.view.clone();
+        let initial_namespace = restored_state.selected_namespace.clone();
+        let initial_resource = restored_state.selected_resource.clone();
+        let initial_show_detail =
+            restored_state.show_detail && restored_state.selected_resource.is_some();
+        let initial_inspector_tab = restored_state.inspector_tab;
+        let initial_pending_focus = initial_resource.clone();
 
         Self {
             kube_client,
             settings_manager,
-            active_view: ActiveView::Dashboard,
-            selected_namespace: None,
+            active_view: initial_view,
+            selected_namespace: initial_namespace,
             resources: Vec::new(),
             overview: None,
             is_loading: false,
@@ -1312,7 +1501,10 @@ impl KubeSparkApp {
             request_id: 0,
             dashboard_request_id: 0,
             context_generation: 0,
-            selected_resource: None,
+            selected_resource: initial_resource,
+            multi_selected: Vec::new(),
+            multi_anchor: None,
+            suppress_table_select_event: false,
             pending_delete: None,
             is_deleting: false,
             connection_status: ConnectionStatus::Connecting,
@@ -1320,13 +1512,14 @@ impl KubeSparkApp {
             resizable_state,
             is_sidebar_collapsed,
             detail_width: px(400.0),
-            show_detail: false,
+            show_detail: initial_show_detail,
             show_settings: false,
+            toolbar_visible: initial_toolbar_visible,
             available_contexts: Vec::new(),
             available_namespaces: Vec::new(),
             current_context: "Loading...".to_string(),
             show_context_menu: false,
-            inspector_tab: InspectorTab::Summary,
+            inspector_tab: initial_inspector_tab,
             last_error: None,
             watch_streams: Vec::new(),
             log_follow_handles: Vec::new(),
@@ -1351,6 +1544,8 @@ impl KubeSparkApp {
             pending_filter_clear: false,
             _subscriptions: vec![
                 resizable_subscription,
+                appearance_subscription,
+                bounds_subscription,
                 filter_subscription,
                 manifest_subscription,
                 scale_subscription,
@@ -1422,7 +1617,7 @@ impl KubeSparkApp {
             split_request: 0,
             nav_history: NavHistory::default(),
             resource_cache: Vec::new(),
-            pending_focus: None,
+            pending_focus: initial_pending_focus,
             notice: None,
             last_menu_state: None,
             pending_force_delete: false,
@@ -1463,8 +1658,169 @@ impl KubeSparkApp {
         info!("Application cleanup complete, quitting...");
     }
 
-    pub fn toggle_settings(&mut self) {
-        self.show_settings = !self.show_settings;
+    /// Open the dedicated Settings window, or bring it to the front when it
+    /// is already open.
+    pub fn toggle_settings(&mut self, cx: &mut Context<Self>) {
+        if let Some(handle) = cx
+            .windows()
+            .into_iter()
+            .find(|handle| handle.root_entity_type_name().contains("SettingsWindow"))
+        {
+            let _ = handle.update(cx, |_, window, _| window.activate_window());
+            return;
+        }
+        let manager = self.settings_manager.clone();
+        let weak_main = cx.entity().downgrade();
+        let mut options = WindowOptions::default();
+        options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(620.0), px(680.0)),
+            cx,
+        )));
+        options.window_min_size = Some(size(px(520.0), px(480.0)));
+        options.window_background = WindowBackgroundAppearance::Opaque;
+        gpui::open_window(options, &mut *cx, move |_window, cx| {
+            let manager = manager.clone();
+            let weak = weak_main.clone();
+            cx.new(|cx| SettingsWindow::new(manager, weak, cx))
+        })
+        .detach_and_log_err(cx);
+    }
+
+    pub fn toggle_inspector(&mut self, cx: &mut Context<Self>) {
+        self.show_detail = !self.show_detail;
+        self.save_active_tab_state();
+        cx.notify();
+    }
+
+    pub fn toggle_toolbar(&mut self, cx: &mut Context<Self>) {
+        self.toolbar_visible = !self.toolbar_visible;
+        let visible = self.toolbar_visible;
+        let _ = self.settings_manager.update_settings(|settings| {
+            settings.window.toolbar_visible = visible;
+        });
+        cx.notify();
+    }
+
+    fn sync_system_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = self.settings_manager.get_settings();
+        if !settings.appearance.follow_system_appearance {
+            return;
+        }
+        let dark = !matches!(
+            window.appearance(),
+            WindowAppearance::Light | WindowAppearance::VibrantLight
+        );
+        let wanted = if dark { Theme::Dark } else { Theme::Light };
+        if settings.appearance.theme != wanted {
+            let _ = self.settings_manager.update_settings(|settings| {
+                if settings.appearance.follow_system_appearance {
+                    settings.appearance.theme = wanted;
+                }
+            });
+            self.apply_theme(wanted, cx);
+        }
+    }
+
+    /// Called by the standalone Settings window whenever a preference changes.
+    pub fn apply_settings_from_settings_window(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sync_system_appearance(window, cx);
+        let settings = self.settings_manager.get_settings();
+        let theme = settings.appearance.resolved_theme(!matches!(
+            window.appearance(),
+            WindowAppearance::Light | WindowAppearance::VibrantLight
+        ));
+        self.apply_theme(theme, cx);
+        self.sync_resource_table(cx);
+        self.ensure_background_gpu_watcher(cx);
+        let dvr_settings = settings.dvr;
+        if self.dvr_config.as_ref() != Some(&dvr_settings)
+            && (self.dvr.is_some() || dvr_settings.enabled)
+        {
+            if !matches!(self.connection_status, ConnectionStatus::Connected) {
+                self.dvr_config = Some(dvr_settings);
+            } else {
+                self.start_dvr(cx);
+            }
+        }
+        if self.finops_enabled {
+            self.sync_resource_table(cx);
+            self.start_finops_watcher(cx);
+        }
+        cx.notify();
+    }
+
+    fn run_resource_command(
+        &mut self,
+        command: crate::menu::ResourceCommand,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::menu::ResourceCommand as Cmd;
+        let Some(resource) = self
+            .selected_resource
+            .clone()
+            .or_else(|| self.pending_focus.clone())
+        else {
+            return;
+        };
+        let targets = self.selected_resources(&resource);
+        let bulk = targets.len() > 1;
+        self.begin_menu_command();
+        match command {
+            Cmd::Inspect => self.inspect_resource(resource, cx),
+            Cmd::ViewLogs => {
+                let namespace = resource.namespace.clone().unwrap_or_default();
+                self.inspect_resource(resource.clone(), cx);
+                self.open_pod_logs(resource.name.clone(), namespace, cx);
+            }
+            Cmd::Restart => self.restart_resource(resource, cx),
+            Cmd::Exec => self.handle_admin_action(AdminAction::Exec, resource, cx),
+            Cmd::PortForward => self.handle_admin_action(AdminAction::PortForward, resource, cx),
+            Cmd::Scale => self.handle_admin_action(AdminAction::Scale, resource, cx),
+            Cmd::RolloutUndo => self.handle_admin_action(AdminAction::RolloutUndo, resource, cx),
+            Cmd::Cordon => self.handle_admin_action(AdminAction::Cordon, resource, cx),
+            Cmd::Drain => self.handle_admin_action(AdminAction::Drain, resource, cx),
+            Cmd::EditYaml => self.handle_admin_action(AdminAction::EditYaml, resource, cx),
+            Cmd::EditKeys => self.handle_admin_action(AdminAction::EditKeys, resource, cx),
+            Cmd::UpdateImage => self.handle_admin_action(AdminAction::UpdateImage, resource, cx),
+            Cmd::CopyYaml => {
+                if bulk {
+                    self.copy_bulk_yaml(targets, cx);
+                } else {
+                    self.copy_clean_yaml(resource, cx);
+                }
+            }
+            Cmd::CopyKubectl => {
+                if bulk {
+                    self.copy_bulk_kubectl(targets, cx);
+                } else {
+                    let command = kubectl::kubectl_resource(&resource);
+                    self.copy_text(command, "kubectl command", cx);
+                }
+            }
+            Cmd::Delete => {
+                if bulk {
+                    self.confirm_bulk_delete(targets, false, cx);
+                } else {
+                    self.inspect_resource(resource.clone(), cx);
+                    self.request_delete(resource);
+                }
+            }
+            Cmd::ForceDelete => {
+                if bulk {
+                    self.confirm_bulk_delete(targets, true, cx);
+                } else {
+                    self.inspect_resource(resource.clone(), cx);
+                    self.request_delete(resource);
+                    self.pending_force_delete = true;
+                }
+            }
+        }
+        cx.notify();
     }
 
     pub fn toggle_context_menu(&mut self) {
@@ -1672,6 +2028,8 @@ impl KubeSparkApp {
         self.pending_force_delete = false;
         self.active_view = ActiveView::Resources(kind.clone());
         self.selected_resource = None;
+        self.multi_selected.clear();
+        self.multi_anchor = None;
         self.show_detail = false;
         self.stop_watchers();
         let is_gpu_table = matches!(kind, ResourceKind::Node | ResourceKind::Pod);
@@ -1972,6 +2330,8 @@ impl KubeSparkApp {
     pub fn close_detail(&mut self, cx: &mut Context<Self>) {
         self.show_detail = false;
         self.selected_resource = None;
+        self.multi_selected.clear();
+        self.multi_anchor = None;
         self.pending_delete = None;
         self.pending_force_delete = false;
         self.is_deleting = false;
@@ -1985,6 +2345,7 @@ impl KubeSparkApp {
                 state.clear_selection(cx);
             }
         });
+        self.save_active_tab_state();
     }
 
     fn toggle_cost_lens(&mut self, cx: &mut Context<Self>) {
@@ -2465,7 +2826,7 @@ impl KubeSparkApp {
     fn open_pricing_config(&mut self, cx: &mut Context<Self>) {
         self.finops_show_drawer = false;
         self.finops_breakdown = None;
-        self.show_settings = true;
+        self.toggle_settings(cx);
         cx.notify();
     }
 
@@ -3456,6 +3817,174 @@ impl KubeSparkApp {
         ResourceRowMetrics { show, pods, nodes }
     }
 
+    fn sync_multi_selection(&mut self, cx: &mut Context<Self>) {
+        let keys = self.multi_selected.clone();
+        self.resource_table.update(cx, |state, cx| {
+            state.delegate_mut().set_selected_keys(keys);
+            cx.notify();
+        });
+    }
+
+    fn find_resource_by_key(&self, key: &ResourceKey) -> Option<ResourceItem> {
+        self.resources
+            .iter()
+            .chain(self.resource_cache.iter())
+            .find(|resource| ResourceKey::from_resource(resource) == *key)
+            .cloned()
+    }
+
+    fn handle_modifier_selection(
+        &mut self,
+        key: ResourceKey,
+        secondary: bool,
+        shift: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let visible_keys = self.resource_table.read(cx).delegate().resource_keys();
+        if shift {
+            if let Some(anchor) = self.multi_anchor.clone() {
+                let a = visible_keys.iter().position(|k| k == &anchor);
+                let b = visible_keys.iter().position(|k| k == &key);
+                if let (Some(a), Some(b)) = (a, b) {
+                    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+                    self.multi_selected = visible_keys[lo..=hi].to_vec();
+                } else {
+                    self.multi_selected = vec![key.clone()];
+                    self.multi_anchor = Some(key.clone());
+                }
+            } else {
+                self.multi_selected = vec![key.clone()];
+                self.multi_anchor = Some(key.clone());
+            }
+        } else if secondary {
+            if let Some(index) = self.multi_selected.iter().position(|entry| entry == &key) {
+                self.multi_selected.remove(index);
+            } else {
+                self.multi_selected.push(key.clone());
+            }
+            if self.multi_selected.is_empty() {
+                self.multi_anchor = None;
+            } else {
+                self.multi_anchor = Some(key.clone());
+            }
+        } else {
+            self.multi_selected = vec![key.clone()];
+            self.multi_anchor = Some(key.clone());
+        }
+
+        if self.multi_selected.is_empty() {
+            self.close_detail(cx);
+            self.sync_multi_selection(cx);
+            return;
+        }
+        if !self.multi_selected.iter().any(|entry| entry == &key) {
+            if let Some(first) = self.multi_selected.first().cloned() {
+                if let Some(resource) = self.find_resource_by_key(&first) {
+                    self.inspect_resource(resource, cx);
+                }
+            }
+        } else if let Some(resource) = self.find_resource_by_key(&key) {
+            self.inspect_resource(resource, cx);
+        }
+        self.sync_multi_selection(cx);
+        self.save_active_tab_state();
+        cx.notify();
+    }
+
+    fn selected_resources(&self, primary: &ResourceItem) -> Vec<ResourceItem> {
+        let primary_key = ResourceKey::from_resource(primary);
+        if self.multi_selected.len() > 1 && self.multi_selected.contains(&primary_key) {
+            let mut out: Vec<ResourceItem> = self
+                .multi_selected
+                .iter()
+                .filter_map(|key| self.find_resource_by_key(key))
+                .collect();
+            if out.is_empty() {
+                out.push(primary.clone());
+            }
+            out
+        } else {
+            vec![primary.clone()]
+        }
+    }
+
+    fn next_resource_after_keys(
+        &self,
+        keys: &[ResourceKey],
+        cx: &Context<Self>,
+    ) -> Option<ResourceItem> {
+        let table = self.resource_table.read(cx);
+        let delegate = table.delegate();
+        let count = delegate.visible_row_count();
+        let mut last_index: Option<usize> = None;
+        for i in 0..count {
+            if let Some(row) = delegate.row(i) {
+                if keys.contains(&ResourceKey::from_resource(row)) {
+                    last_index = Some(i);
+                }
+            }
+        }
+        let start = last_index.unwrap_or(0);
+        for offset in 1..=count {
+            let i = (start + offset) % count.max(1);
+            if let Some(row) = delegate.row(i) {
+                if !keys.contains(&ResourceKey::from_resource(row)) {
+                    return Some(row.clone());
+                }
+            }
+        }
+        None
+    }
+
+    fn copy_bulk_yaml(&mut self, resources: Vec<ResourceItem>, cx: &mut Context<Self>) {
+        let mut docs = Vec::new();
+        for resource in resources {
+            match clean_resource_yaml(&resource) {
+                Ok(yaml) => docs.push(yaml.trim_end().to_string()),
+                Err(error) => {
+                    self.last_error = Some(format!("Could not render YAML: {error}"));
+                    cx.notify();
+                    return;
+                }
+            }
+        }
+        self.copy_text(docs.join("\n---\n"), "clean YAML", cx);
+    }
+
+    fn copy_bulk_kubectl(&mut self, resources: Vec<ResourceItem>, cx: &mut Context<Self>) {
+        let commands: Vec<String> = resources.iter().map(kubectl::kubectl_resource).collect();
+        self.copy_text(commands.join("\n"), "kubectl commands", cx);
+    }
+
+    fn confirm_bulk_delete(
+        &mut self,
+        resources: Vec<ResourceItem>,
+        force: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let count = resources.len();
+        let message = format!(
+            "Delete {count} selected resources? {}This cannot be undone.",
+            if force {
+                "Grace period 0 will be used. "
+            } else {
+                ""
+            }
+        );
+        let confirm_label = if force {
+            format!("Force Delete {count}")
+        } else {
+            format!("Delete {count}")
+        };
+        self.open_command_confirm(
+            format!("Delete {count} Resources"),
+            message,
+            confirm_label,
+            PendingCommand::BulkDelete { resources, force },
+            cx,
+        );
+    }
+
     fn inspect_resource(&mut self, resource: ResourceItem, cx: &mut Context<Self>) {
         let key = ResourceKey::from_resource(&resource);
         self.selected_resource = Some(resource);
@@ -3463,6 +3992,7 @@ impl KubeSparkApp {
         self.pending_force_delete = false;
         self.is_deleting = false;
         self.show_detail = true;
+        self.suppress_table_select_event = true;
         self.resource_table.update(cx, |state, cx| {
             let desired = state.delegate().row_index_by_key(&key);
             state.delegate_mut().set_selected_key(Some(key));
@@ -3472,6 +4002,7 @@ impl KubeSparkApp {
                 }
             }
         });
+        self.suppress_table_select_event = false;
         if self.inspector_tab == InspectorTab::NetworkFlows {
             if let Some(resource) = self.selected_resource.clone() {
                 if resource.kind == ResourceKind::Pod
@@ -3486,6 +4017,7 @@ impl KubeSparkApp {
             }
         }
         self.sync_active_tab_title();
+        self.save_active_tab_state();
         cx.notify();
     }
 
@@ -3557,8 +4089,11 @@ impl KubeSparkApp {
             let span = (newest - oldest).max(1) as f32;
             ((target - oldest) as f32 / span).clamp(0.0, 1.0)
         });
+        let multi_keys = self.multi_selected.clone();
+        self.suppress_table_select_event = true;
         self.resource_table.update(cx, |state, cx| {
             state.delegate_mut().set_selected_key(selected_key.clone());
+            state.delegate_mut().set_selected_keys(multi_keys);
             state.delegate_mut().set_gpu_snapshot(gpu_snapshot);
             state.delegate_mut().set_mutation_blocked(mutation_blocked);
             state.delegate_mut().set_replay_playhead(replay_playhead);
@@ -3595,6 +4130,7 @@ impl KubeSparkApp {
             }
             cx.notify();
         });
+        self.suppress_table_select_event = false;
     }
 
     fn update_resource_table_width(&mut self, available: Pixels, cx: &mut Context<Self>) {
@@ -3607,6 +4143,12 @@ impl KubeSparkApp {
     }
 
     fn handle_resource_table_event(&mut self, event: &TableEvent, cx: &mut Context<Self>) {
+        if self.suppress_table_select_event {
+            if matches!(event, TableEvent::SelectRow(_)) {
+                self.suppress_table_select_event = false;
+                return;
+            }
+        }
         match event {
             TableEvent::SelectRow(index) | TableEvent::DoubleClickedRow(index) => {
                 let resource = self.resource_table.read(cx).delegate().row(*index).cloned();
@@ -3615,8 +4157,11 @@ impl KubeSparkApp {
                         ResourceKey::from_resource(selected)
                             == ResourceKey::from_resource(&resource)
                     });
-                    if !(same && self.show_detail) {
+                    if !(same && self.show_detail) || self.multi_selected.len() > 1 {
+                        self.multi_selected = vec![ResourceKey::from_resource(&resource)];
+                        self.multi_anchor = Some(ResourceKey::from_resource(&resource));
                         self.inspect_resource(resource, cx);
+                        self.sync_multi_selection(cx);
                     }
                 }
             }
@@ -6230,6 +6775,8 @@ impl KubeSparkApp {
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let force = self.pending_force_delete;
+        let delete_key = [ResourceKey::from_resource(&resource)];
+        let next_focus = self.next_resource_after_keys(&delete_key, cx);
         let mut cx_async = cx.to_async();
         cx.notify();
 
@@ -6258,6 +6805,7 @@ impl KubeSparkApp {
                                 resource.kind.display_name(),
                                 resource.name
                             ));
+                            app.pending_focus = next_focus;
                             app.close_detail(cx);
                             app.refresh(cx);
                         });
@@ -6919,6 +7467,7 @@ impl KubeSparkApp {
             | Overlay::SerialConsole(_)
             | Overlay::VncBridge(_)
             | Overlay::ImageUpdate(_)
+            | Overlay::About
             | Overlay::None => {}
             Overlay::KeyValues(_) => self.submit_kv_editor(cx),
         }
@@ -7259,6 +7808,18 @@ impl KubeSparkApp {
         dialog.error = None;
         let id = dialog.id;
         let command = dialog.command.clone();
+        let bulk_after_keys = match &command {
+            PendingCommand::BulkDelete { resources, .. } => Some(
+                resources
+                    .iter()
+                    .map(ResourceKey::from_resource)
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        };
+        let bulk_focus_after = bulk_after_keys
+            .as_ref()
+            .and_then(|keys| self.next_resource_after_keys(keys, cx));
         let generation = self.context_generation;
         let client = self.kube_client.clone();
         let mut cx_async = cx.to_async();
@@ -7268,6 +7829,7 @@ impl KubeSparkApp {
             move |this: WeakEntity<KubeSparkApp>, _cx: &mut AsyncApp| async move {
                 let mut success_notice: Option<String> = None;
                 let mut focus_after: Option<ResourceItem> = None;
+                let bulk_delete = matches!(&command, PendingCommand::BulkDelete { .. });
                 let result: Result<(), String> = match command {
                     PendingCommand::Drain(resource) => {
                         match client.drain_node(&resource.name).await {
@@ -7289,6 +7851,33 @@ impl KubeSparkApp {
                     )
                     .await
                     .map(|_| ()),
+                    PendingCommand::BulkDelete { resources, force } => {
+                        let count = resources.len();
+                        let mut failures = Vec::new();
+                        for resource in &resources {
+                            if let Err(error) = client
+                                .delete_resource_with_force(
+                                    resource.kind.clone(),
+                                    &resource.name,
+                                    resource.namespace.as_deref(),
+                                    force,
+                                )
+                                .await
+                            {
+                                failures.push(format!("{}: {error}", resource.name));
+                            }
+                        }
+                        if failures.is_empty() {
+                            success_notice = Some(format!("Deleted {count} resources"));
+                            Ok(())
+                        } else {
+                            Err(format!(
+                                "Failed to delete {} of {count} resources: {}",
+                                failures.len(),
+                                failures.join("; ")
+                            ))
+                        }
+                    }
                     PendingCommand::Restart(resource) => client
                         .restart_workload_with_options(
                             resource.kind.clone(),
@@ -7361,6 +7950,11 @@ impl KubeSparkApp {
                                 app.notice = Some(notice);
                             }
                             app.close_overlay();
+                            if bulk_delete {
+                                app.multi_selected.clear();
+                                app.multi_anchor = None;
+                                focus_after = bulk_focus_after;
+                            }
                             if let Some(resource) = focus_after {
                                 app.pending_focus = Some(resource);
                             }
@@ -7836,7 +8430,7 @@ impl KubeSparkApp {
             PaletteAction::Dashboard => self.open_view_tab(ActiveView::Dashboard, cx),
             PaletteAction::Resource(kind) => self.open_view_tab(ActiveView::Resources(kind), cx),
             PaletteAction::Catalog => self.open_catalog(cx),
-            PaletteAction::Settings => self.show_settings = true,
+            PaletteAction::Settings => self.toggle_settings(cx),
             PaletteAction::Namespace(namespace) => self.select_namespace(namespace, cx),
             PaletteAction::Context(context) => self.switch_context(context, cx),
             PaletteAction::CloudConnect => self.open_cloud_connect(cx),
@@ -7934,6 +8528,145 @@ impl KubeSparkApp {
             && state.selected_resource.as_ref().is_some_and(|selected| {
                 ResourceKey::from_resource(selected) == ResourceKey::from_resource(resource)
             })
+    }
+
+    fn persisted_view_name(view: &ActiveView) -> Option<String> {
+        match view {
+            ActiveView::Dashboard => Some("dashboard".to_string()),
+            ActiveView::Resources(kind) => Some(format!("resource:{kind:?}")),
+            ActiveView::Logs(log) => Some(format!("logs:{}:{}", log.pod_name, log.namespace)),
+            ActiveView::Accelerators => Some("accelerators".to_string()),
+            ActiveView::Inference => Some("inference".to_string()),
+            ActiveView::Training => Some("training".to_string()),
+            ActiveView::Data => Some("data".to_string()),
+            ActiveView::VirtualMachines => Some("virtualmachines".to_string()),
+        }
+    }
+
+    fn parse_persisted_view(view: &str, glass: GlassStyle) -> Option<ActiveView> {
+        if view == "dashboard" {
+            return Some(ActiveView::Dashboard);
+        }
+        if let Some(kind_name) = view.strip_prefix("resource:") {
+            return ResourceKind::all()
+                .into_iter()
+                .find(|kind| format!("{kind:?}") == kind_name)
+                .map(ActiveView::Resources);
+        }
+        if let Some(rest) = view.strip_prefix("logs:") {
+            let (pod, namespace) = rest.split_once(':')?;
+            return Some(ActiveView::Logs(LogView::new(
+                pod.to_string(),
+                namespace.to_string(),
+                glass,
+            )));
+        }
+        match view {
+            "accelerators" => Some(ActiveView::Accelerators),
+            "inference" => Some(ActiveView::Inference),
+            "training" => Some(ActiveView::Training),
+            "data" => Some(ActiveView::Data),
+            "virtualmachines" => Some(ActiveView::VirtualMachines),
+            _ => None,
+        }
+    }
+
+    fn persisted_inspector_tab(tab: InspectorTab) -> &'static str {
+        match tab {
+            InspectorTab::Summary => "summary",
+            InspectorTab::Yaml => "yaml",
+            InspectorTab::Logs => "logs",
+            InspectorTab::Telemetry => "telemetry",
+            InspectorTab::NetworkFlows => "flows",
+        }
+    }
+
+    fn parse_inspector_tab(name: &str) -> InspectorTab {
+        match name {
+            "yaml" => InspectorTab::Yaml,
+            "logs" => InspectorTab::Logs,
+            "telemetry" => InspectorTab::Telemetry,
+            "flows" => InspectorTab::NetworkFlows,
+            _ => InspectorTab::Summary,
+        }
+    }
+
+    fn persisted_tab_from_state(
+        state: &TabState,
+    ) -> Option<crate::settings::PersistedWorkspaceTab> {
+        let view = Self::persisted_view_name(&state.view)?;
+        let (kind, name, namespace) = state
+            .selected_resource
+            .as_ref()
+            .map(|resource| {
+                (
+                    format!("{:?}", resource.kind),
+                    resource.name.clone(),
+                    resource.namespace.clone(),
+                )
+            })
+            .unwrap_or_default();
+        Some(crate::settings::PersistedWorkspaceTab {
+            view,
+            selected_namespace: state.selected_namespace.clone(),
+            selected_resource_kind: kind,
+            selected_resource_name: name,
+            selected_resource_namespace: namespace,
+            show_detail: state.show_detail,
+            inspector_tab: Self::persisted_inspector_tab(state.inspector_tab).to_string(),
+        })
+    }
+
+    fn restore_persisted_tab(
+        persisted: &crate::settings::PersistedWorkspaceTab,
+        glass: GlassStyle,
+    ) -> Option<TabState> {
+        let view = Self::parse_persisted_view(&persisted.view, glass)?;
+        let selected_resource = if !persisted.selected_resource_kind.is_empty()
+            && !persisted.selected_resource_name.is_empty()
+        {
+            let kind = ResourceKind::all()
+                .into_iter()
+                .find(|kind| format!("{kind:?}") == persisted.selected_resource_kind)?;
+            Some(ResourceItem {
+                kind,
+                name: persisted.selected_resource_name.clone(),
+                namespace: persisted.selected_resource_namespace.clone(),
+                status: String::new(),
+                age: String::new(),
+                restart_count: None,
+                node_name: None,
+                pod_ip: None,
+                metadata: serde_json::Value::Null,
+            })
+        } else {
+            None
+        };
+        Some(TabState {
+            view,
+            selected_namespace: persisted.selected_namespace.clone(),
+            selected_resource,
+            show_detail: persisted.show_detail,
+            inspector_tab: Self::parse_inspector_tab(&persisted.inspector_tab),
+        })
+    }
+
+    fn persist_ui_session(&self) {
+        let active_id = self.tabs.active_id();
+        let mut persisted_tabs = Vec::new();
+        let mut active_index = 0;
+        for (index, entry) in self.tabs.entries().iter().enumerate() {
+            if Some(entry.id) == active_id {
+                active_index = index;
+            }
+            if let Some(tab) = Self::persisted_tab_from_state(&entry.state) {
+                persisted_tabs.push(tab);
+            }
+        }
+        let _ = self.settings_manager.update_settings(|settings| {
+            settings.ui.workspace_tabs = persisted_tabs;
+            settings.ui.active_tab = active_index;
+        });
     }
 
     fn tab_title_for_view(view: &ActiveView) -> String {
@@ -8076,6 +8809,7 @@ impl KubeSparkApp {
             entry.title = title;
             entry.state = state;
         }
+        self.persist_ui_session();
     }
 
     fn new_tab(&mut self, cx: &mut Context<Self>) {
@@ -8166,6 +8900,7 @@ impl KubeSparkApp {
                 self.select_extension_view(view, cx);
             }
         }
+        self.persist_ui_session();
         cx.notify();
     }
 
@@ -9086,6 +9821,69 @@ impl KubeSparkApp {
     fn render_overlay(&self, colors: &ThemeColors, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.overlay {
             Overlay::None => None,
+            Overlay::About => {
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(colors.text_primary)
+                            .child(format!("KubeSpark {}", env!("CARGO_PKG_VERSION"))),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child("A focused native Kubernetes desktop client with local Incident DVR, FinOps Cost Lens, GPU/AI and platform workflows. No agents in your cluster."),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("Built with Rust and GPUI. Open source under the MIT License."),
+                    );
+                let footer = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child("anuragambuj.github.io/kubespark"),
+                    )
+                    .child(ui_button_with_icon(
+                        "about-close",
+                        icons::CLOSE,
+                        "Close",
+                        ButtonVariant::Primary,
+                        colors,
+                        cx.listener(|this, _, _, cx| {
+                            this.close_overlay();
+                            cx.notify();
+                        }),
+                    ));
+                Some(self.modal_shell(
+                    icons::INFO,
+                    "About KubeSpark".to_string(),
+                    "Native Kubernetes workspace".to_string(),
+                    400.0,
+                    None,
+                    colors,
+                    None,
+                    body.into_any_element(),
+                    footer,
+                    cx.listener(|this, _, _, cx| {
+                        this.close_overlay();
+                        cx.notify();
+                    }),
+                ))
+            }
             Overlay::Manifest(editor) => {
                 let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" {
@@ -11462,7 +12260,10 @@ impl KubeSparkApp {
                     state.focus(window, cx);
                 });
             }
-            Overlay::RankLogs(_) | Overlay::SerialConsole(_) | Overlay::VncBridge(_) => {}
+            Overlay::RankLogs(_)
+            | Overlay::SerialConsole(_)
+            | Overlay::VncBridge(_)
+            | Overlay::About => {}
             Overlay::None => {}
         }
     }
@@ -11592,6 +12393,18 @@ impl KubeSparkApp {
             training_available: self.module_available(MenuModule::Training),
             data_available: self.module_available(MenuModule::Data),
             virtual_machines_available: self.module_available(MenuModule::VirtualMachines),
+            has_selection: self.selected_resource.is_some() || !self.multi_selected.is_empty(),
+            selection_count: self
+                .selected_resource
+                .iter()
+                .count()
+                .max(self.multi_selected.len()),
+            selected_kind: self
+                .selected_resource
+                .as_ref()
+                .map(|resource| resource.kind.clone()),
+            inspector_visible: self.show_detail,
+            toolbar_visible: self.toolbar_visible,
         }
     }
 
@@ -11649,7 +12462,7 @@ impl KubeSparkApp {
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let is_macos = cfg!(target_os = "macos");
-        let theme_name = self
+        let _theme_name = self
             .settings_manager
             .get_settings()
             .appearance
@@ -11739,9 +12552,6 @@ impl KubeSparkApp {
                                     .gap_2()
                                     .flex_1()
                                     .min_w_0()
-                                    .when(is_macos && collapsed, |el| {
-                                        el.child(Self::sidebar_toggle_button(cx, colors))
-                                    })
                                     .when(!is_macos, |el| {
                                         el.child(Self::app_menu_button(cx, colors))
                                     })
@@ -11752,6 +12562,7 @@ impl KubeSparkApp {
                                     .flex()
                                     .items_center()
                                     .gap_1p5()
+                                    .when(!self.toolbar_visible, |el| el.hidden())
                                     .child({
                                         let enabled = self.finops_enabled;
                                         let hover_bg = colors.bg_element_hover;
@@ -11985,7 +12796,7 @@ impl KubeSparkApp {
                                     )
                                     .child(
                                         div()
-                                            .id("theme-cycle-button")
+                                            .id("inspector-toggle-button")
                                             .w(px(28.0))
                                             .h(px(28.0))
                                             .flex()
@@ -11993,58 +12804,34 @@ impl KubeSparkApp {
                                             .justify_center()
                                             .rounded_md()
                                             .cursor(CursorStyle::PointingHand)
+                                            .when(self.show_detail, |el| {
+                                                el.bg(colors.accent_subtle).text_color(colors.accent)
+                                            })
+                                            .when(!self.show_detail, |el| el.text_color(colors.text_secondary))
                                             .hover({
-                                                let cloned = colors.clone();
-                                                move |style| style.bg(cloned.bg_element_hover)
+                                                let hover_bg = colors.bg_element_hover;
+                                                move |style| style.bg(hover_bg)
                                             })
                                             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                                                 window.prevent_default();
                                                 cx.stop_propagation();
                                             })
                                             .on_click(cx.listener(|this, _, _, cx| {
-                                                this.cycle_theme(cx);
+                                                this.toggle_inspector(cx);
                                             }))
                                             .tooltip_content(
-                                                format!("Theme: {}", theme_name),
-                                                "Cycle through available appearance themes",
+                                                "Inspector",
+                                                "Show or hide the inspector",
                                                 colors,
                                             )
                                             .child(icons::icon(
-                                                icons::THEME,
-                                                14.0,
-                                                colors.text_secondary,
-                                            )),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("settings-button")
-                                            .w(px(28.0))
-                                            .h(px(28.0))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .rounded_md()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .hover({
-                                                let cloned = colors.clone();
-                                                move |style| style.bg(cloned.bg_element_hover)
-                                            })
-                                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                                                window.prevent_default();
-                                                cx.stop_propagation();
-                                            })
-                                            .on_click(cx.listener(|this, _, _, _| {
-                                                this.toggle_settings();
-                                            }))
-                                            .tooltip_content(
-                                                "Settings",
-                                                "Open appearance, behavior and telemetry settings",
-                                                colors,
-                                            )
-                                            .child(icons::icon(
-                                                icons::SETTINGS,
+                                                icons::INFO,
                                                 15.0,
-                                                colors.text_secondary,
+                                                if self.show_detail {
+                                                    colors.accent
+                                                } else {
+                                                    colors.text_secondary
+                                                },
                                             )),
                                     ),
                             ),
@@ -12968,7 +13755,7 @@ impl Render for KubeSparkApp {
         );
 
         let live_sidebar_width = if self.is_sidebar_collapsed {
-            px(52.0)
+            COLLAPSED_SIDEBAR_WIDTH
         } else {
             self.resizable_state
                 .read(cx)
@@ -12978,59 +13765,6 @@ impl Render for KubeSparkApp {
                 .filter(|width| *width >= px(120.0))
                 .unwrap_or(self.sidebar_width)
         };
-
-        // If settings are shown, render settings panel instead
-        if self.show_settings {
-            return div()
-                .flex()
-                .flex_col()
-                .size_full()
-                .bg(settings.appearance.theme.colors().bg_app)
-                .text_color(settings.appearance.theme.colors().text_primary)
-                .child(self.render_title_bar(
-                    live_sidebar_width,
-                    cx,
-                    &settings.appearance.theme.colors(),
-                ))
-                .child(SettingsPanel::render_panel(
-                    self.settings_manager.clone(),
-                    settings,
-                    SettingsTab::Appearance,
-                    cx.listener(|this, _, _, _| {
-                        this.toggle_settings();
-                    }),
-                    {
-                        let weak = cx.entity().downgrade();
-                        move |_, cx| {
-                            let _ = weak.update(cx, |this, cx| {
-                                let theme = this.settings_manager.get_settings().appearance.theme;
-                                this.apply_theme(theme, cx);
-                                this.sync_resource_table(cx);
-                                this.ensure_background_gpu_watcher(cx);
-                                let dvr_settings = this.settings_manager.get_settings().dvr;
-                                if this.dvr_config.as_ref() != Some(&dvr_settings)
-                                    && (this.dvr.is_some() || dvr_settings.enabled)
-                                {
-                                    if !matches!(
-                                        this.connection_status,
-                                        ConnectionStatus::Connected
-                                    ) {
-                                        this.dvr_config = Some(dvr_settings);
-                                    } else {
-                                        this.start_dvr(cx);
-                                    }
-                                }
-                                if this.finops_enabled {
-                                    this.sync_resource_table(cx);
-                                    this.start_finops_watcher(cx);
-                                }
-                                cx.notify();
-                            });
-                        }
-                    },
-                ))
-                .into_any_element();
-        }
 
         let sidebar_width = live_sidebar_width;
         let detail_width = self.detail_width;
@@ -13068,6 +13802,8 @@ impl Render for KubeSparkApp {
                 };
                 let weak_refresh = weak.clone();
                 let weak_settings = weak.clone();
+                let weak_sidebar_pref = weak.clone();
+                let manager_sidebar = self.settings_manager.clone();
                 Sidebar::new(
                     glass_style,
                     &settings.appearance,
@@ -13078,6 +13814,48 @@ impl Render for KubeSparkApp {
                     self.available_contexts.clone(),
                     settings.kubernetes.pinned_contexts.clone(),
                     settings.kubernetes.pinned_namespaces.clone(),
+                    settings.ui.sidebar_collapsed_groups.clone(),
+                    settings.ui.sidebar_hidden_items.clone(),
+                    settings.ui.sidebar_item_order.clone(),
+                    move |pref: crate::ui::sidebar::SidebarPref, _win, cx| {
+                        let _ = manager_sidebar.update_settings(|settings| match pref.clone() {
+                            crate::ui::sidebar::SidebarPref::ToggleGroup(group) => {
+                                if let Some(index) = settings
+                                    .ui
+                                    .sidebar_collapsed_groups
+                                    .iter()
+                                    .position(|entry| entry == &group)
+                                {
+                                    settings.ui.sidebar_collapsed_groups.remove(index);
+                                } else {
+                                    settings.ui.sidebar_collapsed_groups.push(group);
+                                }
+                            }
+                            crate::ui::sidebar::SidebarPref::ToggleHidden(id) => {
+                                if let Some(index) = settings
+                                    .ui
+                                    .sidebar_hidden_items
+                                    .iter()
+                                    .position(|entry| entry == &id)
+                                {
+                                    settings.ui.sidebar_hidden_items.remove(index);
+                                } else {
+                                    settings.ui.sidebar_hidden_items.push(id);
+                                }
+                            }
+                            crate::ui::sidebar::SidebarPref::ShowAllHidden => {
+                                settings.ui.sidebar_hidden_items.clear();
+                            }
+                            crate::ui::sidebar::SidebarPref::Reorder(ordered) => {
+                                settings
+                                    .ui
+                                    .sidebar_item_order
+                                    .retain(|id| !ordered.iter().any(|entry| entry == id));
+                                settings.ui.sidebar_item_order.extend(ordered);
+                            }
+                        });
+                        let _ = weak_sidebar_pref.update(cx, |_this, cx| cx.notify());
+                    },
                     self.show_context_menu,
                     match self.connection_status {
                         ConnectionStatus::Connected => colors.status_ok,
@@ -13098,7 +13876,7 @@ impl Render for KubeSparkApp {
                     },
                     move |_win, cx| {
                         let _ = weak_settings.update(cx, |this, cx| {
-                            this.toggle_settings();
+                            this.toggle_settings(cx);
                             cx.notify();
                         });
                     },
@@ -13208,10 +13986,15 @@ impl Render for KubeSparkApp {
                 let count_label = {
                     let table = self.resource_table.read(cx);
                     let delegate = table.delegate();
-                    if delegate.has_query() {
+                    let base = if delegate.has_query() {
                         format!("{} of {}", delegate.visible_row_count(), delegate.total())
                     } else {
                         format!("{}", delegate.total())
+                    };
+                    if self.multi_selected.len() > 1 {
+                        format!("{base} · {} selected", self.multi_selected.len())
+                    } else {
+                        base
                     }
                 };
                 ResourceListView::new(
@@ -13469,6 +14252,7 @@ impl Render for KubeSparkApp {
                         } else {
                             this.stop_hubble_flows();
                         }
+                        this.save_active_tab_state();
                         cx.notify();
                     });
                 },
@@ -13677,12 +14461,16 @@ fn visible_namespaces(
 /// When the sidebar is collapsed on macOS the traffic lights cover the zone
 /// entirely, so the rail toggle moves into the content toolbar instead.
 fn titlebar_sidebar_zone(sidebar_width: Pixels, collapsed: bool, is_macos: bool) -> Pixels {
-    let reserved = if is_macos { px(80.0) } else { px(12.0) };
-    if collapsed && is_macos {
-        px(0.0)
+    let reserved = if is_macos {
+        if collapsed {
+            px(56.0)
+        } else {
+            px(80.0)
+        }
     } else {
-        (sidebar_width - reserved).max(px(0.0))
-    }
+        px(12.0)
+    };
+    (sidebar_width - reserved).max(px(0.0))
 }
 
 /// Collapse a modal's message and error into a single status line.
@@ -13918,7 +14706,10 @@ mod tests {
             px(140.0)
         );
         // macOS collapsed: the traffic lights own the leading area.
-        assert_eq!(super::titlebar_sidebar_zone(px(52.0), true, true), px(0.0));
+        assert_eq!(
+            super::titlebar_sidebar_zone(super::COLLAPSED_SIDEBAR_WIDTH, true, true),
+            px(40.0)
+        );
         // Linux/Windows: only the 12px platform inset comes out.
         assert_eq!(
             super::titlebar_sidebar_zone(px(220.0), false, false),
