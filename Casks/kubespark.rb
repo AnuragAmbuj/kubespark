@@ -1,9 +1,9 @@
 cask "kubespark" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.1.1-alpha.1"
-  sha256 arm:   "4159a3c23cf036db0a24f530e8923548b93aa39bb789da404a3b8e6c70f708b1",
-         intel: "5e4a3ce73dd04c5b4f421380502ed5d4d49dd84ed38743f62a3526de3f0cb6cb"
+  version "0.1.2-alpha.1"
+  sha256 arm:   "5719bbb3a3138b1a6ad886809437fdbc2e8138c4e854867cc2d6e3c4189061e7",
+         intel: "46c42887e1a88fad8504b758ad60a41eeca30b72e7ae6d1843b61081d447f41b"
 
   url "https://github.com/AnuragAmbuj/kubespark/releases/download/v#{version}/KubeSpark-#{version}-macos-#{arch}.zip"
   name "KubeSpark"

@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://anuragambuj.github.io/kubespark/">Website &amp; Docs</a> ·
-  <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1">Download v0.1.1-alpha.1</a> ·
+  <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.2-alpha.1">Download v0.1.2-alpha.1</a> ·
   <a href="https://github.com/AnuragAmbuj/homebrew-tap">Homebrew Tap</a>
 </p>
 
@@ -16,7 +16,7 @@
   <img src="assets/screenshots/dashboard.png" alt="KubeSpark cluster overview with health gauges, usage trend and local Incident DVR timeline" width="100%">
 </p>
 
-> **Latest alpha release: [v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1)** &mdash; adds clickable resource references with history, workspace tabs and split panes, a structured log viewer, clean YAML copy/export, plain-English failure banners, quick image and ConfigMap/Secret editing, global fuzzy resource jump, Copy as kubectl, and automatic kubeconfig/auth refresh.
+> **Latest alpha release: [v0.1.2-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.2-alpha.1)** &mdash; adds a custom 75-icon SVG family across the app, title-bar workspace tabs, a visual theme picker with 17 miniature previews, Cilium network and service metrics with Hubble L7 counters, Beyla HTTP and database client metrics, and wrapping tooltips.
 
 ## Highlights
 
@@ -47,7 +47,7 @@ brew install --cask anuragambuj/tap/kubespark
 brew install anuragambuj/tap/kubespark
 ```
 
-Or download [v0.1.1-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1) directly for **macOS** (Apple silicon & Intel) or **Linux** (`x86_64` & `arm64`).
+Or download [v0.1.2-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.2-alpha.1) directly for **macOS** (Apple silicon & Intel) or **Linux** (`x86_64` & `arm64`).
 
 ### Running on macOS (not notarized)
 
@@ -68,7 +68,7 @@ Full guides live at [anuragambuj.github.io/kubespark](https://anuragambuj.github
 - [Feature guide](https://anuragambuj.github.io/kubespark/features.html)
 - [Configuration guide](https://anuragambuj.github.io/kubespark/configuration.html)
 - [Architecture and design](https://anuragambuj.github.io/kubespark/architecture.html)
-- [Releases](https://github.com/AnuragAmbuj/kubespark/releases) · [Latest alpha](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.1-alpha.1) · [Homebrew tap](https://github.com/AnuragAmbuj/homebrew-tap)
+- [Releases](https://github.com/AnuragAmbuj/kubespark/releases) · [Latest alpha](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.2-alpha.1) · [Homebrew tap](https://github.com/AnuragAmbuj/homebrew-tap)
 
 ## License
 
