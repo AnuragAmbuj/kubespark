@@ -2657,7 +2657,7 @@ impl ResourceListView {
                         div().flex_1().child(
                             Input::new(filter)
                                 .id("resource-filter")
-                                .h(px(32.0))
+                                .h(px(28.0))
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)

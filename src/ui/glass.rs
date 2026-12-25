@@ -84,6 +84,7 @@ pub trait GlassExt: Sized {
 }
 
 impl GlassExt for Div {
+    /// Only the navigation layer may use the translucent sidebar material.
     fn glass_sidebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         if !glass_style.enabled {
             return self
@@ -96,37 +97,25 @@ impl GlassExt for Div {
             .border_color(colors.glass_border)
     }
 
-    fn glass_panel(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
-        if !glass_style.enabled {
-            return self.bg(colors.bg_app);
-        }
-        self.bg(colors.glass_bg)
+    /// Content surfaces stay on the solid theme surface (Liquid Glass is for
+    /// navigation and control chrome only).
+    fn glass_panel(self, _glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
+        self.bg(colors.bg_app)
     }
 
-    fn glass_card(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
-        if !glass_style.enabled {
-            return self
-                .bg(colors.bg_panel)
-                .border_1()
-                .border_color(colors.border)
-                .rounded_lg();
-        }
-        self.bg(colors.glass_bg)
+    /// Content cards use an opaque panel surface and a standard border.
+    fn glass_card(self, _glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
+        self.bg(colors.bg_panel)
             .border_1()
-            .border_color(colors.glass_border)
+            .border_color(colors.border)
             .rounded_lg()
     }
 
-    fn glass_titlebar(self, glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
-        if !glass_style.enabled {
-            return self
-                .bg(colors.bg_app)
-                .border_b_1()
-                .border_color(colors.border);
-        }
-        self.bg(colors.glass_bg)
+    /// Toolbar/header surfaces are solid so they never stack glass.
+    fn glass_titlebar(self, _glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
+        self.bg(colors.bg_app)
             .border_b_1()
-            .border_color(colors.glass_border)
+            .border_color(colors.border)
     }
 
     fn glass_pill(self, _glass_style: GlassStyle, tint: gpui::Hsla) -> Self {

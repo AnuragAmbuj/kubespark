@@ -107,6 +107,7 @@ pub struct KubeSparkApp {
     selected_resource: Option<ResourceItem>,
     multi_selected: Vec<ResourceKey>,
     multi_anchor: Option<ResourceKey>,
+    recent_palette_queries: Vec<String>,
     suppress_table_select_event: bool,
     pending_delete: Option<ResourceItem>,
     is_deleting: bool,
@@ -1117,7 +1118,8 @@ impl KubeSparkApp {
             }
         });
         let filter = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Filter by name, namespace or status")
+            InputState::new(window, cx)
+                .placeholder("Filter in this list by name, namespace or status")
         });
         let log_filter_input = cx
             .new(|cx| InputState::new(window, cx).placeholder("Filter logs (text or JSON field)…"));
@@ -1140,7 +1142,8 @@ impl KubeSparkApp {
         let catalog_input = cx
             .new(|cx| InputState::new(window, cx).placeholder("Filter by name, namespace or kind"));
         let palette_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Search resources, namespaces and contexts")
+            InputState::new(window, cx)
+                .placeholder("Search resources, views, namespaces and contexts")
         });
         let settings_kubeconfig_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Default kubeconfig"));
@@ -1504,6 +1507,7 @@ impl KubeSparkApp {
             selected_resource: initial_resource,
             multi_selected: Vec::new(),
             multi_anchor: None,
+            recent_palette_queries: Vec::new(),
             suppress_table_select_event: false,
             pending_delete: None,
             is_deleting: false,
@@ -8408,6 +8412,13 @@ impl KubeSparkApp {
 
     fn run_palette_selection(&mut self, cx: &mut Context<Self>) {
         let query = self.palette_input.read(cx).value().to_string();
+        let trimmed_query = query.trim().to_string();
+        if !trimmed_query.is_empty() {
+            self.recent_palette_queries
+                .retain(|entry| !entry.eq_ignore_ascii_case(&trimmed_query));
+            self.recent_palette_queries.insert(0, trimmed_query);
+            self.recent_palette_queries.truncate(5);
+        }
         let action = match &self.overlay {
             Overlay::Palette(palette) => palette
                 .visible(&query)
@@ -10059,7 +10070,7 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.scale_input)
                             .id("overlay-scale-input")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -10211,7 +10222,7 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.exec_input)
                             .id("overlay-exec-input")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -10292,7 +10303,7 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.port_input)
                             .id("overlay-port-input")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -10673,7 +10684,7 @@ impl KubeSparkApp {
                         .child(
                             Input::new(&self.catalog_input)
                                 .id("catalog-search")
-                                .h(px(34.0))
+                                .h(px(28.0))
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)
@@ -10777,7 +10788,7 @@ impl KubeSparkApp {
                         .child(
                             Input::new(&self.catalog_input)
                                 .id("catalog-search")
-                                .h(px(34.0))
+                                .h(px(28.0))
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)
@@ -10905,6 +10916,7 @@ impl KubeSparkApp {
                     }
                 });
                 let palette_query = self.palette_input.read(cx).value().to_string();
+                let recent_queries = self.recent_palette_queries.clone();
 
                 let hover_bg = colors.bg_element_hover;
                 let visible = palette.visible(&palette_query);
@@ -10974,7 +10986,7 @@ impl KubeSparkApp {
                         .into_any_element()
                 };
 
-                let body = div()
+                let mut body = div()
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -10983,14 +10995,65 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.palette_input)
                             .id("palette-search")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
                             .border_color(colors.border),
-                    )
-                    .child(list);
+                    );
+                if palette_query.trim().is_empty() && !recent_queries.is_empty() {
+                    let chips: Vec<AnyElement> = recent_queries
+                        .iter()
+                        .take(5)
+                        .map(|query| {
+                            let query_value = query.clone();
+                            let input = self.palette_input.clone();
+                            div()
+                                .id(SharedString::from(format!("palette-recent-{query}")))
+                                .role(Role::Button)
+                                .aria_label(format!("Recent search: {query}"))
+                                .px_2()
+                                .py_0p5()
+                                .rounded_md()
+                                .bg(colors.bg_element)
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .cursor(CursorStyle::PointingHand)
+                                .hover({
+                                    let hover = colors.bg_element_hover;
+                                    move |style| style.bg(hover)
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    input.update(cx, |state, cx| {
+                                        state.set_value(query_value.clone(), window, cx)
+                                    });
+                                    if let Overlay::Palette(palette) = &mut this.overlay {
+                                        palette.selected = 0;
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(query.clone())
+                                .into_any_element()
+                        })
+                        .collect();
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(colors.text_muted)
+                                    .child("Recent searches"),
+                            )
+                            .child(div().flex().flex_wrap().gap_1().children(chips)),
+                    );
+                }
+                body = body.child(list);
 
+                let result_count = visible.len();
                 let footer = div()
                     .flex()
                     .items_center()
@@ -11000,7 +11063,10 @@ impl KubeSparkApp {
                         div()
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("Type to filter · ↑↓ to move · ↵ to open · Esc to close"),
+                            .child(format!(
+                                "{result_count} result{} · Scope: All · ↑↓ to move · ↵ to open · Esc to close",
+                                if result_count == 1 { "" } else { "s" }
+                            )),
                     )
                     .child(ui_button_with_icon(
                         "palette-close",
@@ -11017,7 +11083,7 @@ impl KubeSparkApp {
                 Some(self.modal_shell(
                     icons::SEARCH,
                     "Search".to_string(),
-                    "Jump to any screen, namespace or context.".to_string(),
+                    "Search all resources, views, namespaces and contexts.".to_string(),
                     560.0,
                     None,
                     colors,
@@ -11078,7 +11144,7 @@ impl KubeSparkApp {
                     body = body.child(
                         Input::new(&self.cloud_region_input)
                             .id("cloud-region")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -11089,7 +11155,7 @@ impl KubeSparkApp {
                     body = body.child(
                         Input::new(&self.cloud_profile_input)
                             .id("cloud-profile")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -11100,7 +11166,7 @@ impl KubeSparkApp {
                     body = body.child(
                         Input::new(&self.cloud_project_input)
                             .id("cloud-project")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -11112,7 +11178,7 @@ impl KubeSparkApp {
                         .child(
                             Input::new(&self.cloud_resource_group_input)
                                 .id("cloud-resource-group")
-                                .h(px(34.0))
+                                .h(px(28.0))
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)
@@ -11125,7 +11191,7 @@ impl KubeSparkApp {
                 let cluster_input = div().flex().items_center().gap_2().child(
                     Input::new(&self.cloud_cluster_input)
                         .id("cloud-cluster-name")
-                        .h(px(34.0))
+                        .h(px(28.0))
                         .w_full()
                         .bg(colors.bg_app)
                         .text_color(colors.text_primary)
@@ -11247,7 +11313,7 @@ impl KubeSparkApp {
                                 .child(
                                     Input::new(&self.settings_kubeconfig_input)
                                         .id("cloud-kubeconfig-path")
-                                        .h(px(34.0))
+                                        .h(px(28.0))
                                         .w_full()
                                         .bg(colors.bg_app)
                                         .text_color(colors.text_primary)
@@ -11435,7 +11501,7 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.smoke_prompt_input)
                             .id("smoke-test-prompt")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -12097,7 +12163,7 @@ impl KubeSparkApp {
                     .child(
                         Input::new(&self.image_input)
                             .id("image-update-input")
-                            .h(px(34.0))
+                            .h(px(28.0))
                             .w_full()
                             .bg(colors.bg_app)
                             .text_color(colors.text_primary)
@@ -13428,7 +13494,7 @@ impl KubeSparkApp {
             .flex()
             .items_center()
             .justify_between()
-            .h(px(34.0))
+            .h(px(28.0))
             .px_3()
             .gap_2()
             .border_b_1()
@@ -13777,11 +13843,9 @@ impl Render for KubeSparkApp {
         // Get theme colors
         let colors = settings.appearance.theme.colors();
 
-        let root_bg: Hsla = if glass_style.enabled {
-            Hsla::from(colors.bg_app).alpha(0.94)
-        } else {
-            colors.bg_app.into()
-        };
+        // The window and every content surface stay opaque. Liquid Glass is
+        // reserved for the optional sidebar navigation material only.
+        let root_bg: Hsla = colors.bg_app.into();
 
         let sidebar_column = div()
             .w(sidebar_width)

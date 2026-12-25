@@ -43,6 +43,10 @@ fn main() {
                 #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-k", ToggleCommandPalette, None),
                 #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-f", OpenCommandPalette, None),
+                #[cfg(target_os = "macos")]
+                KeyBinding::new("cmd-alt-f", OpenCommandPalette, None),
+                #[cfg(target_os = "macos")]
                 KeyBinding::new("cmd-r", Refresh, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-q", Quit, None),
@@ -50,6 +54,10 @@ fn main() {
                 KeyBinding::new("ctrl-,", ToggleSettings, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-k", ToggleCommandPalette, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-f", OpenCommandPalette, None),
+                #[cfg(not(target_os = "macos"))]
+                KeyBinding::new("ctrl-alt-f", OpenCommandPalette, None),
                 #[cfg(not(target_os = "macos"))]
                 KeyBinding::new("ctrl-r", Refresh, None),
                 #[cfg(target_os = "macos")]
@@ -138,7 +146,7 @@ fn main() {
             };
             options.window_bounds = Some(restored.unwrap_or(centered));
             options.window_min_size = Some(size(px(800.0), px(600.0)));
-            options.window_background = WindowBackgroundAppearance::Blurred;
+            options.window_background = WindowBackgroundAppearance::Opaque;
             // Groups the window with its .desktop entry on Wayland/X11 and
             // gives the X11 backend the window icon (Wayland uses the icon
             // theme entry installed by run-app-linux.sh).

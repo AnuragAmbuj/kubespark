@@ -461,6 +461,7 @@ impl Sidebar {
                 .child(Self::render_connection_status(
                     &connection_label,
                     connection_color,
+                    is_collapsed,
                     colors,
                 ))
                 .child(Self::render_footer_button(
@@ -483,6 +484,7 @@ impl Sidebar {
                     .child(Self::render_connection_status(
                         &connection_label,
                         connection_color,
+                        is_collapsed,
                         colors,
                     ))
                     .child(div().flex().items_center().gap_1p5().child(
@@ -505,28 +507,50 @@ impl Sidebar {
     fn render_connection_status(
         connection_label: &str,
         connection_color: Rgba,
+        is_collapsed: bool,
         colors: &ThemeColors,
     ) -> impl IntoElement {
-        div()
+        let mut status = div()
             .id("sidebar-footer-status")
+            .aria_label(format!("Cluster API connection status: {connection_label}"))
             .flex()
             .items_center()
             .justify_center()
-            .w(px(26.0))
+            .gap_2()
             .h(px(26.0))
-            .rounded_full()
-            .child(
-                div()
-                    .w(px(8.0))
-                    .h(px(8.0))
-                    .rounded_full()
-                    .bg(connection_color),
-            )
             .tooltip_content(
                 connection_label.to_string(),
                 "Cluster API connection status",
                 colors,
-            )
+            );
+        if is_collapsed {
+            status = status.w(px(26.0)).rounded_full().child(icons::icon(
+                icons::ACTIVITY,
+                14.0,
+                connection_color,
+            ));
+        } else {
+            status = status
+                .px_1p5()
+                .rounded_md()
+                .child(
+                    div()
+                        .w(px(8.0))
+                        .h(px(8.0))
+                        .rounded_full()
+                        .bg(connection_color)
+                        .flex_none(),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(colors.text_secondary)
+                        .truncate()
+                        .child(connection_label.to_string()),
+                );
+        }
+        status
     }
 
     #[allow(clippy::too_many_arguments)]

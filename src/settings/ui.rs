@@ -107,6 +107,103 @@ impl SettingsWindow {
             .ok();
         cx.notify();
     }
+
+    fn render_reset_footer(&self, cx: &mut Context<Self>, colors: &ThemeColors) -> AnyElement {
+        let entity = cx.entity().downgrade();
+        let manager = self.settings_manager.clone();
+        let weak_main = self.weak_main.clone();
+        if self.reset_armed {
+            let entity_cancel = entity.clone();
+            let entity_confirm = entity;
+            let manager_confirm = manager;
+            let weak_main_confirm = weak_main;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_4()
+                .pt_2()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_primary)
+                                .child("Reset all preferences?"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_muted)
+                                .child("Theme, layout, Kubernetes, DVR, FinOps and editor settings return to defaults. Local DVR history is kept."),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(ui_button(
+                            "settings-reset-cancel",
+                            "Cancel",
+                            ButtonVariant::Secondary,
+                            colors,
+                            move |_, _, app| {
+                                let _ = entity_cancel.update(app, |this, cx| {
+                                    this.reset_armed = false;
+                                    cx.notify();
+                                });
+                            },
+                        ))
+                        .child(ui_button(
+                            "settings-reset-confirm",
+                            "Reset to Defaults",
+                            ButtonVariant::Danger,
+                            colors,
+                            move |_, window, app| {
+                                let _ = manager_confirm.reset_to_defaults();
+                                let _ = entity_confirm.update(app, |this, cx| {
+                                    this.reset_armed = false;
+                                    cx.notify();
+                                });
+                                let _ = weak_main_confirm.update(app, |main, cx| {
+                                    main.apply_settings_from_settings_window(window, cx);
+                                });
+                            },
+                        )),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .pt_2()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.text_muted)
+                        .child("Changes are saved automatically"),
+                )
+                .child(ui_button(
+                    "settings-reset-btn",
+                    "Reset to Defaults",
+                    ButtonVariant::Secondary,
+                    colors,
+                    move |_, _, app| {
+                        let _ = entity.update(app, |this, cx| {
+                            this.reset_armed = true;
+                            cx.notify();
+                        });
+                    },
+                ))
+                .into_any_element()
+        }
+    }
 }
 
 impl Render for SettingsWindow {
@@ -193,11 +290,7 @@ impl Render for SettingsWindow {
                     on_change.clone(),
                     &colors,
                 ))
-                .child(SettingsPanel::render_footer(
-                    self.settings_manager.clone(),
-                    on_change.clone(),
-                    &colors,
-                ))
+                .child(self.render_reset_footer(cx, &colors))
                 .into_any_element(),
             SettingsTab::Kubernetes => SettingsPanel::render_kubernetes_group(
                 self.settings_manager.clone(),
@@ -503,7 +596,7 @@ impl SettingsPanel {
                     .items_center()
                     .justify_center()
                     .w(px(34.0))
-                    .h(px(34.0))
+                    .h(px(28.0))
                     .rounded_md()
                     .bg(colors.bg_element)
                     .child(icons::icon(icons::THEME, 16.0, colors.text_secondary)),
@@ -1776,33 +1869,5 @@ impl SettingsPanel {
                             )),
                     ),
             )
-    }
-
-    fn render_footer(
-        settings_manager: Arc<SettingsManager>,
-        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
-        colors: &ThemeColors,
-    ) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .pt_2()
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(colors.text_muted)
-                    .child("Changes are saved automatically"),
-            )
-            .child(ui_button(
-                "settings-reset-btn",
-                "Reset to Defaults",
-                ButtonVariant::Secondary,
-                colors,
-                move |_, win, app| {
-                    let _ = settings_manager.reset_to_defaults();
-                    on_change(win, app);
-                },
-            ))
     }
 }
