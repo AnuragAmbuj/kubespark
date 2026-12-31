@@ -89,7 +89,7 @@ fn panel(colors: &ThemeColors) -> Div {
         .rounded_lg()
         .bg(colors.bg_panel)
         .border_1()
-        .border_color(colors.border)
+        .border_color(colors.border_subtle)
 }
 
 fn stat_chip(
@@ -197,7 +197,7 @@ fn action_button(
             .rounded_md()
             .bg(colors.bg_element)
             .border_1()
-            .border_color(colors.border)
+            .border_color(colors.border_subtle)
             .text_sm()
             .font_weight(FontWeight::MEDIUM)
             .text_color(colors.text_muted)
@@ -268,7 +268,7 @@ fn render_view_shell(
         .px_5()
         .py_4()
         .border_b_1()
-        .border_color(colors.border)
+        .border_color(colors.border_subtle)
         .child(
             div()
                 .flex()
@@ -332,7 +332,7 @@ fn render_view_shell(
                 .px_5()
                 .py_2()
                 .border_b_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .children(notes.into_iter().take(4).map(|note| {
                     div()
                         .px_2()
@@ -565,7 +565,7 @@ fn render_gpu_node_card(
                     .rounded_md()
                     .bg(colors.bg_element)
                     .border_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
                             .text_xs()
@@ -1732,7 +1732,7 @@ fn render_data_view(
                     .rounded_md()
                     .bg(colors.bg_panel)
                     .border_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
                             .text_sm()
@@ -1843,7 +1843,7 @@ fn render_data_view(
                     .rounded_md()
                     .bg(colors.bg_panel)
                     .border_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
                             .text_sm()

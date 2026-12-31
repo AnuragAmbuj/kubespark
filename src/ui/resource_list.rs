@@ -2670,7 +2670,7 @@ impl ResourceListView {
                     .px_5()
                     .py_2p5()
                     .border_b_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div().flex_1().child(
                             Input::new(filter)
@@ -2679,7 +2679,7 @@ impl ResourceListView {
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)
-                                .border_color(colors.border),
+                                .border_color(colors.border_subtle),
                         ),
                     )
                     .child(

@@ -810,7 +810,7 @@ impl Sidebar {
                     .mt_1()
                     .pt_1()
                     .border_t_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
                             .id("context-connect-cluster")

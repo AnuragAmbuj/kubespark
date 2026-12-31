@@ -502,10 +502,10 @@ impl SettingsPanel {
     {
         let mut row = div().flex().flex_col().gap_2().px_4().py_3();
         if with_top_border {
-            row = row.border_t_1().border_color(colors.border);
+            row = row.border_t_1().border_color(colors.border_subtle);
         }
         if with_bottom_border {
-            row = row.border_b_1().border_color(colors.border);
+            row = row.border_b_1().border_color(colors.border_subtle);
         }
 
         row.child(
@@ -541,7 +541,7 @@ impl SettingsPanel {
                 .rounded_lg()
                 .bg(colors.bg_app)
                 .border_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .children(options.iter().map(|&(value, label)| {
                     let is_active = selected == value;
                     let on_select = on_select.clone();
@@ -950,10 +950,10 @@ impl SettingsPanel {
                         div()
                             .flex()
                             .flex_col()
-                            .rounded_xl()
+                            .rounded(px(8.0))
                             .bg(colors.bg_panel)
                             .border_1()
-                            .border_color(colors.border)
+                            .border_color(colors.border_subtle)
                             .child(Self::render_toggle_row(
                                 "toggle-glass",
                                 "Translucent sidebar",
@@ -996,10 +996,10 @@ impl SettingsPanel {
                         div()
                             .flex()
                             .flex_col()
-                            .rounded_xl()
+                            .rounded(px(8.0))
                             .bg(colors.bg_panel)
                             .border_1()
-                            .border_color(colors.border)
+                            .border_color(colors.border_subtle)
                             .child(Self::render_toggle_row(
                                 "toggle-animations",
                                 "Interface animations",
@@ -1085,10 +1085,10 @@ impl SettingsPanel {
             div()
                 .flex()
                 .flex_col()
-                .rounded_xl()
+                .rounded(px(8.0))
                 .bg(colors.bg_panel)
                 .border_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .child(Self::render_toggle_row(
                     "toggle-sys-ns",
                     "Show system namespaces",
@@ -1268,10 +1268,10 @@ impl SettingsPanel {
             div()
                 .flex()
                 .flex_col()
-                .rounded_xl()
+                .rounded(px(8.0))
                 .bg(colors.bg_panel)
                 .border_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .child(Self::render_toggle_row(
                     "toggle-dvr-enabled",
                     "Local Incident DVR",
@@ -1430,7 +1430,7 @@ impl SettingsPanel {
                 .px_4()
                 .py_2p5()
                 .border_t_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .child(
                     div()
                         .flex_1()
@@ -1487,10 +1487,10 @@ impl SettingsPanel {
             div()
                 .flex()
                 .flex_col()
-                .rounded_xl()
+                .rounded(px(8.0))
                 .bg(colors.bg_panel)
                 .border_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .child(Self::render_toggle_row(
                     "toggle-finops-catalog-refresh",
                     "Weekly list-price catalog refresh",
@@ -1573,7 +1573,7 @@ impl SettingsPanel {
                         .px_4()
                         .py_3()
                         .border_t_1()
-                        .border_color(colors.border)
+                        .border_color(colors.border_subtle)
                         .child(
                             div()
                                 .flex()
@@ -1692,10 +1692,10 @@ impl SettingsPanel {
             div()
                 .flex()
                 .flex_col()
-                .rounded_xl()
+                .rounded(px(8.0))
                 .bg(colors.bg_panel)
                 .border_1()
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .child(Self::render_toggle_row(
                     "toggle-obs-discover",
                     "Discover telemetry backends",
@@ -1947,10 +1947,10 @@ impl SettingsPanel {
                         div()
                             .flex()
                             .flex_col()
-                            .rounded_xl()
+                            .rounded(px(8.0))
                             .bg(colors.bg_panel)
                             .border_1()
-                            .border_color(colors.border)
+                            .border_color(colors.border_subtle)
                             .child(Self::render_toggle_row(
                                 "toggle-remember-window",
                                 "Remember window",
@@ -1978,10 +1978,10 @@ impl SettingsPanel {
                         div()
                             .flex()
                             .flex_col()
-                            .rounded_xl()
+                            .rounded(px(8.0))
                             .bg(colors.bg_panel)
                             .border_1()
-                            .border_color(colors.border)
+                            .border_color(colors.border_subtle)
                             .child(Self::render_toggle_row(
                                 "toggle-editor-line-numbers",
                                 "Line numbers",
@@ -2036,10 +2036,10 @@ impl SettingsPanel {
                         div()
                             .flex()
                             .flex_col()
-                            .rounded_xl()
+                            .rounded(px(8.0))
                             .bg(colors.bg_panel)
                             .border_1()
-                            .border_color(colors.border)
+                            .border_color(colors.border_subtle)
                             .children(shortcuts.into_iter().enumerate().map(
                                 |(index, (action, shortcut))| {
                                     let mut row = div()
@@ -2051,7 +2051,7 @@ impl SettingsPanel {
                                         .py_2p5()
                                         .text_xs();
                                     if index + 1 < shortcut_count {
-                                        row = row.border_b_1().border_color(colors.border);
+                                        row = row.border_b_1().border_color(colors.border_subtle);
                                     }
                                     row.child(
                                         div()

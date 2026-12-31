@@ -1053,7 +1053,7 @@ impl DashboardView {
             .flex()
             .items_center()
             .gap_2()
-            .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(color))
+            .child(div().w(px(10.0)).h(px(2.5)).rounded(px(1.0)).bg(color))
             .child(
                 div()
                     .text_xs()

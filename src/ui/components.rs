@@ -102,7 +102,7 @@ pub fn ui_button(
     let label = label.into();
     styled_button(id, variant, colors, on_click)
         .aria_label(label.clone())
-        .child(label)
+        .child(div().line_height(relative(1.0)).child(label))
 }
 
 /// Reusable button with a leading icon and label.
@@ -119,7 +119,7 @@ pub fn ui_button_with_icon(
     styled_button(id, variant, colors, on_click)
         .aria_label(label.clone())
         .child(crate::ui::icons::icon(icon_path, 14.0, fg))
-        .child(label)
+        .child(div().line_height(relative(1.0)).child(label))
 }
 
 /// Compact icon-only action button with a descriptive hover tooltip.
@@ -189,6 +189,7 @@ pub fn ui_badge(
     div()
         .flex()
         .items_center()
+        .justify_center()
         .gap_1p5()
         .px_2()
         .py_0p5()
@@ -197,7 +198,7 @@ pub fn ui_badge(
         .text_color(tint)
         .rounded(px(6.0))
         .bg(with_alpha(tint, 0.14))
-        .child(label.into())
+        .child(div().line_height(relative(1.0)).child(label.into()))
 }
 
 /// Status badge with semantic mineral tones and standalone vector icon (no dotted chips).
@@ -242,6 +243,7 @@ pub fn ui_status_badge(
     div()
         .flex()
         .items_center()
+        .justify_center()
         .gap_1()
         .px_2()
         .py_0p5()
@@ -251,7 +253,7 @@ pub fn ui_status_badge(
         .bg(bg)
         .rounded(px(6.0))
         .child(crate::ui::icons::icon(icon_path, 12.0, tint))
-        .child(label.into())
+        .child(div().line_height(relative(1.0)).child(label.into()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
