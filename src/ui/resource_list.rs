@@ -1907,7 +1907,7 @@ impl ResourceTableDelegate {
             .font_weight(FontWeight::MEDIUM)
             .text_color(color)
             .child(crate::ui::icons::icon(icon_path, 12.0, color))
-            .child(div().truncate().child(status.to_string()))
+            .child(div().truncate().line_height(relative(1.0)).child(status.to_string()))
             .into_any_element()
     }
 }
@@ -2170,6 +2170,7 @@ impl TableDelegate for ResourceTableDelegate {
         let view = &entry.view;
         match key.as_str() {
             COLUMN_NAME => div()
+                .h_full()
                 .flex()
                 .items_center()
                 .min_w_0()
@@ -2178,6 +2179,7 @@ impl TableDelegate for ResourceTableDelegate {
                     div()
                         .min_w_0()
                         .truncate()
+                        .line_height(relative(1.0))
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(colors.text_primary)
@@ -2185,11 +2187,15 @@ impl TableDelegate for ResourceTableDelegate {
                 )
                 .into_any_element(),
             COLUMN_NAMESPACE => div()
+                .h_full()
+                .flex()
+                .items_center()
                 .w_full()
                 .min_w_0()
                 .child(
                     div()
                         .truncate()
+                        .line_height(relative(1.0))
                         .text_xs()
                         .text_color(colors.text_secondary)
                         .child(
@@ -2200,8 +2206,17 @@ impl TableDelegate for ResourceTableDelegate {
                         ),
                 )
                 .into_any_element(),
-            COLUMN_STATUS => Self::render_status(&resource.status, &colors),
+            COLUMN_STATUS => div()
+                .h_full()
+                .flex()
+                .items_center()
+                .child(Self::render_status(&resource.status, &colors))
+                .into_any_element(),
             COLUMN_RESTARTS => div()
+                .h_full()
+                .flex()
+                .items_center()
+                .line_height(relative(1.0))
                 .text_xs()
                 .text_color(colors.text_secondary)
                 .child(resource.restart_count.unwrap_or(0).to_string())

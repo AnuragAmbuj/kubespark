@@ -563,7 +563,7 @@ impl DetailView {
         if !container_images(resource).is_empty() {
             admin_buttons.push((
                 "inspector-update-image-btn",
-                icons::EDIT,
+                icons::DEPLOYMENT,
                 "Update Image".to_string(),
                 "Change a container image tag with a dry-run first",
                 AdminAction::UpdateImage,
@@ -571,7 +571,7 @@ impl DetailView {
         }
         admin_buttons.push((
             "inspector-edit-yaml-btn",
-            icons::EDIT,
+            icons::CODE,
             "Edit YAML".to_string(),
             "Open this resource's manifest in the YAML editor",
             AdminAction::EditYaml,
@@ -595,7 +595,7 @@ impl DetailView {
             let on_copy = on_copy_kubectl.clone();
             action_row = action_row.child(ui_symbol_button(
                 "inspector-copy-kubectl-btn",
-                icons::icon(icons::TERMINAL, 16.0, colors.text_secondary),
+                icons::icon(icons::COPY, 16.0, colors.text_secondary),
                 "Copy as kubectl",
                 "Copy the kubectl command for this resource",
                 ButtonVariant::Secondary,

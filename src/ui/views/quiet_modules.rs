@@ -68,6 +68,7 @@ fn action_btn(
         .px_2p5()
         .flex()
         .items_center()
+        .justify_center()
         .gap_1p5()
         .rounded(px(6.0))
         .bg(bg)
@@ -77,7 +78,7 @@ fn action_btn(
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .child(icons::icon(icon_path, 13.0, fg))
-        .child(label)
+        .child(div().line_height(relative(1.0)).child(label))
         .into_any_element()
 }
 
@@ -92,6 +93,7 @@ fn status_chip(
         .px_2()
         .flex()
         .items_center()
+        .justify_center()
         .gap_1()
         .rounded(px(6.0))
         .bg(bg)
@@ -99,7 +101,7 @@ fn status_chip(
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .child(icons::icon(icon_path, 11.0, fg))
-        .child(label)
+        .child(div().line_height(relative(1.0)).child(label))
 }
 
 fn segmented_tabs(tabs: &[(&'static str, bool)], colors: &ThemeColors) -> impl IntoElement {
