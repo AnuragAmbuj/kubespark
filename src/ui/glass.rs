@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use gpui::prelude::*;
-use gpui::Div;
+use gpui::{px, Div};
 
 /// Vibrancy / translucency configuration (Apple HIG: navigation & control layer only)
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,7 +90,7 @@ impl GlassExt for Div {
             return self
                 .bg(colors.bg_sidebar)
                 .border_r_1()
-                .border_color(colors.border);
+                .border_color(colors.border_subtle);
         }
         self.bg(colors.glass_bg)
             .border_r_1()
@@ -103,23 +103,23 @@ impl GlassExt for Div {
         self.bg(colors.bg_app)
     }
 
-    /// Content cards use an opaque panel surface and a standard border.
+    /// Content cards use an opaque panel surface and a neutral 1px hairline.
     fn glass_card(self, _glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         self.bg(colors.bg_panel)
             .border_1()
-            .border_color(colors.border)
-            .rounded_lg()
+            .border_color(colors.border_subtle)
+            .rounded(px(8.0))
     }
 
     /// Toolbar/header surfaces are solid so they never stack glass.
     fn glass_titlebar(self, _glass_style: GlassStyle, colors: &crate::theme::ThemeColors) -> Self {
         self.bg(colors.bg_app)
             .border_b_1()
-            .border_color(colors.border)
+            .border_color(colors.border_subtle)
     }
 
     fn glass_pill(self, _glass_style: GlassStyle, tint: gpui::Hsla) -> Self {
-        self.bg(gpui::Hsla { a: 0.14, ..tint }).rounded_full()
+        self.bg(gpui::Hsla { a: 0.14, ..tint }).rounded(px(6.0))
     }
 }
 

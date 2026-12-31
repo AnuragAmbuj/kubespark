@@ -51,38 +51,42 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 - Table rows: 34px height
 - Table header: 30px height
 
-## Design System (Obsidian Dark — default)
+## Design System (Quiet Obsidian — default, Quiet Instrument v0.2)
 
-### Palette (OLED Slate)
+### Palette (Mineral / Slate, WCAG AA verified)
 | Token | Hex | Role |
 |-------|-----|------|
-| App background | `#0F172A` | Window root |
-| Panel | `#1E293B` | Sidebar, cards, modals |
-| Element | `#334155` | Inputs, buttons, dividers |
-| Border | `#475569` | Borders, dividers |
-| Accent (green) | `#22C55E` | Primary actions, active states |
-| Accent hover | `#16A34A` | Hover on primary |
-| Destructive (red) | `#EF4444` | Danger actions |
-| Text primary | `#F8FAFC` | Headings, body |
-| Text secondary | `#94A3B8` | Labels, placeholders |
-| Text muted | `#64748B` | Captions, hints |
+| App background | `#131518` | Window root (`bg/canvas`) |
+| Sidebar | `#16191D` | Source-list rail (`bg/sidebar`) |
+| Surface | `#1B1E23` | Cards, panels, inspector (`bg/surface`) |
+| Elevated | `#23272E` | Inputs, buttons, active tab (`bg/elevated`) |
+| Hairline | `#2D323A` | Neutral 1px dividers (`border/hairline`) |
+| Accent (pine) | `#6BB08C` | Primary actions, active states |
+| Accent hover | `#7DC09D` | Hover on primary |
+| Destructive (terracotta) | `#DA7B75` | Danger actions |
+| Text primary | `#ECEEF1` | Headings, body |
+| Text secondary | `#B4BAC4` | Labels, metadata |
+| Text muted | `#8A929E` | Captions, hints |
+
+Light mode (**Alabaster Paper**) uses `#F5F6F7` canvas, `#ECEEF0` sidebar, `#FFFFFF` surface, `#DCDFE3` hairline, and deep pine `#2F6E4E`.
 
 ### Status Colors
-- **Running/Success**: `#22C55E` (green)
-- **Pending/Warning**: `#F59E0B` (amber)
-- **Failed/Error**: `#EF4444` (red)
-- **Completed**: `#89D185` (light green)
+- **Running/Success**: `#6BB08C` (pine, standalone vector icon — zero dotted chips)
+- **Pending/Warning**: `#D4A359` (ochre)
+- **Failed/Error**: `#DA7B75` (terracotta)
+- **Info**: `#7FA8CB` (slate)
 
 ### Spacing & Shape
 - **Grid**: 4px base (`gap_1`=4, `gap_2`=8, `gap_3`=12, `gap_4`=16)
-- **Radii**: 8px (`rounded_md`), 4px (`rounded_sm`), full (`rounded_full`)
+- **Radii**: 8px cards, 6px controls/badges, 12px windows/modals
 - **Titlebar**: 44px
 - **Nav row**: 28px
-- **Table row**: 34px
+- **Table row**: 34px (header 30px)
 - **Content insets**: 20px
-- **Sidebar width**: 220px default (persisted, draggable, min 160px, max 420px)
-- **Collapsed sidebar**: 96px (icon rail)
-- **Detail panel**: 400px
+- **Sidebar width**: 224px default (persisted, draggable, min 160px, max 420px)
+- **Collapsed sidebar**: 96px macOS / 56px Linux & Windows (icon rail)
+- **Detail panel**: 396px
+- **DVR bottom bar**: 34px
 
 ## Layout
 
@@ -217,11 +221,11 @@ KubeSpark uses a custom titlebar for a consistent, theme-aware look across macOS
 
 ### Settings Window (`⌘,` / `Ctrl+,` or KubeSpark > Settings…)
 - Dedicated window opened from the app menu / shortcut; native title follows the active tab and reopens on the last-used tab
-- Six topic tabs: **Appearance**, **Kubernetes**, **Observability**, **DVR**, **FinOps**, **Editor**; each tab is a centered 520px grouped form with no Done/Save step (changes save immediately)
-- Appearance starts with a **System** card that follows macOS/Linux light/dark appearance, followed by the 17-palette visual picker with miniature previews and check mark; translucent sidebar toggle, sidebar icons and Interface Animations
+- Six topic tabs: **Appearance**, **Kubernetes**, **Observability**, **DVR**, **FinOps**, **Editor**; each tab is a centered 520px grouped form with no Done/Save step (changes save immediately). A fixed footer shows auto-save status and Reset to Defaults on every tab.
+- Appearance starts with a **System** card that follows macOS/Linux light/dark appearance, followed by the 17-palette visual picker with miniature previews and check mark; **Sidebar** (translucent sidebar, sidebar icons) and **Motion** (Interface animations) groups
 - Reset to Defaults uses a destructive two-step confirmation with Cancel and keeps local DVR history
 - Collapsible sidebar groups, hidden/reordered sidebar items, sidebar width; Remember Window restores frame, tabs, selection and inspector state
-- Editor lists every keyboard shortcut and exposes editor preferences; Window includes Interface Animations (respects system Reduce Motion); Reduce Transparency disables sidebar translucency
+- Editor lists platform-aware keyboard shortcuts and exposes editor preferences; Window includes Remember Window; Reduce Motion and Reduce Transparency are respected. Tabs and controls are keyboard reachable (Tab/Shift+Tab, arrow keys on tabs, Enter/Space) with focus rings, switch/radio semantics and full-row toggle targets
 - Auto-refresh interval, watch mode, system namespaces, read-only mode and Kubeconfig & Context summary
 - Prometheus/Loki auto-discovery + explicit URL overrides; DVR and FinOps sections as before
 

@@ -17,6 +17,36 @@ pub struct AppSettings {
     pub finops: FinOpsSettings,
     #[serde(default)]
     pub ui: UiSessionSettings,
+    #[serde(default)]
+    pub ai_privacy: AiPrivacySettings,
+}
+
+/// Inline AI & Privacy configuration (per-context, explicit click only, secrets excluded).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiPrivacySettings {
+    /// Policy: "local_only", "hybrid", or "disabled".
+    pub provider_policy: String,
+    /// Local Ollama endpoint (defaults to localhost).
+    pub local_ollama_url: String,
+    /// Monthly spend cap in USD for optional cloud fallback.
+    pub monthly_spend_cap_usd: f32,
+    /// Never trigger AI calls automatically in the background.
+    pub explicit_click_only: bool,
+    /// Mandatory exclusion of Kubernetes Secrets and env values (cannot be disabled).
+    pub exclude_secrets: bool,
+}
+
+impl Default for AiPrivacySettings {
+    fn default() -> Self {
+        Self {
+            provider_policy: "local_only".to_string(),
+            local_ollama_url: "http://127.0.0.1:11434".to_string(),
+            monthly_spend_cap_usd: 15.0,
+            explicit_click_only: true,
+            exclude_secrets: true,
+        }
+    }
 }
 
 /// Persisted workspace UI session (UI state only, never cluster data).
@@ -33,6 +63,10 @@ pub struct UiSessionSettings {
     pub sidebar_hidden_items: Vec<String>,
     /// Optional custom order for sidebar rows within their groups.
     pub sidebar_item_order: Vec<String>,
+    /// Persisted vertical scroll offsets (UI state only, Issue #12).
+    pub sidebar_scroll_y: f32,
+    pub table_scroll_y: f32,
+    pub logs_scroll_y: f32,
 }
 
 /// Serializable description of a workspace tab.
@@ -212,7 +246,7 @@ impl Default for AppearanceSettings {
             code_font_family: "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace"
                 .to_string(),
             show_sidebar_icons: true,
-            sidebar_width: 220.0,
+            sidebar_width: 224.0,
             animations_enabled: true,
             animation_duration: 200,
             sidebar_collapsed: false,

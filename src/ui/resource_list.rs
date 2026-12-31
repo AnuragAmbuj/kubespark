@@ -1889,21 +1889,24 @@ impl ResourceTableDelegate {
 
     fn render_status(status: &str, colors: &ThemeColors) -> AnyElement {
         let color = crate::theme::status_color(status, colors);
+        let icon_path = if color == colors.status_ok {
+            crate::ui::icons::CHECK
+        } else if color == colors.status_error {
+            crate::ui::icons::CLOSE
+        } else if color == colors.status_warning {
+            crate::ui::icons::ALERT
+        } else {
+            crate::ui::icons::INFO
+        };
         div()
             .flex()
             .items_center()
             .gap_1p5()
             .min_w_0()
             .text_xs()
-            .text_color(colors.text_secondary)
-            .child(
-                div()
-                    .w(px(6.0))
-                    .h(px(6.0))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .bg(color),
-            )
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(color)
+            .child(crate::ui::icons::icon(icon_path, 12.0, color))
             .child(div().truncate().child(status.to_string()))
             .into_any_element()
     }

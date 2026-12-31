@@ -61,20 +61,24 @@ fn styled_button(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let (bg, hover_bg, fg, border) = button_palette(variant, colors);
+    let accent = colors.accent;
+    let focus_bg = Hsla::from(colors.accent).alpha(0.14);
     let el = div()
         .id(id.into())
         .role(Role::Button)
+        .tab_index(0)
         .flex()
         .items_center()
         .justify_center()
         .gap_1p5()
         .h(px(28.0))
         .px_3()
-        .rounded_md()
+        .rounded(px(6.0))
         .text_sm()
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .cursor(CursorStyle::PointingHand)
+        .focus_visible(move |s| s.border_color(accent).bg(focus_bg))
         .on_click(on_click);
 
     if variant == ButtonVariant::Ghost {
@@ -164,7 +168,7 @@ pub fn ui_symbol_button(
         .w(px(28.0))
         .h(px(28.0))
         .flex_none()
-        .rounded_md()
+        .rounded(px(6.0))
         .bg(bg)
         .border_1()
         .border_color(border)
@@ -175,85 +179,78 @@ pub fn ui_symbol_button(
         .child(icon)
 }
 
-/// Reusable status/tag pill with optional indicator dot
+/// Reusable status/tag badge using a clean tonal surface (no dotted chips).
 pub fn ui_badge(
     label: impl Into<SharedString>,
     tint: Rgba,
-    with_dot: bool,
+    _with_dot: bool,
     _glass_style: GlassStyle,
 ) -> impl IntoElement {
-    let mut el = div()
+    div()
         .flex()
         .items_center()
         .gap_1p5()
-        .px_3()
-        .py_1()
+        .px_2()
+        .py_0p5()
         .text_xs()
         .font_weight(FontWeight::MEDIUM)
         .text_color(tint)
-        .rounded_full()
-        .bg(with_alpha(tint, 0.15));
-
-    if with_dot {
-        el = el.child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(tint));
-    }
-
-    el.child(label.into())
+        .rounded(px(6.0))
+        .bg(with_alpha(tint, 0.14))
+        .child(label.into())
 }
 
-/// Status badge with semantic colors
+/// Status badge with semantic mineral tones and standalone vector icon (no dotted chips).
 pub fn ui_status_badge(
     label: impl Into<SharedString>,
     status: StatusKind,
     colors: &ThemeColors,
 ) -> impl IntoElement {
-    let (tint, bg, dot_color) = match status {
-        StatusKind::Success => (colors.status_ok, colors.accent_subtle, colors.status_ok),
+    let (tint, bg, icon_path) = match status {
+        StatusKind::Success | StatusKind::Running => (
+            colors.status_ok,
+            colors.accent_subtle,
+            crate::ui::icons::CHECK,
+        ),
         StatusKind::Error => (
             colors.status_error,
-            with_alpha(colors.status_error, 0.15),
-            colors.status_error,
+            with_alpha(colors.status_error, 0.14),
+            crate::ui::icons::CLOSE,
         ),
         StatusKind::Warning => (
             colors.status_warning,
-            with_alpha(colors.status_warning, 0.15),
-            colors.status_warning,
+            with_alpha(colors.status_warning, 0.14),
+            crate::ui::icons::ALERT,
         ),
         StatusKind::Info => (
             colors.status_info,
-            with_alpha(colors.status_info, 0.15),
-            colors.status_info,
+            with_alpha(colors.status_info, 0.14),
+            crate::ui::icons::INFO,
         ),
         StatusKind::Pending => (
             colors.status_warning,
-            with_alpha(colors.status_warning, 0.15),
-            colors.status_warning,
+            with_alpha(colors.status_warning, 0.14),
+            crate::ui::icons::HISTORY,
         ),
-        StatusKind::Running => (colors.status_ok, colors.accent_subtle, colors.status_ok),
-        StatusKind::Unknown => (colors.text_muted, colors.bg_element, colors.text_muted),
+        StatusKind::Unknown => (
+            colors.text_muted,
+            colors.bg_element,
+            crate::ui::icons::INFO,
+        ),
     };
 
     div()
         .flex()
         .items_center()
-        .gap_1p5()
-        .px_2p5()
-        .py_1()
+        .gap_1()
+        .px_2()
+        .py_0p5()
         .text_xs()
         .font_weight(FontWeight::MEDIUM)
         .text_color(tint)
         .bg(bg)
-        .rounded_full()
-        .child(
-            if matches!(
-                status,
-                StatusKind::Success | StatusKind::Error | StatusKind::Warning | StatusKind::Running
-            ) {
-                div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color)
-            } else {
-                div()
-            },
-        )
+        .rounded(px(6.0))
+        .child(crate::ui::icons::icon(icon_path, 12.0, tint))
         .child(label.into())
 }
 
@@ -435,10 +432,12 @@ pub fn ui_empty_state(
                 .flex()
                 .items_center()
                 .justify_center()
-                .w(px(64.0))
-                .h(px(64.0))
-                .rounded_full()
-                .bg(colors.bg_element)
+                .w(px(56.0))
+                .h(px(56.0))
+                .rounded(px(12.0))
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border_subtle)
                 .child(icon),
         )
         .child(

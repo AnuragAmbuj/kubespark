@@ -752,13 +752,11 @@ impl DetailView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(
-                        div()
-                            .w(px(7.0))
-                            .h(px(7.0))
-                            .rounded_full()
-                            .bg(colors.status_error),
-                    )
+                    .child(icons::icon(
+                        icons::ALERT,
+                        13.0,
+                        colors.status_error,
+                    ))
                     .child(
                         div()
                             .text_sm()
@@ -1297,9 +1295,17 @@ impl DetailView {
                     .gap_1p5()
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(6.0))
                     .bg(Hsla::from(colors.bg_element).alpha(0.45))
-                    .child(div().w(px(5.0)).h(px(5.0)).rounded_full().bg(dot))
+                    .child(icons::icon(
+                        if dot == colors.status_ok {
+                            icons::CHECK
+                        } else {
+                            icons::INFO
+                        },
+                        11.0,
+                        dot,
+                    ))
                     .child(
                         div()
                             .text_xs()
@@ -1647,13 +1653,15 @@ impl DetailView {
                             .items_center()
                             .gap_1p5()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .w(px(5.0))
-                                    .h(px(5.0))
-                                    .rounded_full()
-                                    .bg(severity_color),
-                            )
+                            .child(icons::icon(
+                                if severity_color == colors.status_error {
+                                    icons::CLOSE
+                                } else {
+                                    icons::ALERT
+                                },
+                                11.0,
+                                severity_color,
+                            ))
                             .child(
                                 div()
                                     .truncate()

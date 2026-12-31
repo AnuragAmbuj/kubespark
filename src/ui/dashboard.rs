@@ -443,7 +443,17 @@ impl DashboardView {
                             .items_center()
                             .gap_1p5()
                             .min_w_0()
-                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(status_color))
+                            .child(icons::icon(
+                                if status_color == self.colors.status_ok {
+                                    icons::CHECK
+                                } else if status_color == self.colors.status_error {
+                                    icons::CLOSE
+                                } else {
+                                    icons::ALERT
+                                },
+                                12.0,
+                                status_color,
+                            ))
                             .child(
                                 div()
                                     .truncate()
@@ -808,9 +818,17 @@ impl DashboardView {
                                     .flex()
                                     .items_center()
                                     .gap_2()
-                                    .child(
-                                        div().w(px(6.0)).h(px(6.0)).rounded_full().bg(status_color),
-                                    )
+                                    .child(icons::icon(
+                                        if status_color == self.colors.status_ok {
+                                            icons::CHECK
+                                        } else if status_color == self.colors.status_error {
+                                            icons::CLOSE
+                                        } else {
+                                            icons::ALERT
+                                        },
+                                        12.0,
+                                        status_color,
+                                    ))
                                     .child(
                                         div()
                                             .text_xs()
@@ -1213,16 +1231,26 @@ impl DashboardView {
                 .flex_col()
                 .gap_1()
                 .p_3()
-                .rounded_lg()
-                .bg(Hsla::from(self.colors.bg_element).alpha(0.45))
+                .rounded(px(8.0))
+                .bg(self.colors.bg_panel)
                 .border_1()
-                .border_color(Hsla::from(self.colors.border).alpha(0.6))
+                .border_color(self.colors.border_subtle)
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
+                        .child(icons::icon(
+                            if dot_color == self.colors.status_ok {
+                                icons::CHECK
+                            } else if dot_color == self.colors.status_error {
+                                icons::CLOSE
+                            } else {
+                                icons::ALERT
+                            },
+                            12.0,
+                            dot_color,
+                        ))
                         .child(
                             div()
                                 .text_xs()
@@ -1909,16 +1937,26 @@ impl DashboardView {
             .flex_col()
             .gap_1()
             .p_3()
-            .rounded_lg()
-            .bg(Hsla::from(self.colors.bg_element).alpha(0.45))
+            .rounded(px(8.0))
+            .bg(self.colors.bg_panel)
             .border_1()
-            .border_color(Hsla::from(self.colors.border).alpha(0.6))
+            .border_color(self.colors.border_subtle)
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
+                    .child(icons::icon(
+                        if dot_color == self.colors.status_ok {
+                            icons::CHECK
+                        } else if dot_color == self.colors.status_error {
+                            icons::CLOSE
+                        } else {
+                            icons::ALERT
+                        },
+                        12.0,
+                        dot_color,
+                    ))
                     .child(
                         div()
                             .text_xs()
@@ -2111,13 +2149,15 @@ impl DashboardView {
                             .items_center()
                             .gap_2()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .w(px(6.0))
-                                    .h(px(6.0))
-                                    .rounded_full()
-                                    .bg(severity_color),
-                            )
+                            .child(icons::icon(
+                                if severity_color == self.colors.status_error {
+                                    icons::CLOSE
+                                } else {
+                                    icons::ALERT
+                                },
+                                12.0,
+                                severity_color,
+                            ))
                             .child(
                                 div()
                                     .truncate()
@@ -2396,7 +2436,17 @@ impl DashboardView {
                             .flex()
                             .items_center()
                             .gap_2p5()
-                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
+                            .child(icons::icon(
+                                if color == self.colors.status_error {
+                                    icons::CLOSE
+                                } else if color == self.colors.status_warning {
+                                    icons::ALERT
+                                } else {
+                                    icons::INFO
+                                },
+                                12.0,
+                                color,
+                            ))
                             .child(
                                 div()
                                     .text_xs()

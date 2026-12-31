@@ -3,6 +3,7 @@ pub mod client;
 pub mod cloud;
 pub mod provider;
 pub mod resources;
+pub mod ssh_bastion;
 
 pub use client::KubeClient;
 pub use provider::{ClusterProvider, ContextInfo};

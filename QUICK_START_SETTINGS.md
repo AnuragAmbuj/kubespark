@@ -13,14 +13,11 @@ Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Libra
 
 ## Quick Configuration
 
-### Enable/Disable Glassomorphic Effects
+### Enable/Disable Translucent Sidebar
 
-1. Open Settings (`Cmd+,`)
-2. Open the **Appearance** section (sidebar and window controls)
-3. Toggle "Translucent Sidebar"
-4. Adjust sliders:
-   - **Blur Intensity**: 0-100 (default: 20)
-   - **Glass Opacity**: 0.0-1.0 (default: 0.85)
+1. Open Settings (`Cmd+,`) on the **Appearance** tab
+2. Under **Sidebar**, toggle "Translucent sidebar"
+3. It respects system Reduce Transparency; blur intensity and opacity remain available in `settings.json` under `appearance.blur_intensity` and `appearance.glass_opacity`
 
 ### Change Theme (17 built-in)
 
@@ -31,28 +28,21 @@ Settings will be created at `~/.config/kubespark/settings.json` (macOS: `~/Libra
 ### Configure Kubernetes Auto-Refresh
 
 1. Settings → **Kubernetes** tab
-2. Adjust "Interval (seconds)" slider (0 = disabled, default: 30)
-3. Toggle "Watch Mode" for real-time updates via K8s watch API
+2. Choose Off, 5s, 15s, 30s or 60s in **Auto-refresh interval** (default: 30s)
+3. Toggle **Show system namespaces**, **Read-only mode**, **Background GPU idle watcher** or **Auto-reload kubeconfig** in the same card
+4. Watch mode and other advanced fields remain available in `settings.json`
 
 ### Customize Fonts
 
-1. Settings → **Appearance** tab
-2. Scroll to **Typography** section
-3. Adjust sliders:
-   - UI Font Size: 10-20px (default: 13)
-   - Code Font Size: 10-20px (default: 12)
+UI and code font sizes are stored in `settings.json` (`appearance.ui_font_size`, `appearance.code_font_size`) and are not exposed in the Settings window.
 
 ### Editor Settings (YAML Manifest Editor)
 
 1. Settings → **Editor** tab
-2. Toggle features:
-   - Syntax Highlighting (`syntect` YAML grammar)
-   - Line Numbers
-   - YAML Validation
-   - Word Wrap
-   - Show Whitespace
-3. Set indentation: Tab Size (2-8) + "Use Spaces" toggle
-4. **Completion**: Kubernetes-aware completions always active in manifest editor — `Ctrl+Space` reopens menu
+2. Toggle **Line numbers**, **Word wrap** and **Show whitespace**
+3. Toggle **Remember window** under **Window**; the same tab lists platform-aware keyboard shortcuts
+4. Syntax highlighting, YAML validation, tab size and spaces versus tabs remain available in `settings.json` under `editor`
+5. **Completion**: Kubernetes-aware completions always active in manifest editor — `Ctrl+Space` reopens menu
 
 ### Keyboard Shortcuts (Global)
 
@@ -81,7 +71,7 @@ cp ~/.config/kubespark/settings.json ~/.config/kubespark/settings.backup.json
 ```
 
 **Reset to Defaults:**
-- Option 1: Click "Reset to Defaults" in settings header
+- Option 1: Click "Reset to Defaults" in the Settings footer (available on every tab)
 - Option 2: Delete the file and restart: `rm ~/.config/kubespark/settings.json`
 
 ## Example Configuration

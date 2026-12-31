@@ -1,7 +1,7 @@
 use super::config::*;
 use super::manager::SettingsManager;
 use crate::theme::{ThemeColors, ThemeExt};
-use crate::ui::components::{ui_button, ui_section_header, ButtonVariant};
+use crate::ui::components::{ui_button, ButtonVariant, TooltipExt};
 use crate::ui::icons;
 use gpui::prelude::*;
 use gpui::*;
@@ -15,6 +15,7 @@ pub enum SettingsTab {
     IncidentDvr,
     FinOps,
     EditorWindow,
+    AiPrivacy,
 }
 
 impl SettingsTab {
@@ -26,6 +27,7 @@ impl SettingsTab {
             SettingsTab::IncidentDvr,
             SettingsTab::FinOps,
             SettingsTab::EditorWindow,
+            SettingsTab::AiPrivacy,
         ]
     }
 
@@ -37,6 +39,7 @@ impl SettingsTab {
             SettingsTab::IncidentDvr => "DVR",
             SettingsTab::FinOps => "FinOps",
             SettingsTab::EditorWindow => "Editor",
+            SettingsTab::AiPrivacy => "AI & Privacy",
         }
     }
 
@@ -48,17 +51,19 @@ impl SettingsTab {
             SettingsTab::IncidentDvr => icons::HISTORY,
             SettingsTab::FinOps => icons::COST,
             SettingsTab::EditorWindow => icons::CODE,
+            SettingsTab::AiPrivacy => icons::SECRET,
         }
     }
 
     pub fn subtitle(&self) -> &str {
         match self {
-            SettingsTab::Appearance => "Themes, sidebar and window behavior",
+            SettingsTab::Appearance => "Themes, sidebar and motion",
             SettingsTab::Kubernetes => "Namespace visibility, refresh and safety",
             SettingsTab::Observability => "Prometheus, Loki and direct pod metrics",
             SettingsTab::IncidentDvr => "Local flight recorder retention and storage",
             SettingsTab::FinOps => "Pricing, discounts and fallback rates",
-            SettingsTab::EditorWindow => "YAML editor and window preferences",
+            SettingsTab::EditorWindow => "YAML editor, window and shortcuts",
+            SettingsTab::AiPrivacy => "Local/BYO policy, spend cap and Secrets lock",
         }
     }
 
@@ -75,13 +80,15 @@ pub struct SettingsWindow {
     active_tab: SettingsTab,
     reset_armed: bool,
     weak_main: WeakEntity<crate::app::KubeSparkApp>,
+    focus_handle: FocusHandle,
+    tab_focus: Vec<FocusHandle>,
 }
 
 impl SettingsWindow {
     pub fn new(
         settings_manager: Arc<SettingsManager>,
         weak_main: WeakEntity<crate::app::KubeSparkApp>,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Self {
         let settings = settings_manager.get_settings();
         let active_tab = SettingsTab::from_name(&settings.window.last_settings_tab);
@@ -90,7 +97,15 @@ impl SettingsWindow {
             active_tab,
             reset_armed: false,
             weak_main,
+            focus_handle: cx.focus_handle(),
+            tab_focus: (0..SettingsTab::all().len())
+                .map(|_| cx.focus_handle().tab_stop(true).tab_index(0))
+                .collect(),
         }
+    }
+
+    pub fn focus_handle(&self) -> FocusHandle {
+        self.focus_handle.clone()
     }
 
     fn select_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
@@ -119,10 +134,9 @@ impl SettingsWindow {
             let weak_main_confirm = weak_main;
             div()
                 .flex()
-                .items_center()
-                .justify_between()
-                .gap_4()
-                .pt_2()
+                .flex_col()
+                .gap_2()
+                .w_full()
                 .child(
                     div()
                         .flex()
@@ -138,14 +152,15 @@ impl SettingsWindow {
                         .child(
                             div()
                                 .text_xs()
-                                .text_color(colors.text_muted)
-                                .child("Theme, layout, Kubernetes, DVR, FinOps and editor settings return to defaults. Local DVR history is kept."),
+                                .text_color(colors.text_secondary)
+                                .child("Theme, layout, Kubernetes, observability, DVR, FinOps and editor settings return to defaults. Local DVR history is kept."),
                         ),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
+                        .justify_end()
                         .gap_2()
                         .child(ui_button(
                             "settings-reset-cancel",
@@ -182,11 +197,12 @@ impl SettingsWindow {
                 .flex()
                 .items_center()
                 .justify_between()
-                .pt_2()
+                .gap_3()
+                .w_full()
                 .child(
                     div()
                         .text_xs()
-                        .text_color(colors.text_muted)
+                        .text_color(colors.text_secondary)
                         .child("Changes are saved automatically"),
                 )
                 .child(ui_button(
@@ -215,10 +231,8 @@ impl Render for SettingsWindow {
         );
         let active_palette = settings.appearance.resolved_theme(system_is_dark);
         let colors = active_palette.colors();
-        window.set_window_title(&format!("{} Settings", self.active_tab.name()));
+        window.set_window_title("Settings");
 
-        let closed_style = self.settings_manager.get_settings();
-        let _ = closed_style;
         let weak_main = self.weak_main.clone();
         let entity_for_change = cx.entity().downgrade();
         let on_change = move |window: &mut Window, app: &mut App| {
@@ -229,20 +243,28 @@ impl Render for SettingsWindow {
             });
         };
 
+        let tab_focus = self.tab_focus.clone();
         let tabs: Vec<AnyElement> = SettingsTab::all()
             .into_iter()
-            .map(|tab| {
+            .enumerate()
+            .map(|(tab_index, tab)| {
                 let is_active = tab == self.active_tab;
                 let entity = cx.entity().downgrade();
+                let entity_keys = entity.clone();
                 let icon_color = if is_active {
                     colors.accent
                 } else {
                     colors.text_muted
                 };
+                let focus_bg = Hsla::from(colors.accent).alpha(0.18);
+                let tab_focus_handle = self.tab_focus[tab_index].clone();
+                let tab_focus_for_keys = tab_focus.clone();
                 div()
                     .id(SharedString::from(format!("settings-tab-{}", tab.name())))
                     .role(Role::Tab)
                     .aria_label(tab.name().to_string())
+                    .aria_selected(is_active)
+                    .track_focus(&tab_focus_handle)
                     .flex()
                     .items_center()
                     .gap_1()
@@ -259,6 +281,7 @@ impl Render for SettingsWindow {
                             move |style| style.bg(hover_bg)
                         })
                     })
+                    .focus_visible(move |style| style.bg(focus_bg))
                     .text_xs()
                     .text_color(if is_active {
                         colors.text_primary
@@ -267,6 +290,25 @@ impl Render for SettingsWindow {
                     })
                     .on_click(move |_, _window, app| {
                         let _ = entity.update(app, |this, cx| this.select_tab(tab, cx));
+                    })
+                    .on_key_down(move |event: &KeyDownEvent, window, app| {
+                        let all = SettingsTab::all();
+                        let next_index = match event.keystroke.key.as_str() {
+                            "left" => Some((tab_index + all.len() - 1) % all.len()),
+                            "right" => Some((tab_index + 1) % all.len()),
+                            "home" => Some(0),
+                            "end" => Some(all.len() - 1),
+                            _ => None,
+                        };
+                        if let Some(next_index) = next_index {
+                            let next = all[next_index];
+                            let _ = entity_keys.update(app, |this, cx| this.select_tab(next, cx));
+                            if let Some(handle) = tab_focus_for_keys.get(next_index) {
+                                window.focus(handle, app);
+                            }
+                            window.prevent_default();
+                            app.stop_propagation();
+                        }
                     })
                     .child(icons::icon(tab.icon(), 13.0, icon_color))
                     .child(tab.name().to_string())
@@ -292,7 +334,6 @@ impl Render for SettingsWindow {
                     on_change.clone(),
                     &colors,
                 ))
-                .child(self.render_reset_footer(cx, &colors))
                 .into_any_element(),
             SettingsTab::Kubernetes => SettingsPanel::render_kubernetes_group(
                 self.settings_manager.clone(),
@@ -329,9 +370,33 @@ impl Render for SettingsWindow {
                 &colors,
             )
             .into_any_element(),
+            SettingsTab::AiPrivacy => SettingsPanel::render_ai_privacy_group(
+                self.settings_manager.clone(),
+                &settings,
+                on_change.clone(),
+                &colors,
+            )
+            .into_any_element(),
         };
 
         div()
+            .id("settings-window-root")
+            .track_focus(&self.focus_handle)
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let stroke = &event.keystroke;
+                if stroke.key.eq("tab")
+                    && !stroke.modifiers.control
+                    && !stroke.modifiers.alt
+                    && !stroke.modifiers.platform
+                {
+                    if stroke.modifiers.shift {
+                        window.focus_prev(cx);
+                    } else {
+                        window.focus_next(cx);
+                    }
+                    cx.stop_propagation();
+                }
+            })
             .flex()
             .flex_col()
             .size_full()
@@ -382,17 +447,148 @@ impl Render for SettingsWindow {
                                     .child(
                                         div()
                                             .text_xs()
-                                            .text_color(colors.text_muted)
+                                            .text_color(colors.text_secondary)
                                             .child(self.active_tab.subtitle().to_string()),
                                     ),
                             )
                             .child(tab_body),
                     ),
             )
+            .child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .w_full()
+                    .border_t_1()
+                    .border_color(colors.border_subtle)
+                    .bg(colors.bg_app)
+                    .child(
+                        div()
+                            .w_full()
+                            .max_w(px(520.0))
+                            .px_5()
+                            .py_3()
+                            .child(self.render_reset_footer(cx, &colors)),
+                    ),
+            )
     }
 }
 
 pub struct SettingsPanel;
+
+impl SettingsPanel {
+    fn section_header(title: &'static str, colors: &ThemeColors) -> impl IntoElement {
+        div()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(colors.text_secondary)
+            .child(title.to_uppercase())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_segmented_row<F>(
+        colors: &ThemeColors,
+        title: &'static str,
+        description: &'static str,
+        id_prefix: &'static str,
+        options: &[(u64, &'static str)],
+        selected: u64,
+        with_top_border: bool,
+        with_bottom_border: bool,
+        on_select: F,
+    ) -> AnyElement
+    where
+        F: Fn(u64, &mut Window, &mut App) + Clone + 'static,
+    {
+        let mut row = div().flex().flex_col().gap_2().px_4().py_3();
+        if with_top_border {
+            row = row.border_t_1().border_color(colors.border);
+        }
+        if with_bottom_border {
+            row = row.border_b_1().border_color(colors.border);
+        }
+
+        row.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .w_full()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(colors.text_primary)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.text_secondary)
+                        .child(description),
+                ),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("{id_prefix}-group")))
+                .role(Role::RadioGroup)
+                .aria_label(title.to_string())
+                .flex()
+                .items_center()
+                .gap_1()
+                .p_0p5()
+                .w_full()
+                .rounded_lg()
+                .bg(colors.bg_app)
+                .border_1()
+                .border_color(colors.border)
+                .children(options.iter().map(|&(value, label)| {
+                    let is_active = selected == value;
+                    let on_select = on_select.clone();
+                    let hover_bg = Hsla::from(colors.bg_element).alpha(0.65);
+                    let focus_border = colors.accent;
+                    let transparent = Rgba {
+                        a: 0.0,
+                        ..colors.border
+                    };
+                    div()
+                        .id(SharedString::from(format!("{id_prefix}-{value}")))
+                        .role(Role::RadioButton)
+                        .aria_label(format!("{title}: {label}"))
+                        .aria_selected(is_active)
+                        .tab_index(0)
+                        .flex()
+                        .flex_1()
+                        .items_center()
+                        .justify_center()
+                        .h(px(28.0))
+                        .px_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(if is_active {
+                            colors.border
+                        } else {
+                            transparent
+                        })
+                        .cursor(CursorStyle::PointingHand)
+                        .text_xs()
+                        .when(is_active, |el| {
+                            el.bg(colors.bg_element)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(colors.text_primary)
+                        })
+                        .when(!is_active, |el| {
+                            el.text_color(colors.text_secondary)
+                                .hover(move |s| s.bg(hover_bg))
+                        })
+                        .focus_visible(move |s| s.border_color(focus_border).bg(hover_bg))
+                        .on_click(move |_, win, app| on_select(value, win, app))
+                        .child(label)
+                })),
+        )
+        .into_any_element()
+    }
+}
 
 impl SettingsPanel {
     fn render_theme_preview(tc: &ThemeColors) -> impl IntoElement {
@@ -557,11 +753,21 @@ impl SettingsPanel {
         let current_theme = settings.appearance.theme;
         let mgr_system = settings_manager.clone();
         let cb_system = on_change.clone();
+        let system_card_focus_bg = Hsla::from(colors.accent).alpha(0.12);
+
+        let system_description = if system_is_dark {
+            "Follows desktop appearance — currently dark (Obsidian Dark)"
+        } else {
+            "Follows desktop appearance — currently light (Alabaster Light)"
+        };
 
         let system_card = div()
             .id("theme-option-system")
             .role(Role::Button)
-            .aria_label("Follow System appearance")
+            .aria_label("System appearance")
+            .aria_description(system_description.to_string())
+            .aria_selected(follow_system)
+            .tab_index(0)
             .flex()
             .items_center()
             .gap_3()
@@ -581,6 +787,7 @@ impl SettingsPanel {
                 let hover_border = colors.accent;
                 move |s| s.bg(hover_bg).border_color(hover_border)
             })
+            .focus_visible(move |s| s.bg(system_card_focus_bg).border_color(colors.accent))
             .on_click(move |_, win, app| {
                 let is_dark = !matches!(
                     win.appearance(),
@@ -599,6 +806,7 @@ impl SettingsPanel {
                     .justify_center()
                     .w(px(34.0))
                     .h(px(28.0))
+                    .flex_none()
                     .rounded_md()
                     .bg(colors.bg_element)
                     .child(icons::icon(icons::THEME, 16.0, colors.text_secondary)),
@@ -609,6 +817,7 @@ impl SettingsPanel {
                     .flex_col()
                     .gap_0p5()
                     .flex_1()
+                    .min_w_0()
                     .child(
                         div()
                             .text_xs()
@@ -620,13 +829,12 @@ impl SettingsPanel {
                             .text_color(colors.text_primary)
                             .child("System"),
                     )
-                    .child(div().text_xs().text_color(colors.text_secondary).child(
-                        if system_is_dark {
-                            "Follows system appearance — currently Dark (Obsidian Dark)"
-                        } else {
-                            "Follows system appearance — currently Light (Alabaster Light)"
-                        },
-                    )),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child(system_description),
+                    ),
             )
             .when(follow_system, |row| {
                 row.child(icons::icon(icons::CHECK, 13.0, colors.accent))
@@ -636,76 +844,79 @@ impl SettingsPanel {
             .flex()
             .flex_col()
             .gap_2p5()
-            .child(ui_section_header("Theme", colors))
+            .child(Self::section_header("Theme", colors))
             .child(div().flex().flex_col().gap_2().child(system_card))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2p5()
-                    .children(Theme::all().into_iter().map(move |theme| {
-                        let is_selected = !follow_system && theme == current_theme;
-                        let tc = theme.colors();
-                        let mgr = settings_manager.clone();
-                        let cb = on_change.clone();
+            .child(div().flex().flex_wrap().gap_2().w_full().children(
+                Theme::all().into_iter().map(move |theme| {
+                    let is_selected = !follow_system && theme == current_theme;
+                    let tc = theme.colors();
+                    let mgr = settings_manager.clone();
+                    let cb = on_change.clone();
+                    let focus_bg = Hsla::from(colors.accent).alpha(0.10);
 
-                        div()
-                            .id(SharedString::from(format!("theme-opt-{}", theme.name())))
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .w(px(158.0))
-                            .p_2()
-                            .rounded_lg()
-                            .bg(colors.bg_panel)
-                            .border_1()
-                            .border_color(if is_selected {
-                                colors.accent
-                            } else {
-                                colors.border
-                            })
-                            .cursor(CursorStyle::PointingHand)
-                            .hover({
-                                let hover_bg = colors.bg_element_hover;
-                                let hover_border = colors.accent;
-                                move |s| s.bg(hover_bg).border_color(hover_border)
-                            })
-                            .on_click(move |_, win, app| {
-                                let _ = mgr.update_settings(|s| {
-                                    s.appearance.follow_system_appearance = false;
-                                    s.appearance.theme = theme;
-                                });
-                                cb(win, app);
-                            })
-                            .child(Self::render_theme_preview(&tc))
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap_1()
-                                    .px_0p5()
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .font_weight(if is_selected {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .text_color(if is_selected {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_secondary
-                                            })
-                                            .child(theme.name().to_string()),
-                                    )
-                                    .when(is_selected, |row| {
-                                        row.child(icons::icon(icons::CHECK, 13.0, colors.accent))
-                                    }),
-                            )
-                    })),
-            )
+                    div()
+                        .id(SharedString::from(format!("theme-opt-{}", theme.name())))
+                        .role(Role::Button)
+                        .aria_label(format!("{} theme", theme.name()))
+                        .aria_selected(is_selected)
+                        .tab_index(0)
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .w(px(154.0))
+                        .flex_none()
+                        .p_2()
+                        .rounded_lg()
+                        .bg(colors.bg_panel)
+                        .border_1()
+                        .border_color(if is_selected {
+                            colors.accent
+                        } else {
+                            colors.border
+                        })
+                        .cursor(CursorStyle::PointingHand)
+                        .hover({
+                            let hover_bg = colors.bg_element_hover;
+                            let hover_border = colors.accent;
+                            move |s| s.bg(hover_bg).border_color(hover_border)
+                        })
+                        .focus_visible(move |s| s.bg(focus_bg).border_color(colors.accent))
+                        .on_click(move |_, win, app| {
+                            let _ = mgr.update_settings(|s| {
+                                s.appearance.follow_system_appearance = false;
+                                s.appearance.theme = theme;
+                            });
+                            cb(win, app);
+                        })
+                        .child(Self::render_theme_preview(&tc))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_1()
+                                .px_0p5()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(if is_selected {
+                                            FontWeight::SEMIBOLD
+                                        } else {
+                                            FontWeight::NORMAL
+                                        })
+                                        .text_color(if is_selected {
+                                            colors.text_primary
+                                        } else {
+                                            colors.text_secondary
+                                        })
+                                        .child(theme.name().to_string()),
+                                )
+                                .when(is_selected, |row| {
+                                    row.child(icons::icon(icons::CHECK, 13.0, colors.accent))
+                                }),
+                        )
+                }),
+            ))
     }
 
     fn render_appearance_group(
@@ -716,55 +927,95 @@ impl SettingsPanel {
     ) -> impl IntoElement {
         let glass_enabled = settings.appearance.glassomorphism_enabled;
         let show_icons = settings.appearance.show_sidebar_icons;
+        let animations = settings.appearance.animations_enabled;
 
         let mgr_glass = settings_manager.clone();
         let cb_glass = on_change.clone();
-
-        let mgr_icons = settings_manager;
-        let cb_icons = on_change;
+        let mgr_icons = settings_manager.clone();
+        let cb_icons = on_change.clone();
+        let mgr_anim = settings_manager;
+        let cb_anim = on_change;
 
         div()
             .flex()
             .flex_col()
-            .gap_2p5()
-            .child(ui_section_header("Sidebar & Window", colors))
+            .gap_5()
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .rounded_xl()
-                    .bg(colors.bg_panel)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(Self::render_toggle_row(
-                        "toggle-glass",
-                        "Translucent Sidebar",
-                        "Subtle macOS vibrancy behind the navigation source list",
-                        glass_enabled,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_glass.update_settings(|s| {
-                                s.appearance.glassomorphism_enabled =
-                                    !s.appearance.glassomorphism_enabled;
-                            });
-                            cb_glass(win, app);
-                        },
-                    ))
-                    .child(Self::render_toggle_row(
-                        "toggle-sidebar-icons",
-                        "Sidebar Icons",
-                        "Display monochrome vector icons next to resource groups",
-                        show_icons,
-                        false,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_icons.update_settings(|s| {
-                                s.appearance.show_sidebar_icons = !s.appearance.show_sidebar_icons;
-                            });
-                            cb_icons(win, app);
-                        },
-                    )),
+                    .gap_2p5()
+                    .child(Self::section_header("Sidebar", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .rounded_xl()
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border)
+                            .child(Self::render_toggle_row(
+                                "toggle-glass",
+                                "Translucent sidebar",
+                                "Use a subtle translucent material behind the sidebar (respects system Reduce Transparency)",
+                                glass_enabled,
+                                true,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_glass.update_settings(|s| {
+                                        s.appearance.glassomorphism_enabled =
+                                            !s.appearance.glassomorphism_enabled;
+                                    });
+                                    cb_glass(win, app);
+                                },
+                            ))
+                            .child(Self::render_toggle_row(
+                                "toggle-sidebar-icons",
+                                "Sidebar icons",
+                                "Show monochrome icons next to sidebar items",
+                                show_icons,
+                                false,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_icons.update_settings(|s| {
+                                        s.appearance.show_sidebar_icons =
+                                            !s.appearance.show_sidebar_icons;
+                                    });
+                                    cb_icons(win, app);
+                                },
+                            )),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2p5()
+                    .child(Self::section_header("Motion", colors))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .rounded_xl()
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border)
+                            .child(Self::render_toggle_row(
+                                "toggle-animations",
+                                "Interface animations",
+                                "Allow nonessential interface motion (respects system Reduce Motion)",
+                                animations,
+                                false,
+                                colors,
+                                move |_, win, app| {
+                                    let _ = mgr_anim.update_settings(|s| {
+                                        s.appearance.animations_enabled =
+                                            !s.appearance.animations_enabled;
+                                    });
+                                    cb_anim(win, app);
+                                },
+                            )),
+                    ),
             )
     }
 
@@ -786,6 +1037,31 @@ impl SettingsPanel {
         } else {
             settings.kubernetes.context.clone()
         };
+        let pinned_contexts = settings.kubernetes.pinned_contexts.clone();
+        let pinned_namespaces = settings.kubernetes.pinned_namespaces.clone();
+        let pinned_text = if pinned_contexts.is_empty() && pinned_namespaces.is_empty() {
+            "Pin clusters from the context picker and namespaces from the namespace picker or Command Palette.".to_string()
+        } else {
+            format!(
+                "Pinned clusters: {} · Pinned namespaces: {}",
+                if pinned_contexts.is_empty() {
+                    "none".to_string()
+                } else {
+                    pinned_contexts.join(", ")
+                },
+                if pinned_namespaces.is_empty() {
+                    "none".to_string()
+                } else {
+                    pinned_namespaces.join(", ")
+                },
+            )
+        };
+
+        let read_only = settings.kubernetes.read_only;
+        let background_gpu = settings.kubernetes.background_gpu_watcher;
+        let auto_reload_kubeconfig = settings.kubernetes.auto_reload_kubeconfig;
+        let refresh_options: &[(u64, &'static str)] =
+            &[(0, "Off"), (5, "5s"), (15, "15s"), (30, "30s"), (60, "60s")];
 
         let mgr_sys = settings_manager.clone();
         let cb_sys = on_change.clone();
@@ -793,204 +1069,164 @@ impl SettingsPanel {
         let cb_ro = on_change.clone();
         let mgr_bg = settings_manager.clone();
         let cb_bg = on_change.clone();
-        let read_only = settings.kubernetes.read_only;
-        let background_gpu = settings.kubernetes.background_gpu_watcher;
-        let auto_reload_kubeconfig = settings.kubernetes.auto_reload_kubeconfig;
-        let pinned_contexts = settings.kubernetes.pinned_contexts.clone();
-        let pinned_namespaces = settings.kubernetes.pinned_namespaces.clone();
         let mgr_auto_reload = settings_manager.clone();
         let cb_auto_reload = on_change.clone();
+        let mgr_refresh = settings_manager;
+        let cb_refresh = on_change;
 
-        let intervals: &[(u64, &str)] =
-            &[(0, "Off"), (5, "5s"), (15, "15s"), (30, "30s"), (60, "60s")];
+        let refresh_callback = move |value: u64, win: &mut Window, app: &mut App| {
+            let _ = mgr_refresh.update_settings(|s| {
+                s.kubernetes.auto_refresh_interval = value;
+            });
+            cb_refresh(win, app);
+        };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_2p5()
-            .child(ui_section_header("Kubernetes", colors))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .rounded_xl()
-                    .bg(colors.bg_panel)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(Self::render_toggle_row(
-                        "toggle-sys-ns",
-                        "Show System Namespaces",
-                        "Include kube-system and kube-public in namespace filters",
-                        show_system,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_sys.update_settings(|s| {
-                                s.kubernetes.show_system_namespaces =
-                                    !s.kubernetes.show_system_namespaces;
-                            });
-                            cb_sys(win, app);
-                        },
-                    ))
-                    .child(Self::render_toggle_row(
-                        "toggle-read-only",
-                        "Read-only mode",
-                        "Disable every mutating action; confirmation dialogs show a read-only guard",
-                        read_only,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_ro.update_settings(|s| {
-                                s.kubernetes.read_only = !s.kubernetes.read_only;
-                            });
-                            cb_ro(win, app);
-                        },
-                    ))
-                    .child(Self::render_toggle_row(
-                        "toggle-bg-gpu",
-                        "Background GPU idle watcher",
-                        "Run the DCGM idle-GPU detector while other views are open",
-                        background_gpu,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_bg.update_settings(|s| {
-                                s.kubernetes.background_gpu_watcher =
-                                    !s.kubernetes.background_gpu_watcher;
-                            });
-                            cb_bg(win, app);
-                        },
-                    ))
-                    .child(Self::render_toggle_row(
-                        "toggle-auto-reload-kubeconfig",
-                        "Auto-reload kubeconfig",
-                        "Watch kubeconfig for credential changes and reconnect automatically",
-                        auto_reload_kubeconfig,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_auto_reload.update_settings(|s| {
-                                s.kubernetes.auto_reload_kubeconfig =
-                                    !s.kubernetes.auto_reload_kubeconfig;
-                            });
-                            cb_auto_reload(win, app);
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_4()
-                            .py_3()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(colors.text_primary)
-                                            .child("Auto-Refresh Interval"),
-                                    )
-                                    .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "How often the cluster overview and metrics refresh",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .p_0p5()
-                                    .rounded_lg()
-                                    .bg(colors.bg_app)
-                                    .border_1()
-                                    .border_color(colors.border)
-                                    .children(intervals.iter().map(|&(secs, label)| {
-                                        let is_active = refresh == secs;
-                                        let mgr = settings_manager.clone();
-                                        let cb = on_change.clone();
-                                        div()
-                                            .id(SharedString::from(format!("refresh-{}", secs)))
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .when(is_active, |el| el.bg(colors.bg_element))
-                                            .text_color(if is_active {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_muted
-                                            })
-                                            .font_weight(if is_active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr.update_settings(|s| {
-                                                    s.kubernetes.auto_refresh_interval = secs;
-                                                });
-                                                cb(win, app);
-                                            })
-                                            .child(label)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .px_4()
-                            .py_3()
-                            .border_t_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(colors.text_primary)
-                                    .child("Kubeconfig & Context"),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_muted)
-                                    .child(format!("Kubeconfig: {kubeconfig_path}")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_muted)
-                                    .child(format!("Context: {context}")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_muted)
-                                    .child("Open the context picker or Command Palette → Connect cluster… to import an EKS, GKE or AKS cluster, or to choose another kubeconfig."),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_muted)
-                                    .child(if pinned_contexts.is_empty() && pinned_namespaces.is_empty() {
-                                        "Pin clusters from the context picker and namespaces from the namespace picker or Command Palette.".to_string()
-                                    } else {
-                                        format!(
-                                            "Pinned clusters: {} · Pinned namespaces: {}",
-                                            if pinned_contexts.is_empty() { "none".to_string() } else { pinned_contexts.join(", ") },
-                                            if pinned_namespaces.is_empty() { "none".to_string() } else { pinned_namespaces.join(", ") },
-                                        )
-                                    }),
-                            ),
-                    ),
-            )
+        div().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded_xl()
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border)
+                .child(Self::render_toggle_row(
+                    "toggle-sys-ns",
+                    "Show system namespaces",
+                    "Include kube-system and kube-public in namespace filters",
+                    show_system,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_sys.update_settings(|s| {
+                            s.kubernetes.show_system_namespaces =
+                                !s.kubernetes.show_system_namespaces;
+                        });
+                        cb_sys(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-read-only",
+                    "Read-only mode",
+                    "Disable every mutating action; confirmation dialogs show a read-only guard",
+                    read_only,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_ro.update_settings(|s| {
+                            s.kubernetes.read_only = !s.kubernetes.read_only;
+                        });
+                        cb_ro(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-bg-gpu",
+                    "Background GPU idle watcher",
+                    "Run the DCGM idle-GPU detector while other views are open",
+                    background_gpu,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_bg.update_settings(|s| {
+                            s.kubernetes.background_gpu_watcher =
+                                !s.kubernetes.background_gpu_watcher;
+                        });
+                        cb_bg(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-auto-reload-kubeconfig",
+                    "Auto-reload kubeconfig",
+                    "Watch kubeconfig for credential changes and reconnect automatically",
+                    auto_reload_kubeconfig,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_auto_reload.update_settings(|s| {
+                            s.kubernetes.auto_reload_kubeconfig =
+                                !s.kubernetes.auto_reload_kubeconfig;
+                        });
+                        cb_auto_reload(win, app);
+                    },
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Auto-refresh interval",
+                    "How often the cluster overview and metrics refresh",
+                    "refresh",
+                    refresh_options,
+                    refresh,
+                    false,
+                    true,
+                    refresh_callback,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .px_4()
+                        .py_3()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_primary)
+                                .child("Kubeconfig & context"),
+                        )
+                        .child(
+                            div()
+                                .id("settings-kubeconfig-path")
+                                .w_full()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child(format!("Kubeconfig: {kubeconfig_path}"))
+                                .tooltip_content(
+                                    "Kubeconfig path",
+                                    kubeconfig_path.clone(),
+                                    colors,
+                                ),
+                        )
+                        .child(
+                            div()
+                                .id("settings-kubeconfig-context")
+                                .w_full()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child(format!("Context: {context}"))
+                                .tooltip_content("Active context", context.clone(), colors),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child("Open the context picker or run Connect Cluster from the Command Palette to import an EKS, GKE or AKS cluster, or to choose another kubeconfig."),
+                        )
+                        .child({
+                            let has_pins = !pinned_contexts.is_empty()
+                                || !pinned_namespaces.is_empty();
+                            let line = div()
+                                .id("settings-pinned-summary")
+                                .w_full()
+                                .min_w_0()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child(pinned_text.clone());
+                            if has_pins {
+                                line.truncate().tooltip_content(
+                                    "Pinned clusters and namespaces",
+                                    pinned_text,
+                                    colors,
+                                )
+                            } else {
+                                line
+                            }
+                        }),
+                ),
+        )
     }
 
     fn render_dvr_group(
@@ -1002,172 +1238,77 @@ impl SettingsPanel {
         let enabled = settings.dvr.enabled;
         let retention = settings.dvr.retention_minutes;
         let disk_cap = settings.dvr.disk_cap_mb;
+
         let mgr_toggle = settings_manager.clone();
         let cb_toggle = on_change.clone();
+        let mgr_retention = settings_manager.clone();
+        let cb_retention = on_change.clone();
+        let mgr_cap = settings_manager;
+        let cb_cap = on_change;
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_2p5()
-            .child(ui_section_header("Incident DVR", colors))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .rounded_xl()
-                    .bg(colors.bg_panel)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(Self::render_toggle_row(
-                        "toggle-dvr-enabled",
-                        "Local Incident DVR",
-                        "Continuously record cluster state, events and telemetry into per-context SQLite WAL",
-                        enabled,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_toggle.update_settings(|s| {
-                                s.dvr.enabled = !s.dvr.enabled;
-                            });
-                            cb_toggle(win, app);
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_4()
-                            .py_3()
-                            .border_t_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(colors.text_primary)
-                                            .child("Retention window"),
-                                    )
-                                    .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "Older records are pruned automatically; secrets are never stored",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .children([30u64, 120, 360, 1440].into_iter().map(|minutes| {
-                                        let active = retention == minutes;
-                                        let mgr = settings_manager.clone();
-                                        let cb = on_change.clone();
-                                        let label = match minutes {
-                                            30 => "30m",
-                                            120 => "2h",
-                                            360 => "6h",
-                                            _ => "24h",
-                                        };
-                                        div()
-                                            .id(SharedString::from(format!("dvr-retention-{minutes}")))
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .when(active, |el| el.bg(colors.bg_element))
-                                            .text_color(if active {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_muted
-                                            })
-                                            .font_weight(if active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr.update_settings(|s| {
-                                                    s.dvr.retention_minutes = minutes;
-                                                });
-                                                cb(win, app);
-                                            })
-                                            .child(label)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_4()
-                            .py_3()
-                            .border_t_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(colors.text_primary)
-                                            .child("Disk cap per context"),
-                                    )
-                                    .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "Pruner keeps the SQLite DB and WAL within budget",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .children([64u64, 250, 1024].into_iter().map(|cap| {
-                                        let active = disk_cap == cap;
-                                        let mgr = settings_manager.clone();
-                                        let cb = on_change.clone();
-                                        let label = if cap >= 1024 {
-                                            format!("{} GB", cap / 1024)
-                                        } else {
-                                            format!("{cap} MB")
-                                        };
-                                        div()
-                                            .id(SharedString::from(format!("dvr-cap-{cap}")))
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .when(active, |el| el.bg(colors.bg_element))
-                                            .text_color(if active {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_muted
-                                            })
-                                            .font_weight(if active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr.update_settings(|s| {
-                                                    s.dvr.disk_cap_mb = cap;
-                                                });
-                                                cb(win, app);
-                                            })
-                                            .child(label)
-                                    })),
-                            ),
-                    ),
-            )
+        let retention_options: &[(u64, &'static str)] =
+            &[(30, "30m"), (120, "2h"), (360, "6h"), (1440, "24h")];
+        let disk_options: &[(u64, &'static str)] =
+            &[(64, "64 MB"), (250, "250 MB"), (1024, "1 GB")];
+
+        let retention_callback = move |value: u64, win: &mut Window, app: &mut App| {
+            let _ = mgr_retention.update_settings(|s| {
+                s.dvr.retention_minutes = value;
+            });
+            cb_retention(win, app);
+        };
+        let disk_callback = move |value: u64, win: &mut Window, app: &mut App| {
+            let _ = mgr_cap.update_settings(|s| {
+                s.dvr.disk_cap_mb = value;
+            });
+            cb_cap(win, app);
+        };
+
+        div().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded_xl()
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border)
+                .child(Self::render_toggle_row(
+                    "toggle-dvr-enabled",
+                    "Local Incident DVR",
+                    "Continuously record cluster state, events and telemetry into per-context SQLite WAL",
+                    enabled,
+                    false,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_toggle.update_settings(|s| {
+                            s.dvr.enabled = !s.dvr.enabled;
+                        });
+                        cb_toggle(win, app);
+                    },
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Retention window",
+                    "Older records are pruned automatically; secrets are never stored",
+                    "dvr-retention",
+                    retention_options,
+                    retention,
+                    true,
+                    false,
+                    retention_callback,
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Disk cap per context",
+                    "Pruner keeps the SQLite database and WAL within budget",
+                    "dvr-cap",
+                    disk_options,
+                    disk_cap,
+                    true,
+                    false,
+                    disk_callback,
+                )),
+        )
     }
 
     fn render_finops_group(
@@ -1178,9 +1319,7 @@ impl SettingsPanel {
     ) -> impl IntoElement {
         let finops = &settings.finops;
         let refresh_enabled = finops.catalog_refresh_enabled;
-        let mgr_refresh = settings_manager.clone();
-        let cb_refresh = on_change.clone();
-        let discount = finops.discount_pct.round() as i32;
+        let discount = finops.discount_pct.round().max(0.0) as u64;
         let unpriceable = finops.fallback_vcpu_hr <= 0.0 && finops.fallback_gib_hr <= 0.0;
 
         #[allow(clippy::too_many_arguments)]
@@ -1198,6 +1337,8 @@ impl SettingsPanel {
         ) -> AnyElement {
             let value_inc = (value + step).min(max);
             let value_dec = (value - step).max(min);
+            let can_dec = value > min + 1e-9;
+            let can_inc = value < max - 1e-9;
             let mgr_dec = mgr.clone();
             let cb_dec = cb.clone();
             let mgr_inc = mgr;
@@ -1208,16 +1349,92 @@ impl SettingsPanel {
                 "finops-fallback-gpu" => |s, v| s.fallback_gpu_hr = v,
                 _ => |s, v| s.storage_rate_per_gib_mo = v,
             };
+            let hover_bg = colors.bg_element_hover;
+            let accent = colors.accent;
+            let border = colors.border;
+            let icon_active = colors.text_secondary;
+            let icon_disabled = colors.text_muted;
+            let dec_label = format!("Decrease {label}");
+            let inc_label = format!("Increase {label}");
+
+            let dec_icon_color = if can_dec { icon_active } else { icon_disabled };
+            let inc_icon_color = if can_inc { icon_active } else { icon_disabled };
+
+            let dec = div()
+                .id(SharedString::from(format!("{id}-dec")))
+                .role(Role::Button)
+                .aria_label(dec_label.clone())
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(28.0))
+                .h(px(28.0))
+                .flex_none()
+                .rounded_md()
+                .border_1()
+                .border_color(border)
+                .text_color(dec_icon_color)
+                .when(can_dec, move |el| {
+                    el.tab_index(0)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(hover_bg).border_color(hover_bg))
+                        .focus_visible(move |s| s.border_color(accent))
+                        .on_click(move |_, win, app| {
+                            let _ = mgr_dec.update_settings(|s| setter(&mut s.finops, value_dec));
+                            cb_dec(win, app);
+                        })
+                })
+                .child(icons::icon(icons::MINUS, 12.0, dec_icon_color));
+            let dec = if can_dec {
+                dec.tooltip_content("Decrease", dec_label, colors)
+            } else {
+                dec
+            };
+
+            let inc = div()
+                .id(SharedString::from(format!("{id}-inc")))
+                .role(Role::Button)
+                .aria_label(inc_label.clone())
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(28.0))
+                .h(px(28.0))
+                .flex_none()
+                .rounded_md()
+                .border_1()
+                .border_color(border)
+                .text_color(inc_icon_color)
+                .when(can_inc, move |el| {
+                    el.tab_index(0)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(hover_bg).border_color(hover_bg))
+                        .focus_visible(move |s| s.border_color(accent))
+                        .on_click(move |_, win, app| {
+                            let _ = mgr_inc.update_settings(|s| setter(&mut s.finops, value_inc));
+                            cb_inc(win, app);
+                        })
+                })
+                .child(icons::icon(icons::PLUS, 12.0, inc_icon_color));
+            let inc = if can_inc {
+                inc.tooltip_content("Increase", inc_label, colors)
+            } else {
+                inc
+            };
+
             div()
                 .flex()
                 .items_center()
                 .justify_between()
+                .gap_3()
                 .px_4()
                 .py_2p5()
                 .border_t_1()
                 .border_color(colors.border)
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(colors.text_primary)
@@ -1226,298 +1443,208 @@ impl SettingsPanel {
                 .child(
                     div()
                         .flex()
+                        .flex_none()
                         .items_center()
                         .gap_2()
+                        .child(dec)
                         .child(
                             div()
-                                .id(SharedString::from(format!("{id}-dec")))
-                                .w(px(22.0))
-                                .h(px(22.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(colors.border)
-                                .cursor(CursorStyle::PointingHand)
-                                .text_color(colors.text_secondary)
-                                .on_click(move |_, win, app| {
-                                    let _ = mgr_dec
-                                        .update_settings(|s| setter(&mut s.finops, value_dec));
-                                    cb_dec(win, app);
-                                })
-                                .child(icons::icon(icons::MINUS, 12.0, colors.text_secondary)),
-                        )
-                        .child(
-                            div()
-                                .w(px(76.0))
+                                .w(px(82.0))
                                 .text_center()
-                                .text_xs()
+                                .text_sm()
                                 .text_color(colors.text_primary)
                                 .child(fmt(value)),
                         )
-                        .child(
-                            div()
-                                .id(SharedString::from(format!("{id}-inc")))
-                                .w(px(22.0))
-                                .h(px(22.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(colors.border)
-                                .cursor(CursorStyle::PointingHand)
-                                .text_color(colors.text_secondary)
-                                .on_click(move |_, win, app| {
-                                    let _ = mgr_inc
-                                        .update_settings(|s| setter(&mut s.finops, value_inc));
-                                    cb_inc(win, app);
-                                })
-                                .child(icons::icon(icons::PLUS, 12.0, colors.text_secondary)),
-                        ),
+                        .child(inc),
                 )
                 .into_any_element()
         }
 
+        let mgr_refresh = settings_manager.clone();
+        let cb_refresh = on_change.clone();
+        let mgr_discount = settings_manager.clone();
+        let cb_discount = on_change.clone();
         let mgr_preset = settings_manager.clone();
         let cb_preset = on_change.clone();
         let mgr_clear = settings_manager.clone();
         let cb_clear = on_change.clone();
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_2p5()
-            .child(ui_section_header("FinOps & Pricing", colors))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .rounded_xl()
-                    .bg(colors.bg_panel)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(Self::render_toggle_row(
-                        "toggle-finops-catalog-refresh",
-                        "Weekly list-price catalog refresh",
-                        "Check the static public catalog once every 7 days; no cluster data ever leaves this machine",
-                        refresh_enabled,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_refresh.update_settings(|s| {
-                                s.finops.catalog_refresh_enabled = !s.finops.catalog_refresh_enabled;
-                            });
-                            cb_refresh(win, app);
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_4()
-                            .py_3()
-                            .border_t_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(colors.text_primary)
-                                            .child("Global EDP / enterprise discount"),
-                                    )
-                                    .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "Applied to every resolved cloud node rate before component split",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .children([0f32, 10.0, 20.0, 25.0, 30.0].into_iter().map(|pct| {
-                                        let active = (discount as f32 - pct).abs() < 0.5;
-                                        let mgr = settings_manager.clone();
-                                        let cb = on_change.clone();
-                                        div()
-                                            .id(SharedString::from(format!("finops-discount-{}", pct as i32)))
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .when(active, |el| el.bg(colors.bg_element))
-                                            .text_color(if active {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_muted
-                                            })
-                                            .font_weight(if active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr.update_settings(|s| {
-                                                    s.finops.discount_pct = pct;
-                                                });
-                                                cb(win, app);
-                                            })
-                                            .child(format!("{}%", pct as i32))
-                                    })),
-                            ),
-                    )
-                    .child(stepper(
-                        colors,
-                        "finops-fallback-vcpu",
-                        "Fallback CPU rate ($/vCPU-hr)",
-                        finops.fallback_vcpu_hr,
-                        0.005,
-                        0.0,
-                        10.0,
-                        |v| format!("$ {:.3}", v),
-                        settings_manager.clone(),
-                        on_change.clone(),
-                    ))
-                    .child(stepper(
-                        colors,
-                        "finops-fallback-gib",
-                        "Fallback RAM rate ($/GiB-hr)",
-                        finops.fallback_gib_hr,
-                        0.001,
-                        0.0,
-                        5.0,
-                        |v| format!("$ {:.3}", v),
-                        settings_manager.clone(),
-                        on_change.clone(),
-                    ))
-                    .child(stepper(
-                        colors,
-                        "finops-fallback-gpu",
-                        "Fallback GPU rate ($/GPU-hr)",
-                        finops.fallback_gpu_hr,
-                        0.25,
-                        0.0,
-                        50.0,
-                        |v| format!("$ {:.2}", v),
-                        settings_manager.clone(),
-                        on_change.clone(),
-                    ))
-                    .child(stepper(
-                        colors,
-                        "finops-storage-rate",
-                        "PVC storage rate ($/GiB-mo)",
-                        finops.storage_rate_per_gib_mo,
-                        0.01,
-                        0.0,
-                        5.0,
-                        |v| format!("$ {:.2}", v),
-                        settings_manager.clone(),
-                        on_change.clone(),
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_2()
-                            .px_4()
-                            .py_3()
-                            .border_t_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(colors.text_muted)
-                                            .child(if unpriceable {
-                                                "Bare-metal / Kind nodes show Unpriced until custom rates are set."
-                                            } else {
-                                                "Fallback rates price bare-metal, Kind and unrecognized nodes."
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(colors.text_muted)
-                                            .child(if finops.catalog_last_checked_ms > 0 {
-                                                format!(
-                                                    "Catalog last checked {}",
-                                                    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(
-                                                        finops.catalog_last_checked_ms
-                                                    )
-                                                    .map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string())
-                                                    .unwrap_or_else(|| "recently".to_string())
+        let discount_options: &[(u64, &'static str)] = &[
+            (0, "0%"),
+            (10, "10%"),
+            (20, "20%"),
+            (25, "25%"),
+            (30, "30%"),
+        ];
+        let discount_callback = move |value: u64, win: &mut Window, app: &mut App| {
+            let _ = mgr_discount.update_settings(|s| {
+                s.finops.discount_pct = value as f32;
+            });
+            cb_discount(win, app);
+        };
+
+        div().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded_xl()
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border)
+                .child(Self::render_toggle_row(
+                    "toggle-finops-catalog-refresh",
+                    "Weekly list-price catalog refresh",
+                    "Check the static public catalog once every 7 days; no cluster data ever leaves this machine",
+                    refresh_enabled,
+                    false,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_refresh.update_settings(|s| {
+                            s.finops.catalog_refresh_enabled =
+                                !s.finops.catalog_refresh_enabled;
+                        });
+                        cb_refresh(win, app);
+                    },
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Global EDP / enterprise discount",
+                    "Applied to every resolved cloud node rate before component split",
+                    "finops-discount",
+                    discount_options,
+                    discount,
+                    true,
+                    false,
+                    discount_callback,
+                ))
+                .child(stepper(
+                    colors,
+                    "finops-fallback-vcpu",
+                    "Fallback CPU rate ($/vCPU-hr)",
+                    finops.fallback_vcpu_hr,
+                    0.005,
+                    0.0,
+                    10.0,
+                    |v| format!("$ {:.3}", v),
+                    settings_manager.clone(),
+                    on_change.clone(),
+                ))
+                .child(stepper(
+                    colors,
+                    "finops-fallback-gib",
+                    "Fallback RAM rate ($/GiB-hr)",
+                    finops.fallback_gib_hr,
+                    0.001,
+                    0.0,
+                    5.0,
+                    |v| format!("$ {:.3}", v),
+                    settings_manager.clone(),
+                    on_change.clone(),
+                ))
+                .child(stepper(
+                    colors,
+                    "finops-fallback-gpu",
+                    "Fallback GPU rate ($/GPU-hr)",
+                    finops.fallback_gpu_hr,
+                    0.25,
+                    0.0,
+                    50.0,
+                    |v| format!("$ {:.2}", v),
+                    settings_manager.clone(),
+                    on_change.clone(),
+                ))
+                .child(stepper(
+                    colors,
+                    "finops-storage-rate",
+                    "PVC storage rate ($/GiB-mo)",
+                    finops.storage_rate_per_gib_mo,
+                    0.01,
+                    0.0,
+                    5.0,
+                    |v| format!("$ {:.2}", v),
+                    settings_manager,
+                    on_change.clone(),
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .px_4()
+                        .py_3()
+                        .border_t_1()
+                        .border_color(colors.border)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_0p5()
+                                .w_full()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(colors.text_secondary)
+                                        .child(if unpriceable {
+                                            "Bare-metal and Kind nodes show Unpriced until custom rates are set."
+                                        } else {
+                                            "Fallback rates price bare-metal, Kind and unrecognized nodes."
+                                        }),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(colors.text_secondary)
+                                        .child(if finops.catalog_last_checked_ms > 0 {
+                                            format!(
+                                                "Catalog last checked {}",
+                                                chrono::DateTime::<chrono::Utc>::from_timestamp_millis(
+                                                    finops.catalog_last_checked_ms
                                                 )
-                                            } else {
-                                                "Catalog: embedded offline list prices".to_string()
-                                            }),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_none()
-                                    .items_center()
-                                    .gap_2()
-                                    .child(
-                                        div()
-                                            .id("finops-preset-aws")
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .border_1()
-                                            .border_color(colors.border)
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .text_color(colors.text_primary)
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr_preset.update_settings(|s| {
-                                                    s.finops.fallback_vcpu_hr = 0.048;
-                                                    s.finops.fallback_gib_hr = 0.012;
-                                                    s.finops.fallback_gpu_hr = 3.50;
-                                                });
-                                                cb_preset(win, app);
-                                            })
-                                            .child("Simulate AWS us-east-1"),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("finops-preset-clear")
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .border_1()
-                                            .border_color(colors.border)
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .text_color(colors.text_muted)
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr_clear.update_settings(|s| {
-                                                    s.finops.fallback_vcpu_hr = 0.0;
-                                                    s.finops.fallback_gib_hr = 0.0;
-                                                    s.finops.fallback_gpu_hr = 0.0;
-                                                });
-                                                cb_clear(win, app);
-                                            })
-                                            .child("Clear custom"),
-                                    ),
-                            ),
-                    ),
-            )
+                                                .map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string())
+                                                .unwrap_or_else(|| "recently".to_string())
+                                            )
+                                        } else {
+                                            "Catalog: embedded offline list prices".to_string()
+                                        }),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .flex_wrap()
+                                .child(ui_button(
+                                    "finops-preset-aws",
+                                    "Simulate AWS us-east-1",
+                                    ButtonVariant::Secondary,
+                                    colors,
+                                    move |_, win, app| {
+                                        let _ = mgr_preset.update_settings(|s| {
+                                            s.finops.fallback_vcpu_hr = 0.048;
+                                            s.finops.fallback_gib_hr = 0.012;
+                                            s.finops.fallback_gpu_hr = 3.50;
+                                        });
+                                        cb_preset(win, app);
+                                    },
+                                ))
+                                .child(ui_button(
+                                    "finops-preset-clear",
+                                    "Clear custom rates",
+                                    ButtonVariant::Ghost,
+                                    colors,
+                                    move |_, win, app| {
+                                        let _ = mgr_clear.update_settings(|s| {
+                                            s.finops.fallback_vcpu_hr = 0.0;
+                                            s.finops.fallback_gib_hr = 0.0;
+                                            s.finops.fallback_gpu_hr = 0.0;
+                                        });
+                                        cb_clear(win, app);
+                                    },
+                                )),
+                        ),
+                ),
+        )
     }
 
     fn render_observability_group(
@@ -1529,13 +1656,18 @@ impl SettingsPanel {
         let auto_discover = settings.observability.auto_discover;
         let direct_scrape = settings.observability.direct_pod_scrape;
         let refresh = settings.observability.refresh_seconds;
+        let fallback = if auto_discover {
+            "auto-discovered"
+        } else {
+            "Disabled"
+        };
         let prometheus = if settings.observability.prometheus_url.trim().is_empty() {
-            "auto-discovered".to_string()
+            fallback.to_string()
         } else {
             settings.observability.prometheus_url.clone()
         };
         let loki = if settings.observability.loki_url.trim().is_empty() {
-            "auto-discovered".to_string()
+            fallback.to_string()
         } else {
             settings.observability.loki_url.clone()
         };
@@ -1547,148 +1679,104 @@ impl SettingsPanel {
         let mgr_refresh = settings_manager;
         let cb_refresh = on_change;
 
-        let intervals: &[(u64, &str)] =
+        let intervals: &[(u64, &'static str)] =
             &[(0, "Off"), (5, "5s"), (10, "10s"), (30, "30s"), (60, "60s")];
+        let refresh_callback = move |value: u64, win: &mut Window, app: &mut App| {
+            let _ = mgr_refresh.update_settings(|s| {
+                s.observability.refresh_seconds = value;
+            });
+            cb_refresh(win, app);
+        };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_2p5()
-            .child(ui_section_header("Observability", colors))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .rounded_xl()
-                    .bg(colors.bg_panel)
-                    .border_1()
-                    .border_color(colors.border)
-                    .child(Self::render_toggle_row(
-                        "toggle-obs-discover",
-                        "Discover Telemetry Backends",
-                        "Find Prometheus and Loki Services in the cluster automatically",
-                        auto_discover,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_discover.update_settings(|s| {
-                                s.observability.auto_discover =
-                                    !s.observability.auto_discover;
-                            });
-                            cb_discover(win, app);
-                        },
-                    ))
-                    .child(Self::render_toggle_row(
-                        "toggle-obs-scrape",
-                        "Direct Pod Metrics",
-                        "Scrape /metrics from pods annotated with prometheus.io/scrape",
-                        direct_scrape,
-                        true,
-                        colors,
-                        move |_, win, app| {
-                            let _ = mgr_scrape.update_settings(|s| {
-                                s.observability.direct_pod_scrape =
-                                    !s.observability.direct_pod_scrape;
-                            });
-                            cb_scrape(win, app);
-                        },
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px_4()
-                            .py_3()
-                            .border_b_1()
-                            .border_color(colors.border)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(colors.text_primary)
-                                            .child("Telemetry Refresh"),
-                                    )
-                                    .child(div().text_xs().text_color(colors.text_muted).child(
-                                        "How often RED metrics, events and pod scrapes refresh",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .p_0p5()
-                                    .rounded_lg()
-                                    .bg(colors.bg_app)
-                                    .border_1()
-                                    .border_color(colors.border)
-                                    .children(intervals.iter().map(|&(secs, label)| {
-                                        let is_active = refresh == secs;
-                                        let mgr = mgr_refresh.clone();
-                                        let cb = cb_refresh.clone();
-                                        div()
-                                            .id(SharedString::from(format!("obs-refresh-{}", secs)))
-                                            .px_2p5()
-                                            .py_1()
-                                            .rounded_md()
-                                            .text_xs()
-                                            .cursor(CursorStyle::PointingHand)
-                                            .when(is_active, |el| el.bg(colors.bg_element))
-                                            .text_color(if is_active {
-                                                colors.text_primary
-                                            } else {
-                                                colors.text_muted
-                                            })
-                                            .font_weight(if is_active {
-                                                FontWeight::SEMIBOLD
-                                            } else {
-                                                FontWeight::NORMAL
-                                            })
-                                            .on_click(move |_, win, app| {
-                                                let _ = mgr.update_settings(|s| {
-                                                    s.observability.refresh_seconds = secs;
-                                                });
-                                                cb(win, app);
-                                            })
-                                            .child(label)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .px_4()
-                            .py_3()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_secondary)
-                                    .child(format!("Prometheus: {prometheus}")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_secondary)
-                                    .child(format!("Loki / OTel logs: {loki}")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.text_muted)
-                                    .child(
-                                        "Set prometheus_url or loki_url in settings.json to override auto-discovery.",
-                                    ),
-                            ),
-                    ),
-            )
+        div().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded_xl()
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border)
+                .child(Self::render_toggle_row(
+                    "toggle-obs-discover",
+                    "Discover telemetry backends",
+                    "Find Prometheus and Loki services in the cluster automatically",
+                    auto_discover,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_discover.update_settings(|s| {
+                            s.observability.auto_discover = !s.observability.auto_discover;
+                        });
+                        cb_discover(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-obs-scrape",
+                    "Direct pod metrics",
+                    "Scrape /metrics from pods annotated with prometheus.io/scrape",
+                    direct_scrape,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_scrape.update_settings(|s| {
+                            s.observability.direct_pod_scrape =
+                                !s.observability.direct_pod_scrape;
+                        });
+                        cb_scrape(win, app);
+                    },
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Telemetry refresh",
+                    "How often RED metrics, events and pod scrapes refresh",
+                    "obs-refresh",
+                    intervals,
+                    refresh,
+                    false,
+                    true,
+                    refresh_callback,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .px_4()
+                        .py_3()
+                        .child(
+                            div()
+                                .id("settings-prometheus-url")
+                                .w_full()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child(format!("Prometheus: {prometheus}"))
+                                .tooltip_content(
+                                    "Prometheus backend",
+                                    prometheus.clone(),
+                                    colors,
+                                ),
+                        )
+                        .child(
+                            div()
+                                .id("settings-loki-url")
+                                .w_full()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child(format!("Loki / OTel logs: {loki}"))
+                                .tooltip_content("Loki / OTel logs backend", loki.clone(), colors),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.text_secondary)
+                                .child("To use a fixed backend instead of auto-discovery, set prometheus_url or loki_url in settings.json."),
+                        ),
+                ),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1702,10 +1790,40 @@ impl SettingsPanel {
         on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> impl IntoElement {
         let subtitle = subtitle.into();
-        let mut row = div().flex().items_center().justify_between().px_4().py_3();
+        let hover_bg = Hsla::from(colors.bg_element).alpha(0.35);
+        let focus_bg = Hsla::from(colors.accent).alpha(0.12);
+        let primary = colors.text_primary;
+        let secondary = colors.text_secondary;
+        let accent = colors.accent;
+        let element = colors.bg_element;
+        let inverse = colors.text_inverse;
+        let border = colors.border;
+
+        let mut row = div()
+            .id(id)
+            .role(Role::Switch)
+            .aria_label(title.to_string())
+            .aria_description(subtitle.clone())
+            .aria_toggled(if enabled {
+                Toggled::True
+            } else {
+                Toggled::False
+            })
+            .tab_index(0)
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .w_full()
+            .px_4()
+            .py_3()
+            .cursor(CursorStyle::PointingHand)
+            .hover(move |s| s.bg(hover_bg))
+            .focus_visible(move |s| s.bg(focus_bg))
+            .on_click(on_toggle);
 
         if with_divider {
-            row = row.border_b_1().border_color(colors.border);
+            row = row.border_b_1().border_color(border);
         }
 
         row.child(
@@ -1713,45 +1831,35 @@ impl SettingsPanel {
                 .flex()
                 .flex_col()
                 .gap_0p5()
+                .flex_1()
+                .min_w_0()
                 .child(
                     div()
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(colors.text_primary)
+                        .text_color(primary)
                         .child(title),
                 )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(colors.text_muted)
-                        .child(subtitle),
-                ),
+                .child(div().text_xs().text_color(secondary).child(subtitle)),
         )
         .child(
             div()
-                .id(id)
+                .flex()
+                .flex_none()
                 .w(px(38.0))
                 .h(px(22.0))
                 .p_0p5()
                 .rounded_full()
-                .bg(if enabled {
-                    colors.accent
-                } else {
-                    colors.bg_element
-                })
+                .bg(if enabled { accent } else { element })
                 .flex()
                 .items_center()
                 .when(enabled, |el| el.justify_end())
                 .when(!enabled, |el| el.justify_start())
-                .cursor(CursorStyle::PointingHand)
-                .on_click(on_toggle)
-                .child(
-                    div()
-                        .w(px(18.0))
-                        .h(px(18.0))
-                        .rounded_full()
-                        .bg(colors.text_inverse),
-                ),
+                .child(div().w(px(18.0)).h(px(18.0)).rounded_full().bg(if enabled {
+                    inverse
+                } else {
+                    secondary
+                })),
         )
     }
 
@@ -1769,10 +1877,62 @@ impl SettingsPanel {
         let word_wrap = editor.word_wrap;
         let whitespace = editor.show_whitespace;
         let line_numbers = editor.show_line_numbers;
+        let mgr_line = settings_manager.clone();
+        let cb_line = on_change.clone();
         let mgr_wrap = settings_manager.clone();
         let cb_wrap = on_change.clone();
         let mgr_ws = settings_manager.clone();
         let cb_ws = on_change.clone();
+
+        let shortcuts: Vec<(&'static str, &'static str)> = if cfg!(target_os = "macos") {
+            vec![
+                ("Command Palette", "Double Shift · ⌘K"),
+                ("Search", "⌘F · ⌥⌘F"),
+                ("Settings", "⌘,"),
+                ("Refresh", "⌘R"),
+                ("Create Resource", "⌘N"),
+                ("Switch Namespace", "⇧⌘N"),
+                ("Toggle Sidebar", "⌃⌘S"),
+                ("Toggle Inspector", "⌃⌘I"),
+                ("Next Theme", "⌥⌘T"),
+                ("API Catalog", "⌥⌘C"),
+                ("New Tab / Close Tab", "⌘T / ⌘W"),
+                ("Switch Tabs", "⇧⌘[ / ⇧⌘]"),
+                ("Split View", "⌘\\"),
+                ("Cost Lens", "⌘$"),
+                ("Back / Forward", "⌘[ / ⌘]"),
+                ("DVR Back / Forward 10s", "[ / ]"),
+                ("DVR Back / Forward 1 Min", "Shift+[ / Shift+]"),
+                ("Return to Live", "⌘L · Esc"),
+                ("Multi-select Rows", "⌘-click · Shift-click"),
+                ("Apply Manifest", "⌘↩"),
+            ]
+        } else {
+            vec![
+                ("Command Palette", "Double Shift · Ctrl+K"),
+                ("Search", "Ctrl+F · Ctrl+Alt+F"),
+                ("Settings", "Ctrl+,"),
+                ("Refresh", "Ctrl+R"),
+                ("Create Resource", "Ctrl+N"),
+                ("Switch Namespace", "Ctrl+Shift+N"),
+                ("Toggle Sidebar", "Ctrl+Alt+S"),
+                ("Toggle Inspector", "Ctrl+Shift+I"),
+                ("Next Theme", "Ctrl+Alt+T"),
+                ("API Catalog", "Ctrl+Alt+C"),
+                ("New Tab / Close Tab", "Ctrl+T / Ctrl+W"),
+                ("Switch Tabs", "Ctrl+Shift+[ / ]"),
+                ("Split View", "Ctrl+\\"),
+                ("Cost Lens", "Ctrl+$"),
+                ("Back / Forward", "Ctrl+[ / ]"),
+                ("DVR Back / Forward 10s", "[ / ]"),
+                ("DVR Back / Forward 1 Min", "Shift+[ / Shift+]"),
+                ("Return to Live", "Ctrl+L · Esc"),
+                ("Multi-select Rows", "Ctrl-click · Shift-click"),
+                ("Apply Manifest", "Ctrl+Enter"),
+            ]
+        };
+        let shortcut_count = shortcuts.len();
+
         div()
             .flex()
             .flex_col()
@@ -1782,7 +1942,7 @@ impl SettingsPanel {
                     .flex()
                     .flex_col()
                     .gap_2p5()
-                    .child(ui_section_header("Window", colors))
+                    .child(Self::section_header("Window", colors))
                     .child(
                         div()
                             .flex()
@@ -1793,10 +1953,10 @@ impl SettingsPanel {
                             .border_color(colors.border)
                             .child(Self::render_toggle_row(
                                 "toggle-remember-window",
-                                "Remember Window",
-                                "Restore window frame, tabs, selection and inspector position",
+                                "Remember window",
+                                "Restore window frame, tabs, selection and inspector state",
                                 remember,
-                                true,
+                                false,
                                 colors,
                                 move |_, win, app| {
                                     let _ = mgr_remember.update_settings(|s| {
@@ -1813,7 +1973,7 @@ impl SettingsPanel {
                     .flex()
                     .flex_col()
                     .gap_2p5()
-                    .child(ui_section_header("Editor", colors))
+                    .child(Self::section_header("Editor", colors))
                     .child(
                         div()
                             .flex()
@@ -1824,26 +1984,21 @@ impl SettingsPanel {
                             .border_color(colors.border)
                             .child(Self::render_toggle_row(
                                 "toggle-editor-line-numbers",
-                                "Line Numbers",
+                                "Line numbers",
                                 format!("Show line numbers in YAML ({:.0}pt code font)", code_font),
                                 line_numbers,
                                 true,
                                 colors,
-                                {
-                                    let mgr = settings_manager.clone();
-                                    let cb = on_change.clone();
-                                    move |_, win, app| {
-                                        let _ = mgr.update_settings(|s| {
-                                            s.editor.show_line_numbers =
-                                                !s.editor.show_line_numbers;
-                                        });
-                                        cb(win, app);
-                                    }
+                                move |_, win, app| {
+                                    let _ = mgr_line.update_settings(|s| {
+                                        s.editor.show_line_numbers = !s.editor.show_line_numbers;
+                                    });
+                                    cb_line(win, app);
                                 },
                             ))
                             .child(Self::render_toggle_row(
                                 "toggle-editor-wrap",
-                                "Word Wrap",
+                                "Word wrap",
                                 "Wrap long YAML lines instead of horizontal scrolling",
                                 word_wrap,
                                 true,
@@ -1857,35 +2012,16 @@ impl SettingsPanel {
                             ))
                             .child(Self::render_toggle_row(
                                 "toggle-editor-whitespace",
-                                "Show Whitespace",
+                                "Show whitespace",
                                 "Reveal spaces and tabs in YAML",
                                 whitespace,
-                                true,
+                                false,
                                 colors,
                                 move |_, win, app| {
                                     let _ = mgr_ws.update_settings(|s| {
                                         s.editor.show_whitespace = !s.editor.show_whitespace;
                                     });
                                     cb_ws(win, app);
-                                },
-                            ))
-                            .child(Self::render_toggle_row(
-                                "toggle-animations",
-                                "Interface Animations",
-                                "Allow nonessential motion (respects system Reduce Motion)",
-                                settings.appearance.animations_enabled,
-                                false,
-                                colors,
-                                {
-                                    let mgr = settings_manager.clone();
-                                    let cb = on_change.clone();
-                                    move |_, win, app| {
-                                        let _ = mgr.update_settings(|s| {
-                                            s.appearance.animations_enabled =
-                                                !s.appearance.animations_enabled;
-                                        });
-                                        cb(win, app);
-                                    }
                                 },
                             )),
                     ),
@@ -1895,7 +2031,7 @@ impl SettingsPanel {
                     .flex()
                     .flex_col()
                     .gap_2p5()
-                    .child(ui_section_header("Keyboard Shortcuts", colors))
+                    .child(Self::section_header("Keyboard Shortcuts", colors))
                     .child(
                         div()
                             .flex()
@@ -1904,52 +2040,134 @@ impl SettingsPanel {
                             .bg(colors.bg_panel)
                             .border_1()
                             .border_color(colors.border)
-                            .children(
-                                [
-                                    ("Command Palette / Search", "⌘K · ⌥⌘F · Ctrl+K"),
-                                    ("Settings", "⌘, · Ctrl+,"),
-                                    ("Refresh", "⌘R · Ctrl+R"),
-                                    ("Create Resource", "⌘N · Ctrl+N"),
-                                    ("Namespace Picker", "⇧⌘N · Ctrl+Shift+N"),
-                                    ("Toggle Sidebar", "⌃⌘S · Ctrl+Alt+S"),
-                                    ("Toggle Inspector", "⌃⌘I · Ctrl+Shift+I"),
-                                    ("Next Theme", "⌥⌘T · Ctrl+Alt+T"),
-                                    ("New Tab / Close Tab", "⌘T / ⌘W · Ctrl+T / Ctrl+W"),
-                                    ("Switch Tabs", "⇧⌘[ / ⇧⌘] · Ctrl+Shift+[ / ]"),
-                                    ("Split View", "⌘\\ · Ctrl+\\"),
-                                    ("Cost Lens", "⌘$ · Ctrl+$"),
-                                    ("DVR Back / Forward 10s", "[ / ]"),
-                                    ("DVR Return to Live", "⌘L · Esc"),
-                                ]
-                                .into_iter()
-                                .enumerate()
-                                .map(
-                                    |(index, (action, shortcut))| {
-                                        let divider = index + 1 < 14;
-                                        let mut row = div()
-                                            .flex()
-                                            .items_center()
-                                            .justify_between()
-                                            .gap_3()
-                                            .px_4()
-                                            .py_2p5()
-                                            .text_xs();
-                                        if divider {
-                                            row = row.border_b_1().border_color(colors.border);
-                                        }
-                                        row.child(
-                                            div().text_color(colors.text_primary).child(action),
-                                        )
-                                        .child(
-                                            div()
-                                                .font_family(crate::theme::FONT_MONO)
-                                                .text_color(colors.text_secondary)
-                                                .child(shortcut),
-                                        )
-                                    },
-                                ),
-                            ),
+                            .children(shortcuts.into_iter().enumerate().map(
+                                |(index, (action, shortcut))| {
+                                    let mut row = div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_3()
+                                        .px_4()
+                                        .py_2p5()
+                                        .text_xs();
+                                    if index + 1 < shortcut_count {
+                                        row = row.border_b_1().border_color(colors.border);
+                                    }
+                                    row.child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .text_color(colors.text_primary)
+                                            .child(action),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .font_family(crate::theme::FONT_MONO)
+                                            .text_color(colors.text_secondary)
+                                            .child(shortcut),
+                                    )
+                                },
+                            )),
                     ),
             )
+    }
+
+    fn render_ai_privacy_group(
+        settings_manager: Arc<SettingsManager>,
+        settings: &AppSettings,
+        on_change: impl Fn(&mut Window, &mut App) + 'static + Clone,
+        colors: &ThemeColors,
+    ) -> impl IntoElement {
+        let policy = settings.ai_privacy.provider_policy.clone();
+        let cap = settings.ai_privacy.monthly_spend_cap_usd.round() as u64;
+        let explicit_only = settings.ai_privacy.explicit_click_only;
+
+        let policy_id: u64 = match policy.as_str() {
+            "disabled" => 0,
+            "hybrid" => 2,
+            _ => 1,
+        };
+        let policy_options: &[(u64, &'static str)] =
+            &[(0, "Disabled"), (1, "Local Only"), (2, "Hybrid")];
+        let cap_options: &[(u64, &'static str)] =
+            &[(0, "$0"), (15, "$15"), (50, "$50"), (100, "$100")];
+
+        let mgr_policy = settings_manager.clone();
+        let cb_policy = on_change.clone();
+        let mgr_cap = settings_manager.clone();
+        let cb_cap = on_change.clone();
+        let mgr_explicit = settings_manager;
+        let cb_explicit = on_change;
+
+        div().flex().flex_col().gap_4().child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded(px(8.0))
+                .bg(colors.bg_panel)
+                .border_1()
+                .border_color(colors.border_subtle)
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Provider policy",
+                    "Local Ollama by default; optional cloud fallback only when explicitly enabled",
+                    "ai-provider-policy",
+                    policy_options,
+                    policy_id,
+                    false,
+                    false,
+                    move |value: u64, win: &mut Window, app: &mut App| {
+                        let next = match value {
+                            0 => "disabled",
+                            2 => "hybrid",
+                            _ => "local_only",
+                        };
+                        let _ = mgr_policy.update_settings(|s| {
+                            s.ai_privacy.provider_policy = next.to_string();
+                        });
+                        cb_policy(win, app);
+                    },
+                ))
+                .child(Self::render_segmented_row(
+                    colors,
+                    "Monthly spend cap",
+                    "Auto-falls back to local model once cap is reached",
+                    "ai-spend-cap",
+                    cap_options,
+                    cap,
+                    true,
+                    false,
+                    move |value: u64, win: &mut Window, app: &mut App| {
+                        let _ = mgr_cap.update_settings(|s| {
+                            s.ai_privacy.monthly_spend_cap_usd = value as f32;
+                        });
+                        cb_cap(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-ai-explicit-only",
+                    "Explicit click only",
+                    "Never run background AI calls automatically",
+                    explicit_only,
+                    true,
+                    colors,
+                    move |_, win, app| {
+                        let _ = mgr_explicit.update_settings(|s| {
+                            s.ai_privacy.explicit_click_only = !s.ai_privacy.explicit_click_only;
+                        });
+                        cb_explicit(win, app);
+                    },
+                ))
+                .child(Self::render_toggle_row(
+                    "toggle-ai-exclude-secrets",
+                    "Exclude Kubernetes Secrets",
+                    "Mandatory — Secret payloads and env values are never sent (cannot be disabled)",
+                    true,
+                    true,
+                    colors,
+                    |_, _, _| {},
+                )),
+        )
     }
 }

@@ -1,3 +1,5 @@
+pub mod quiet_modules;
+
 use crate::core::capabilities::ClusterCapabilities;
 use crate::core::inspector_trait::BadgeTone;
 use crate::modules::extensions::databases::CnpgClusterInfo;

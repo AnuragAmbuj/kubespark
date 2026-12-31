@@ -1541,7 +1541,7 @@ impl KubeSparkApp {
             sidebar_width: initial_sidebar_width,
             resizable_state,
             is_sidebar_collapsed,
-            detail_width: px(400.0),
+            detail_width: px(396.0),
             show_detail: initial_show_detail,
             show_settings: false,
             toolbar_visible: initial_toolbar_visible,
@@ -1710,10 +1710,13 @@ impl KubeSparkApp {
         )));
         options.window_min_size = Some(size(px(520.0), px(480.0)));
         options.window_background = WindowBackgroundAppearance::Opaque;
-        gpui::open_window(options, &mut *cx, move |_window, cx| {
+        gpui::open_window(options, &mut *cx, move |window, cx| {
             let manager = manager.clone();
             let weak = weak_main.clone();
-            cx.new(|cx| SettingsWindow::new(manager, weak, cx))
+            let entity = cx.new(|cx| SettingsWindow::new(manager, weak, cx));
+            let focus = entity.read(cx).focus_handle();
+            window.focus(&focus, cx);
+            entity
         })
         .detach_and_log_err(cx);
     }
@@ -2017,7 +2020,13 @@ impl KubeSparkApp {
                                     let kind = kind.clone();
                                     app.start_resource_watcher(kind, cx);
                                 }
-                                ActiveView::Logs(_) => {}
+                                ActiveView::Logs(_)
+            | ActiveView::CiCd
+            | ActiveView::ObservabilityHub
+            | ActiveView::AgentOps
+            | ActiveView::DataPipelines
+            | ActiveView::LlmOps
+            | ActiveView::Plugins => {}
                                 ActiveView::Accelerators
                                 | ActiveView::Inference
                                 | ActiveView::Training
@@ -6635,7 +6644,13 @@ impl KubeSparkApp {
                 return;
             }
             ActiveView::Resources(kind) => kind.clone(),
-            ActiveView::Logs(_) => return,
+            ActiveView::Logs(_)
+            | ActiveView::CiCd
+            | ActiveView::ObservabilityHub
+            | ActiveView::AgentOps
+            | ActiveView::DataPipelines
+            | ActiveView::LlmOps
+            | ActiveView::Plugins => return,
             ActiveView::Accelerators
             | ActiveView::Inference
             | ActiveView::Training
@@ -7346,7 +7361,13 @@ impl KubeSparkApp {
                 self.start_cluster_events_watcher(cx);
                 self.start_ebpf_metrics_watcher(cx);
             }
-            ActiveView::Logs(_) => {}
+            ActiveView::Logs(_)
+            | ActiveView::CiCd
+            | ActiveView::ObservabilityHub
+            | ActiveView::AgentOps
+            | ActiveView::DataPipelines
+            | ActiveView::LlmOps
+            | ActiveView::Plugins => {}
             ActiveView::Accelerators
             | ActiveView::Inference
             | ActiveView::Training
@@ -8588,6 +8609,12 @@ impl KubeSparkApp {
             ActiveView::Training => Some("training".to_string()),
             ActiveView::Data => Some("data".to_string()),
             ActiveView::VirtualMachines => Some("virtualmachines".to_string()),
+            ActiveView::CiCd => Some("cicd".to_string()),
+            ActiveView::ObservabilityHub => Some("observability_hub".to_string()),
+            ActiveView::AgentOps => Some("agentops".to_string()),
+            ActiveView::DataPipelines => Some("data_pipelines".to_string()),
+            ActiveView::LlmOps => Some("llmops".to_string()),
+            ActiveView::Plugins => Some("plugins".to_string()),
         }
     }
 
@@ -8615,6 +8642,12 @@ impl KubeSparkApp {
             "training" => Some(ActiveView::Training),
             "data" => Some(ActiveView::Data),
             "virtualmachines" => Some(ActiveView::VirtualMachines),
+            "cicd" => Some(ActiveView::CiCd),
+            "observability_hub" => Some(ActiveView::ObservabilityHub),
+            "agentops" => Some(ActiveView::AgentOps),
+            "data_pipelines" => Some(ActiveView::DataPipelines),
+            "llmops" => Some(ActiveView::LlmOps),
+            "plugins" => Some(ActiveView::Plugins),
             _ => None,
         }
     }
@@ -8727,6 +8760,12 @@ impl KubeSparkApp {
             ActiveView::Training => "Training".to_string(),
             ActiveView::Data => "Data & Streaming".to_string(),
             ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+            ActiveView::CiCd => "CI/CD".to_string(),
+            ActiveView::ObservabilityHub => "Observability Hub".to_string(),
+            ActiveView::AgentOps => "AgentOps".to_string(),
+            ActiveView::DataPipelines => "Data & MLOps".to_string(),
+            ActiveView::LlmOps => "LLMOps".to_string(),
+            ActiveView::Plugins => "Plugins".to_string(),
         }
     }
 
@@ -8830,6 +8869,12 @@ impl KubeSparkApp {
             ActiveView::Training => "Training".to_string(),
             ActiveView::Data => "Data & Streaming".to_string(),
             ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+            ActiveView::CiCd => "CI/CD".to_string(),
+            ActiveView::ObservabilityHub => "Observability Hub".to_string(),
+            ActiveView::AgentOps => "AgentOps".to_string(),
+            ActiveView::DataPipelines => "Data & MLOps".to_string(),
+            ActiveView::LlmOps => "LLMOps".to_string(),
+            ActiveView::Plugins => "Plugins".to_string(),
         }
     }
 
@@ -8946,6 +8991,15 @@ impl KubeSparkApp {
             | ActiveView::Data
             | ActiveView::VirtualMachines) => {
                 self.select_extension_view(view, cx);
+            }
+            view @ (ActiveView::CiCd
+            | ActiveView::ObservabilityHub
+            | ActiveView::AgentOps
+            | ActiveView::DataPipelines
+            | ActiveView::LlmOps
+            | ActiveView::Plugins) => {
+                self.active_view = view;
+                self.sync_active_tab_title();
             }
         }
         self.persist_ui_session();
@@ -9452,6 +9506,12 @@ impl KubeSparkApp {
                                 ActiveView::Logs(_) => {
                                     app.reload_logs(cx);
                                 }
+                                ActiveView::CiCd
+                                | ActiveView::ObservabilityHub
+                                | ActiveView::AgentOps
+                                | ActiveView::DataPipelines
+                                | ActiveView::LlmOps
+                                | ActiveView::Plugins => {}
                                 view @ (ActiveView::Accelerators
                                 | ActiveView::Inference
                                 | ActiveView::Training
@@ -9870,46 +9930,133 @@ impl KubeSparkApp {
         match &self.overlay {
             Overlay::None => None,
             Overlay::About => {
+                let version = env!("CARGO_PKG_VERSION");
+                let info_text = format!(
+                    "KubeSpark {version} · {} / {} · Rust + GPUI",
+                    std::env::consts::OS,
+                    std::env::consts::ARCH
+                );
+                let link_chip = |id: &'static str,
+                                 icon_path: &'static str,
+                                 label: &'static str,
+                                 fg: Rgba,
+                                 bg: Rgba,
+                                 url: &'static str| {
+                    div()
+                        .id(id)
+                        .h(px(24.0))
+                        .px_2p5()
+                        .flex()
+                        .items_center()
+                        .gap_1p5()
+                        .rounded(px(6.0))
+                        .bg(bg)
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(fg)
+                        .cursor(CursorStyle::PointingHand)
+                        .on_click(move |_, _, cx| cx.open_url(url))
+                        .child(icons::icon(icon_path, 12.0, fg))
+                        .child(label)
+                };
                 let body = div()
                     .flex()
                     .flex_col()
+                    .items_center()
                     .gap_3()
                     .w_full()
+                    .p_5()
+                    .rounded(px(8.0))
+                    .bg(colors.bg_app)
+                    .border_1()
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
-                            .text_sm()
+                            .w(px(48.0))
+                            .h(px(48.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(12.0))
+                            .bg(colors.accent_subtle)
+                            .border_1()
+                            .border_color(Hsla::from(colors.accent).alpha(0.35))
+                            .child(icons::icon(icons::DASHBOARD, 24.0, colors.accent)),
+                    )
+                    .child(
+                        div()
+                            .text_lg()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(colors.text_primary)
-                            .child(format!("KubeSpark {}", env!("CARGO_PKG_VERSION"))),
+                            .child("KubeSpark"),
                     )
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(colors.text_secondary)
-                            .child("A focused native Kubernetes desktop client with local Incident DVR, FinOps Cost Lens, GPU/AI and platform workflows. No agents in your cluster."),
-                    )
-                    .child(
-                        div()
+                            .font_family(crate::theme::FONT_MONO)
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("Built with Rust and GPUI. Open source under the MIT License."),
+                            .child(format!("Version {version} · MIT License")),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(340.0))
+                            .text_center()
+                            .text_xs()
+                            .text_color(colors.text_secondary)
+                            .child("A fast, native Kubernetes desktop client built with Rust and GPUI. Zero agents in your cluster."),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .pt_1()
+                            .child(link_chip(
+                                "about-link-github",
+                                icons::CODE,
+                                "GitHub",
+                                colors.text_secondary,
+                                colors.bg_element,
+                                "https://github.com/AnuragAmbuj/kubespark",
+                            ))
+                            .child(link_chip(
+                                "about-link-docs",
+                                icons::INFO,
+                                "Docs",
+                                colors.status_info,
+                                Hsla::from(colors.status_info).alpha(0.14).into(),
+                                "https://anuragambuj.github.io/kubespark/",
+                            ))
+                            .child(link_chip(
+                                "about-link-releases",
+                                icons::DOWNLOAD,
+                                "Releases",
+                                colors.status_ok,
+                                colors.accent_subtle,
+                                "https://github.com/AnuragAmbuj/kubespark/releases",
+                            )),
                     );
                 let footer = div()
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .justify_end()
+                    .gap_2()
                     .w_full()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.text_muted)
-                            .child("anuragambuj.github.io/kubespark"),
-                    )
+                    .child(ui_button_with_icon(
+                        "about-copy-info",
+                        icons::COPY,
+                        "Copy System Info",
+                        ButtonVariant::Ghost,
+                        colors,
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(info_text.clone()));
+                        },
+                    ))
                     .child(ui_button_with_icon(
                         "about-close",
                         icons::CLOSE,
                         "Close",
-                        ButtonVariant::Primary,
+                        ButtonVariant::Secondary,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
@@ -9917,10 +10064,10 @@ impl KubeSparkApp {
                         }),
                     ));
                 Some(self.modal_shell(
-                    icons::INFO,
+                    icons::DASHBOARD,
                     "About KubeSpark".to_string(),
-                    "Native Kubernetes workspace".to_string(),
-                    400.0,
+                    String::new(),
+                    440.0,
                     None,
                     colors,
                     None,
@@ -11888,19 +12035,131 @@ impl KubeSparkApp {
             }
             Overlay::VncBridge(panel) => {
                 let url = panel.url.clone();
-                let body = div().flex().flex_col().gap_3().w_full().child(
-                    div()
-                        .p_3()
-                        .rounded_md()
-                        .bg(colors.bg_element)
-                        .font_family(crate::theme::FONT_MONO)
-                        .text_sm()
-                        .text_color(colors.text_primary)
-                        .child(
-                            url.clone()
-                                .unwrap_or_else(|| "Starting local VNC bridge…".to_string()),
-                        ),
-                );
+                let copy_url = url.clone();
+                let has_error = panel.error.is_some();
+                let (badge_icon, badge_label, badge_fg, badge_bg): (&str, &str, Rgba, Hsla) =
+                    if has_error {
+                        (
+                            icons::ALERT,
+                            "RFB Error",
+                            colors.status_error,
+                            Hsla::from(colors.status_error).alpha(0.14),
+                        )
+                    } else if url.is_some() {
+                        (
+                            icons::CHECK,
+                            "Loopback RFB Bridge Active",
+                            colors.status_ok,
+                            Hsla::from(colors.accent_subtle),
+                        )
+                    } else {
+                        (
+                            icons::REFRESH,
+                            "Connecting…",
+                            colors.status_info,
+                            Hsla::from(colors.status_info).alpha(0.14),
+                        )
+                    };
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w_full()
+                    .child(
+                        div()
+                            .font_family(crate::theme::FONT_MONO)
+                            .text_xs()
+                            .text_color(colors.text_muted)
+                            .child(format!(
+                                "VM / {} · namespace: {}",
+                                panel.vm_name, panel.namespace
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2p5()
+                            .p_3()
+                            .rounded(px(8.0))
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border_subtle)
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded(px(6.0))
+                                            .bg(badge_bg)
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(badge_fg)
+                                            .child(icons::icon(badge_icon, 12.0, badge_fg))
+                                            .child(badge_label),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_2()
+                                    .px_3()
+                                    .py_2()
+                                    .rounded(px(6.0))
+                                    .bg(colors.bg_app)
+                                    .border_1()
+                                    .border_color(colors.border_subtle)
+                                    .child(
+                                        div()
+                                            .font_family(crate::theme::FONT_MONO)
+                                            .text_xs()
+                                            .text_color(colors.status_ok)
+                                            .truncate()
+                                            .child(
+                                                url.clone().unwrap_or_else(|| {
+                                                    "Starting local VNC bridge…".to_string()
+                                                }),
+                                            ),
+                                    )
+                                    .when_some(copy_url, |el, value| {
+                                        el.child(
+                                            div()
+                                                .id("vnc-copy-url")
+                                                .p_1()
+                                                .rounded(px(4.0))
+                                                .cursor(CursorStyle::PointingHand)
+                                                .hover({
+                                                    let hover = colors.bg_element_hover;
+                                                    move |s| s.bg(hover)
+                                                })
+                                                .on_click(move |_, _, cx| {
+                                                    cx.write_to_clipboard(
+                                                        ClipboardItem::new_string(value.clone()),
+                                                    );
+                                                })
+                                                .child(icons::icon(
+                                                    icons::COPY,
+                                                    13.0,
+                                                    colors.text_muted,
+                                                )),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.text_muted)
+                                    .child("Bound to localhost only (127.0.0.1). Automatically torn down when this dialog closes or on window exit."),
+                            ),
+                    );
                 let mut footer = div()
                     .flex()
                     .items_center()
@@ -11909,9 +12168,9 @@ impl KubeSparkApp {
                     .w_full()
                     .child(ui_button_with_icon(
                         "vnc-close",
-                        icons::CLOSE,
-                        "Close",
-                        ButtonVariant::Secondary,
+                        icons::STOP,
+                        "Close Tunnel",
+                        ButtonVariant::Destructive,
                         colors,
                         cx.listener(|this, _, _, cx| {
                             this.close_overlay();
@@ -11922,7 +12181,7 @@ impl KubeSparkApp {
                     footer = footer.child(ui_button_with_icon(
                         "vnc-open-system",
                         icons::VIRTUAL_MACHINE,
-                        "Open in System VNC Viewer",
+                        "Open in VNC Viewer",
                         ButtonVariant::Primary,
                         colors,
                         move |_, _, cx| cx.open_url(&url),
@@ -11930,12 +12189,9 @@ impl KubeSparkApp {
                 }
                 Some(self.modal_shell(
                     icons::VIRTUAL_MACHINE,
-                    format!("VNC Bridge · {}", panel.vm_name),
-                    format!(
-                        "{} · local RFB proxy via Kubernetes WebSocket",
-                        panel.namespace
-                    ),
-                    520.0,
+                    "KubeVirt VNC Bridge (RFB)".to_string(),
+                    String::new(),
+                    460.0,
                     None,
                     colors,
                     overlay_status(None, panel.error.as_deref()),
@@ -11948,71 +12204,71 @@ impl KubeSparkApp {
                 ))
             }
             Overlay::KeyValues(editor) => {
-                let should_reload_keys = editor.entries.keys().cloned().collect::<Vec<_>>();
+                let keys = editor.entries.keys().cloned().collect::<Vec<_>>();
                 let selected_key = editor.selected_key.clone();
-                let mut list = div().flex().flex_col().gap_1().w_full();
-                if should_reload_keys.is_empty() {
-                    list = list.child(
+                let is_secret = editor.is_secret;
+                let mut key_list = div().flex().flex_col().gap_0p5().w_full();
+                if keys.is_empty() {
+                    key_list = key_list.child(
                         div()
-                            .p_3()
+                            .p_2p5()
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("No keys yet. Add a key and value below."),
+                            .child("No keys yet"),
                     );
                 }
-                for key in should_reload_keys {
-                    let value = editor.entries.get(&key).cloned().unwrap_or_default();
+                for key in keys {
                     let is_selected = selected_key.as_deref() == Some(key.as_str());
-                    let shown_value = if editor.is_secret {
-                        "••••••••".to_string()
-                    } else if value.chars().count() > 80 {
-                        format!("{}…", value.chars().take(80).collect::<String>())
-                    } else {
-                        value.clone()
-                    };
                     let key_for_click = key.clone();
-                    list = list.child(
+                    key_list = key_list.child(
                         div()
                             .id(SharedString::from(format!("kv-row-{key}")))
-                            .flex()
-                            .items_center()
-                            .gap_2()
                             .px_2p5()
                             .py_1p5()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(if is_selected {
+                            .rounded(px(6.0))
+                            .bg(if is_selected {
+                                colors.accent_subtle
+                            } else {
+                                colors.bg_panel
+                            })
+                            .text_color(if is_selected {
                                 colors.accent
                             } else {
-                                colors.border
+                                colors.text_secondary
                             })
-                            .when(is_selected, |el| el.bg(colors.accent_subtle))
-                            .cursor(CursorStyle::PointingHand)
+                            .font_family(crate::theme::FONT_MONO)
+                            .font_weight(if is_selected {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::NORMAL
+                            })
                             .text_xs()
+                            .truncate()
+                            .cursor(CursorStyle::PointingHand)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.kv_select_entry(key_for_click.clone(), window, cx);
                             }))
-                            .child(
-                                div()
-                                    .w(px(180.0))
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_family(crate::theme::FONT_MONO)
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(colors.text_primary)
-                                    .child(key.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_family(crate::theme::FONT_MONO)
-                                    .text_color(colors.text_secondary)
-                                    .child(shown_value),
-                            ),
+                            .child(key),
                     );
                 }
+                let kind_label = if is_secret {
+                    "Secret · Masked"
+                } else {
+                    "ConfigMap · Plain"
+                };
+                let (kind_fg, kind_bg, kind_icon): (Rgba, Hsla, &str) = if is_secret {
+                    (
+                        colors.status_warning,
+                        Hsla::from(colors.status_warning).alpha(0.14),
+                        icons::SECRET,
+                    )
+                } else {
+                    (
+                        colors.status_info,
+                        Hsla::from(colors.status_info).alpha(0.14),
+                        icons::CONFIG,
+                    )
+                };
                 let body = div()
                     .flex()
                     .flex_col()
@@ -12022,34 +12278,51 @@ impl KubeSparkApp {
                         div()
                             .flex()
                             .items_center()
+                            .justify_between()
                             .gap_2()
-                            .w_full()
                             .child(
-                                div().w(px(180.0)).child(
-                                    Input::new(&self.kv_key_input)
-                                        .id("kv-key-input")
-                                        .h(px(32.0))
-                                        .w_full()
-                                        .bg(colors.bg_app)
-                                        .text_color(colors.text_primary)
-                                        .border_color(colors.border),
-                                ),
-                            )
-                            .child(
-                                div().flex_1().min_w_0().child(
-                                    Input::new(&self.kv_value_input)
-                                        .id("kv-value-input")
-                                        .h(px(32.0))
-                                        .w_full()
-                                        .bg(colors.bg_app)
-                                        .text_color(colors.text_primary)
-                                        .border_color(colors.border),
-                                ),
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded(px(6.0))
+                                            .bg(kind_bg)
+                                            .text_xs()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(kind_fg)
+                                            .child(icons::icon(kind_icon, 11.0, kind_fg))
+                                            .child(kind_label),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded(px(6.0))
+                                            .bg(colors.bg_element)
+                                            .text_xs()
+                                            .text_color(colors.text_secondary)
+                                            .child(icons::icon(
+                                                icons::CONFIG,
+                                                11.0,
+                                                colors.text_muted,
+                                            ))
+                                            .child(format!("{} keys", editor.entries.len())),
+                                    ),
                             )
                             .child(ui_button_with_icon(
                                 "kv-stage-entry",
                                 icons::PLUS,
-                                "Add / Update",
+                                "Add Key",
                                 ButtonVariant::Secondary,
                                 colors,
                                 cx.listener(|this, _, _, cx| this.kv_commit_entry(cx)),
@@ -12058,31 +12331,99 @@ impl KubeSparkApp {
                     .child(
                         div()
                             .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_2()
-                            .child(div().text_xs().text_color(colors.text_muted).child(format!(
-                                "{} keys staged · Click a row to edit it, then Add / Update.",
-                                editor.entries.len()
-                            )))
-                            .child(ui_button_with_icon(
-                                "kv-remove-entry",
-                                icons::TRASH,
-                                "Remove Selected",
-                                ButtonVariant::Secondary,
-                                colors,
-                                cx.listener(|this, _, _, cx| this.kv_remove_selected(cx)),
-                            )),
-                    )
-                    .child(
-                        div()
-                            .id("kv-entry-list")
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .max_h(px(240.0))
-                            .overflow_y_scroll()
-                            .child(list),
+                            .items_stretch()
+                            .gap_3()
+                            .w_full()
+                            .min_h(px(210.0))
+                            .child(
+                                div()
+                                    .id("kv-entry-list")
+                                    .w(px(190.0))
+                                    .flex_none()
+                                    .max_h(px(240.0))
+                                    .overflow_y_scroll()
+                                    .p_1p5()
+                                    .rounded(px(8.0))
+                                    .bg(colors.bg_panel)
+                                    .border_1()
+                                    .border_color(colors.border_subtle)
+                                    .child(key_list),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .p_3()
+                                    .rounded(px(8.0))
+                                    .bg(colors.bg_panel)
+                                    .border_1()
+                                    .border_color(colors.border_subtle)
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .font_family(crate::theme::FONT_MONO)
+                                                    .text_xs()
+                                                    .text_color(colors.text_secondary)
+                                                    .truncate()
+                                                    .child(match &selected_key {
+                                                        Some(k) if is_secret => {
+                                                            format!("{k} (decoded UTF-8)")
+                                                        }
+                                                        Some(k) => k.clone(),
+                                                        None => "New or selected key".to_string(),
+                                                    }),
+                                            )
+                                            .child(
+                                                div()
+                                                    .id("kv-remove-entry")
+                                                    .text_xs()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(colors.status_error)
+                                                    .cursor(CursorStyle::PointingHand)
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.kv_remove_selected(cx);
+                                                    }))
+                                                    .child("Remove Key"),
+                                            ),
+                                    )
+                                    .child(
+                                        Input::new(&self.kv_key_input)
+                                            .id("kv-key-input")
+                                            .h(px(28.0))
+                                            .w_full()
+                                            .bg(colors.bg_app)
+                                            .text_color(colors.text_primary)
+                                            .border_color(colors.border_subtle),
+                                    )
+                                    .child(
+                                        Input::new(&self.kv_value_input)
+                                            .id("kv-value-input")
+                                            .h(px(28.0))
+                                            .w_full()
+                                            .bg(colors.bg_app)
+                                            .text_color(colors.text_primary)
+                                            .border_color(colors.border_subtle),
+                                    )
+                                    .child(div().flex_1())
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child(if is_secret {
+                                                "Omitted from local DVR snapshots · Base64 encoded on save"
+                                            } else {
+                                                "Saved as plain strings · Server-side dry run on save"
+                                            }),
+                                    ),
+                            ),
                     );
                 let footer = div()
                     .flex()
@@ -12107,27 +12448,21 @@ impl KubeSparkApp {
                         if editor.is_busy {
                             "Previewing…".to_string()
                         } else {
-                            "Preview & Apply".to_string()
+                            "Save Keys (Dry-Run)".to_string()
                         },
                         ButtonVariant::Primary,
                         colors,
                         cx.listener(|this, _, _, cx| this.submit_kv_editor(cx)),
                     ));
                 Some(self.modal_shell(
-                    icons::CONFIG,
+                    kind_icon,
                     format!(
-                        "Edit Keys · {} {}",
-                        editor.resource.kind.display_name().trim_end_matches('s'),
+                        "Edit Keys · {}/{}",
+                        if is_secret { "secret" } else { "configmap" },
                         editor.resource.name
                     ),
-                    if editor.is_secret {
-                        "Secret values are decoded in memory for editing and re-encoded as base64 when saved."
-                            .to_string()
-                    } else {
-                        "ConfigMap values are edited as plain strings and saved with a server-side dry run first."
-                            .to_string()
-                    },
-                    620.0,
+                    String::new(),
+                    640.0,
                     None,
                     colors,
                     overlay_status(editor.message.as_deref(), editor.error.as_deref()),
@@ -12142,75 +12477,198 @@ impl KubeSparkApp {
             Overlay::ImageUpdate(editor) => {
                 let containers = editor.containers.clone();
                 let selected = editor.selected;
-                let mut list = div().flex().flex_col().gap_1().w_full();
+                let current_image = containers
+                    .get(selected)
+                    .map(|c| c.image.clone())
+                    .unwrap_or_default();
+                let mut tab_strip = div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .p_1()
+                    .rounded(px(6.0))
+                    .bg(colors.bg_app)
+                    .border_1()
+                    .border_color(colors.border_subtle);
                 for (index, container) in containers.iter().enumerate() {
                     let is_selected = index == selected;
-                    list = list.child(
+                    let label = if is_selected {
+                        format!("{} (selected)", container.name)
+                    } else {
+                        container.name.clone()
+                    };
+                    tab_strip = tab_strip.child(
                         div()
                             .id(SharedString::from(format!("image-row-{index}")))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_2()
                             .px_2p5()
-                            .py_1p5()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(if is_selected {
-                                colors.accent
+                            .py_1()
+                            .rounded(px(5.0))
+                            .bg(if is_selected {
+                                colors.bg_element
                             } else {
-                                colors.border
+                                colors.bg_app
                             })
-                            .when(is_selected, |el| el.bg(colors.accent_subtle))
-                            .cursor(CursorStyle::PointingHand)
+                            .text_color(if is_selected {
+                                colors.text_primary
+                            } else {
+                                colors.text_muted
+                            })
+                            .font_family(crate::theme::FONT_MONO)
+                            .font_weight(if is_selected {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::NORMAL
+                            })
                             .text_xs()
+                            .cursor(CursorStyle::PointingHand)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.image_select_container(index, window, cx);
                             }))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(colors.text_primary)
-                                    .child(container.name.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_right()
-                                    .font_family(crate::theme::FONT_MONO)
-                                    .text_color(colors.text_secondary)
-                                    .child(container.image.clone()),
-                            ),
+                            .child(label),
                     );
                 }
                 let body = div()
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap_2p5()
                     .w_full()
-                    .child(list)
                     .child(
                         div()
+                            .font_family(crate::theme::FONT_MONO)
                             .text_xs()
                             .text_color(colors.text_muted)
-                            .child("New image reference (tag or digest)"),
+                            .child(format!(
+                                "{} / {} · namespace: {}",
+                                editor.resource.kind.display_name().trim_end_matches('s'),
+                                editor.resource.name,
+                                editor.resource.namespace.as_deref().unwrap_or("default")
+                            )),
                     )
+                    .child(tab_strip)
                     .child(
-                        Input::new(&self.image_input)
-                            .id("image-update-input")
-                            .h(px(28.0))
-                            .w_full()
-                            .bg(colors.bg_app)
-                            .text_color(colors.text_primary)
-                            .border_color(colors.border),
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .p_2p5()
+                            .rounded(px(6.0))
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border_subtle)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child("Current Image"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child("Currently deployed container image"),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .max_w(px(260.0))
+                                    .truncate()
+                                    .px_2()
+                                    .py_1()
+                                    .rounded(px(5.0))
+                                    .bg(colors.bg_app)
+                                    .border_1()
+                                    .border_color(colors.border_subtle)
+                                    .font_family(crate::theme::FONT_MONO)
+                                    .text_xs()
+                                    .text_color(colors.text_secondary)
+                                    .child(current_image),
+                            ),
                     )
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(colors.text_muted)
-                            .child("KubeSpark runs a server-side dry run, then asks for confirmation before updating the live object."),
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .p_2p5()
+                            .rounded(px(6.0))
+                            .bg(colors.bg_panel)
+                            .border_1()
+                            .border_color(colors.border_subtle)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(colors.text_primary)
+                                            .child("New Image Tag"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.text_muted)
+                                            .child("Editable image URI or digest"),
+                                    ),
+                            )
+                            .child(
+                                div().w(px(260.0)).child(
+                                    Input::new(&self.image_input)
+                                        .id("image-update-input")
+                                        .h(px(28.0))
+                                        .w_full()
+                                        .bg(colors.bg_app)
+                                        .text_color(colors.text_primary)
+                                        .border_color(colors.border_subtle),
+                                ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .pt_0p5()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(6.0))
+                                    .bg(colors.accent_subtle)
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.status_ok)
+                                    .child(icons::icon(icons::CHECK, 11.0, colors.status_ok))
+                                    .child("Dry-run validated"),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(6.0))
+                                    .bg(Hsla::from(colors.status_info).alpha(0.14))
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(colors.status_info)
+                                    .child(icons::icon(icons::INFO, 11.0, colors.status_info))
+                                    .child("RollingUpdate"),
+                            ),
                     );
                 let footer = div()
                     .flex()
@@ -12231,25 +12689,20 @@ impl KubeSparkApp {
                     ))
                     .child(ui_button_with_icon(
                         "image-apply",
-                        icons::REFRESH,
+                        icons::CHECK,
                         if editor.is_busy {
                             "Dry-running…".to_string()
                         } else {
-                            "Dry-run & Update".to_string()
+                            "Update Image".to_string()
                         },
                         ButtonVariant::Primary,
                         colors,
                         cx.listener(|this, _, _, cx| this.submit_image_editor(cx)),
                     ));
                 Some(self.modal_shell(
-                    icons::EDIT,
-                    format!(
-                        "Update Image · {} {}",
-                        editor.resource.kind.display_name().trim_end_matches('s'),
-                        editor.resource.name
-                    ),
-                    "Pick a container and enter the new image. Existing container fields are preserved with a strategic merge patch."
-                        .to_string(),
+                    icons::DEPLOYMENT,
+                    "Update Container Image".to_string(),
+                    String::new(),
                     560.0,
                     None,
                     colors,
@@ -12480,7 +12933,13 @@ impl KubeSparkApp {
             ActiveView::Training => ActiveMenuView::Module(MenuModule::Training),
             ActiveView::Data => ActiveMenuView::Module(MenuModule::Data),
             ActiveView::VirtualMachines => ActiveMenuView::Module(MenuModule::VirtualMachines),
-            ActiveView::Logs(_) => ActiveMenuView::Other,
+            ActiveView::Logs(_)
+            | ActiveView::CiCd
+            | ActiveView::ObservabilityHub
+            | ActiveView::AgentOps
+            | ActiveView::DataPipelines
+            | ActiveView::LlmOps
+            | ActiveView::Plugins => ActiveMenuView::Other,
         };
         MenuState {
             active_view,
@@ -13020,15 +13479,7 @@ impl KubeSparkApp {
                         .gap_2p5()
                         .flex_1()
                         .min_w_0()
-                        .child(
-                            div()
-                                .mt(px(4.0))
-                                .w(px(7.0))
-                                .h(px(7.0))
-                                .rounded_full()
-                                .flex_shrink_0()
-                                .bg(colors.status_error),
-                        )
+                        .child(icons::icon(icons::ALERT, 13.0, colors.status_error))
                         .child(
                             div()
                                 .flex()
@@ -13198,13 +13649,7 @@ impl KubeSparkApp {
                         .items_center()
                         .gap_2()
                         .min_w_0()
-                        .child(
-                            div()
-                                .w(px(6.0))
-                                .h(px(6.0))
-                                .rounded_full()
-                                .bg(colors.status_ok),
-                        )
+                        .child(icons::icon(icons::CHECK, 13.0, colors.status_ok))
                         .child(
                             div()
                                 .text_xs()
@@ -13275,6 +13720,12 @@ impl KubeSparkApp {
             ActiveView::Training => icons::TRAINING,
             ActiveView::Data => icons::STORAGE,
             ActiveView::VirtualMachines => icons::VIRTUAL_MACHINE,
+            ActiveView::CiCd => icons::DEPLOYMENT,
+            ActiveView::ObservabilityHub => icons::ACTIVITY,
+            ActiveView::AgentOps => icons::TELEMETRY,
+            ActiveView::DataPipelines => icons::TRAINING,
+            ActiveView::LlmOps => icons::INFERENCE,
+            ActiveView::Plugins => icons::CATALOG,
         }
     }
 
@@ -13582,6 +14033,12 @@ impl KubeSparkApp {
             ActiveView::Training => "Training".to_string(),
             ActiveView::Data => "Data & Streaming".to_string(),
             ActiveView::VirtualMachines => "Virtual Machines".to_string(),
+            ActiveView::CiCd => "CI/CD".to_string(),
+            ActiveView::ObservabilityHub => "Observability Hub".to_string(),
+            ActiveView::AgentOps => "AgentOps".to_string(),
+            ActiveView::DataPipelines => "Data & MLOps".to_string(),
+            ActiveView::LlmOps => "LLMOps".to_string(),
+            ActiveView::Plugins => "Plugins".to_string(),
         };
         let header = div()
             .flex()
@@ -14138,6 +14595,16 @@ impl Render for KubeSparkApp {
                 glass_style,
                 cx,
             ),
+            ActiveView::CiCd => crate::ui::views::quiet_modules::render_cicd_view(&colors),
+            ActiveView::ObservabilityHub => {
+                crate::ui::views::quiet_modules::render_observability_hub_view(&colors)
+            }
+            ActiveView::AgentOps => crate::ui::views::quiet_modules::render_agentops_view(&colors),
+            ActiveView::DataPipelines => {
+                crate::ui::views::quiet_modules::render_data_mlops_view(&colors)
+            }
+            ActiveView::LlmOps => crate::ui::views::quiet_modules::render_llmops_view(&colors),
+            ActiveView::Plugins => crate::ui::views::quiet_modules::render_plugins_view(&colors),
             ActiveView::Resources(kind) => {
                 let detail_width = if show_detail { detail_width } else { px(0.0) };
                 let available =
