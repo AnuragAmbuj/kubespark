@@ -8579,6 +8579,12 @@ impl KubeSparkApp {
             (ActiveView::Logs(left), ActiveView::Logs(right)) => {
                 left.pod_name == right.pod_name && left.namespace == right.namespace
             }
+            (ActiveView::CiCd, ActiveView::CiCd)
+            | (ActiveView::ObservabilityHub, ActiveView::ObservabilityHub)
+            | (ActiveView::AgentOps, ActiveView::AgentOps)
+            | (ActiveView::DataPipelines, ActiveView::DataPipelines)
+            | (ActiveView::LlmOps, ActiveView::LlmOps)
+            | (ActiveView::Plugins, ActiveView::Plugins) => true,
             (left, right) => {
                 left.extension_kind().is_some() && left.extension_kind() == right.extension_kind()
             }
@@ -8998,8 +9004,10 @@ impl KubeSparkApp {
             | ActiveView::DataPipelines
             | ActiveView::LlmOps
             | ActiveView::Plugins) => {
+                self.close_detail(cx);
+                self.selected_resource = None;
+                self.multi_selected.clear();
                 self.active_view = view;
-                self.show_detail = false;
                 self.sync_active_tab_title();
             }
         }
@@ -9687,6 +9695,18 @@ impl KubeSparkApp {
     fn submit_kv_editor(&mut self, cx: &mut Context<Self>) {
         if self.read_only_guard(cx) {
             return;
+        }
+        // Auto-stage any in-progress edit in the key/value inputs so Save Keys
+        // never silently discards changes when the user didn't click Add Key.
+        let pending_key = self.kv_key_input.read(cx).value().trim().to_string();
+        if !pending_key.is_empty() {
+            let pending_val = self.kv_value_input.read(cx).value().to_string();
+            if let Overlay::KeyValues(editor) = &mut self.overlay {
+                if !editor.is_busy {
+                    editor.entries.insert(pending_key.clone(), pending_val);
+                    editor.selected_key = Some(pending_key);
+                }
+            }
         }
         let Overlay::KeyValues(editor) = &mut self.overlay else {
             return;
@@ -12253,7 +12273,7 @@ impl KubeSparkApp {
                     );
                 }
                 let kind_label = if is_secret {
-                    "Secret · Masked"
+                    "Secret · Decoded"
                 } else {
                     "ConfigMap · Plain"
                 };
@@ -12634,7 +12654,30 @@ impl KubeSparkApp {
                                 ),
                             ),
                     )
-                    .child(
+                    .child({
+                        let strategy = editor
+                            .resource
+                            .metadata
+                            .pointer("/spec/strategy/type")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string);
+                        let dry_run_ok = editor.message.is_some() && editor.error.is_none();
+                        let (dr_label, dr_fg, dr_bg, dr_icon): (&str, Rgba, Hsla, &str) =
+                            if dry_run_ok {
+                                (
+                                    "Dry-run validated",
+                                    colors.status_ok,
+                                    Hsla::from(colors.accent_subtle),
+                                    icons::CHECK,
+                                )
+                            } else {
+                                (
+                                    "Dry-run on save",
+                                    colors.text_secondary,
+                                    Hsla::from(colors.bg_element),
+                                    icons::INFO,
+                                )
+                            };
                         div()
                             .flex()
                             .items_center()
@@ -12648,29 +12691,31 @@ impl KubeSparkApp {
                                     .px_2()
                                     .py_0p5()
                                     .rounded(px(6.0))
-                                    .bg(colors.accent_subtle)
+                                    .bg(dr_bg)
                                     .text_xs()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .text_color(colors.status_ok)
-                                    .child(icons::icon(icons::CHECK, 11.0, colors.status_ok))
-                                    .child("Dry-run validated"),
+                                    .text_color(dr_fg)
+                                    .child(icons::icon(dr_icon, 11.0, dr_fg))
+                                    .child(dr_label),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1()
-                                    .px_2()
-                                    .py_0p5()
-                                    .rounded(px(6.0))
-                                    .bg(Hsla::from(colors.status_info).alpha(0.14))
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(colors.status_info)
-                                    .child(icons::icon(icons::INFO, 11.0, colors.status_info))
-                                    .child("RollingUpdate"),
-                            ),
-                    );
+                            .when_some(strategy, |el, strat| {
+                                el.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_1()
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded(px(6.0))
+                                        .bg(Hsla::from(colors.status_info).alpha(0.14))
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(colors.status_info)
+                                        .child(icons::icon(icons::INFO, 11.0, colors.status_info))
+                                        .child(strat),
+                                )
+                            })
+                    });
                 let footer = div()
                     .flex()
                     .items_center()

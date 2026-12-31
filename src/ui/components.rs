@@ -62,7 +62,20 @@ fn styled_button(
 ) -> Stateful<Div> {
     let (bg, hover_bg, fg, border) = button_palette(variant, colors);
     let accent = colors.accent;
-    let focus_bg = Hsla::from(colors.accent).alpha(0.14);
+    let is_filled = matches!(
+        variant,
+        ButtonVariant::Primary | ButtonVariant::Destructive | ButtonVariant::Danger
+    );
+    let focus_border = if is_filled {
+        colors.text_primary
+    } else {
+        accent
+    };
+    let focus_bg = if is_filled {
+        Hsla::from(bg)
+    } else {
+        Hsla::from(colors.accent).alpha(0.14)
+    };
     let el = div()
         .id(id.into())
         .role(Role::Button)
@@ -78,7 +91,7 @@ fn styled_button(
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .cursor(CursorStyle::PointingHand)
-        .focus_visible(move |s| s.border_color(accent).bg(focus_bg))
+        .focus_visible(move |s| s.border_color(focus_border).bg(focus_bg))
         .on_click(on_click);
 
     if variant == ButtonVariant::Ghost {

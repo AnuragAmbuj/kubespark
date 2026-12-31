@@ -77,6 +77,7 @@ fn action_btn(
         .text_xs()
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
+        .opacity(0.65)
         .child(icons::icon(icon_path, 13.0, fg))
         .child(div().line_height(relative(1.0)).child(label))
         .into_any_element()
@@ -469,11 +470,11 @@ pub fn render_observability_hub_view(colors: &ThemeColors) -> AnyElement {
                 .flex()
                 .flex_wrap()
                 .gap_2()
-                .child(status_chip(icons::CHECK, "Prometheus", colors.status_ok, Hsla::from(colors.accent_subtle)))
-                .child(status_chip(icons::CHECK, "Loki", colors.status_ok, Hsla::from(colors.accent_subtle)))
+                .child(status_chip(icons::INFO, "Prometheus", colors.text_secondary, Hsla::from(colors.bg_element)))
+                .child(status_chip(icons::INFO, "Loki", colors.text_secondary, Hsla::from(colors.bg_element)))
                 .child(status_chip(icons::INFO, "Tempo", colors.text_secondary, Hsla::from(colors.bg_element)))
-                .child(status_chip(icons::ACTIVITY, "OTLP :4317", colors.status_info, Hsla::from(colors.status_info).alpha(0.14)))
-                .child(status_chip(icons::FLOWS, "Beyla eBPF", colors.status_ok, Hsla::from(colors.accent_subtle))),
+                .child(status_chip(icons::ACTIVITY, "OTLP :4317", colors.text_secondary, Hsla::from(colors.bg_element)))
+                .child(status_chip(icons::FLOWS, "Beyla eBPF", colors.text_secondary, Hsla::from(colors.bg_element))),
         )
         .child(segmented_tabs(
             &[
@@ -646,9 +647,9 @@ pub fn render_agentops_view(colors: &ThemeColors) -> AnyElement {
                 )
                 .child(status_chip(
                     icons::SECRET,
-                    "Auto-mask prompts & PII",
-                    colors.status_ok,
-                    Hsla::from(colors.accent_subtle),
+                    "PII masking (pending integration)",
+                    colors.text_secondary,
+                    Hsla::from(colors.bg_element),
                 ))
                 .into_any_element(),
             div()
@@ -734,7 +735,7 @@ pub fn render_llmops_view(colors: &ThemeColors) -> AnyElement {
                 .flex()
                 .gap_3()
                 .child(kpi_card("Avg TTFT", "—", "Time to first token", colors.text_muted, colors))
-                .child(kpi_card("Avg TPOT", "—", "Tokens/s throughput", colors.text_muted, colors))
+                .child(kpi_card("Avg TPOT", "—", "Time per output token (ms)", colors.text_muted, colors))
                 .child(kpi_card("Token Cost", "—", "FinOps Cost Lens", colors.text_muted, colors))
                 .child(kpi_card("Eval Score", "—", "Nightly golden suite", colors.text_muted, colors)),
         )

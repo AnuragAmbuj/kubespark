@@ -171,10 +171,10 @@ fn main() {
                                 let dy = f32::from(db.origin.y);
                                 let dw = f32::from(db.size.width);
                                 let dh = f32::from(db.size.height);
-                                x + 120.0 > dx
-                                    && x < dx + dw - 120.0
-                                    && y + 80.0 > dy
+                                x < dx + dw - 100.0
+                                    && x + w > dx + 100.0
                                     && y < dy + dh - 80.0
+                                    && y + h > dy + 40.0
                             })
                         };
                         if fits_display {

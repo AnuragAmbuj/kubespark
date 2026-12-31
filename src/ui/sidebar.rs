@@ -575,9 +575,16 @@ impl Sidebar {
                 "Cluster API connection status",
                 colors,
             );
+        let status_icon = if connection_label == "Connected" {
+            icons::CHECK
+        } else if connection_label == "Connection issue" {
+            icons::ALERT
+        } else {
+            icons::ACTIVITY
+        };
         if is_collapsed {
             status = status.w(px(26.0)).rounded(px(6.0)).child(icons::icon(
-                icons::CHECK,
+                status_icon,
                 14.0,
                 connection_color,
             ));
@@ -585,15 +592,7 @@ impl Sidebar {
             status = status
                 .px_1p5()
                 .rounded(px(6.0))
-                .child(icons::icon(
-                    if connection_label == "Connected" {
-                        icons::CHECK
-                    } else {
-                        icons::ACTIVITY
-                    },
-                    12.0,
-                    connection_color,
-                ))
+                .child(icons::icon(status_icon, 12.0, connection_color))
                 .child(
                     div()
                         .text_xs()

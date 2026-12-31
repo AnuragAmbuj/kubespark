@@ -84,7 +84,7 @@ Light mode (**Alabaster Paper**) uses `#F5F6F7` canvas, `#ECEEF0` sidebar, `#FFF
 - **Table row**: 34px (header 30px)
 - **Content insets**: 20px
 - **Sidebar width**: 224px default (persisted, draggable, min 160px, max 420px)
-- **Collapsed sidebar**: 96px macOS / 56px Linux & Windows (icon rail)
+- **Collapsed sidebar**: 96px icon rail across all platforms
 - **Detail panel**: 396px
 - **DVR bottom bar**: 34px
 
@@ -221,7 +221,7 @@ Light mode (**Alabaster Paper**) uses `#F5F6F7` canvas, `#ECEEF0` sidebar, `#FFF
 
 ### Settings Window (`⌘,` / `Ctrl+,` or KubeSpark > Settings…)
 - Dedicated window opened from the app menu / shortcut; native title follows the active tab and reopens on the last-used tab
-- Six topic tabs: **Appearance**, **Kubernetes**, **Observability**, **DVR**, **FinOps**, **Editor**; each tab is a centered 520px grouped form with no Done/Save step (changes save immediately). A fixed footer shows auto-save status and Reset to Defaults on every tab.
+- Seven topic tabs: **Appearance**, **Kubernetes**, **Observability**, **DVR**, **FinOps**, **Editor**, and **AI & Privacy**; each tab is a centered 520px grouped form with no Done/Save step (changes save immediately). A fixed footer shows auto-save status and Reset to Defaults on every tab.
 - Appearance starts with a **System** card that follows macOS/Linux light/dark appearance, followed by the 17-palette visual picker with miniature previews and check mark; **Sidebar** (translucent sidebar, sidebar icons) and **Motion** (Interface animations) groups
 - Reset to Defaults uses a destructive two-step confirmation with Cancel and keeps local DVR history
 - Collapsible sidebar groups, hidden/reordered sidebar items, sidebar width; Remember Window restores frame, tabs, selection and inspector state

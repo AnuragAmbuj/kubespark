@@ -2132,7 +2132,7 @@ impl SettingsPanel {
                 .child(Self::render_segmented_row(
                     colors,
                     "Monthly spend cap",
-                    "Auto-falls back to local model once cap is reached",
+                    "Saved preference — enforced once Inline AI is connected",
                     "ai-spend-cap",
                     cap_options,
                     cap,

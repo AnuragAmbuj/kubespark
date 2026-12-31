@@ -448,8 +448,10 @@ impl DashboardView {
                                     icons::CHECK
                                 } else if status_color == self.colors.status_error {
                                     icons::CLOSE
-                                } else {
+                                } else if status_color == self.colors.status_warning {
                                     icons::ALERT
+                                } else {
+                                    icons::INFO
                                 },
                                 12.0,
                                 status_color,
@@ -823,8 +825,10 @@ impl DashboardView {
                                             icons::CHECK
                                         } else if status_color == self.colors.status_error {
                                             icons::CLOSE
-                                        } else {
+                                        } else if status_color == self.colors.status_warning {
                                             icons::ALERT
+                                        } else {
+                                            icons::INFO
                                         },
                                         12.0,
                                         status_color,
@@ -1245,8 +1249,10 @@ impl DashboardView {
                                 icons::CHECK
                             } else if dot_color == self.colors.status_error {
                                 icons::CLOSE
-                            } else {
+                            } else if dot_color == self.colors.status_warning {
                                 icons::ALERT
+                            } else {
+                                icons::INFO
                             },
                             12.0,
                             dot_color,
@@ -1951,8 +1957,10 @@ impl DashboardView {
                             icons::CHECK
                         } else if dot_color == self.colors.status_error {
                             icons::CLOSE
-                        } else {
+                        } else if dot_color == self.colors.status_warning {
                             icons::ALERT
+                        } else {
+                            icons::INFO
                         },
                         12.0,
                         dot_color,
@@ -2152,8 +2160,10 @@ impl DashboardView {
                             .child(icons::icon(
                                 if severity_color == self.colors.status_error {
                                     icons::CLOSE
-                                } else {
+                                } else if severity_color == self.colors.status_warning {
                                     icons::ALERT
+                                } else {
+                                    icons::INFO
                                 },
                                 12.0,
                                 severity_color,

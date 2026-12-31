@@ -54,12 +54,12 @@ pub fn detect_tool_loop(steps: &[AgentStep], max_repeats: u32) -> Option<String>
         }
         if step.name == prev {
             streak += 1;
-            if streak >= max_repeats {
-                return Some(step.name.clone());
-            }
         } else {
             prev = &step.name;
             streak = 1;
+        }
+        if streak >= max_repeats {
+            return Some(step.name.clone());
         }
     }
     None

@@ -1680,8 +1680,10 @@ impl DetailView {
                             .child(icons::icon(
                                 if severity_color == colors.status_error {
                                     icons::CLOSE
-                                } else {
+                                } else if severity_color == colors.status_warning {
                                     icons::ALERT
+                                } else {
+                                    icons::INFO
                                 },
                                 11.0,
                                 severity_color,
