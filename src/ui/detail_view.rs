@@ -307,7 +307,7 @@ impl DetailView {
             .px_4()
             .py_2()
             .border_b_1()
-            .border_color(colors.border)
+            .border_color(colors.border_subtle)
             .children(tabs.into_iter().map(move |(label, icon_path, tab)| {
                 let is_active = active_tab == tab;
                 let on_change = on_tab_change.clone();
@@ -426,17 +426,24 @@ impl DetailView {
 
         let mut action_row = div()
             .flex()
+            .items_center()
+            .justify_between()
+            .w_full()
+            .gap_2()
+            .pb_3()
+            .border_b_1()
+            .border_color(colors.border_subtle);
+        let mut left_actions = div()
+            .flex()
             .flex_wrap()
             .items_center()
-            .justify_center()
-            .w_full()
-            .gap_2();
+            .gap_1p5();
 
         if resource.kind == ResourceKind::Pod {
             let pod_name = resource.name.clone();
-            action_row = action_row.child(ui_symbol_button(
+            left_actions = left_actions.child(ui_symbol_button(
                 "inspector-open-logs",
-                icons::icon(icons::LOGS, 16.0, colors.text_inverse),
+                icons::icon(icons::LOGS, 14.0, colors.text_inverse),
                 "View Pod Logs",
                 "Open live logs for this pod's containers",
                 ButtonVariant::Primary,
@@ -450,9 +457,9 @@ impl DetailView {
             ResourceKind::Deployment | ResourceKind::StatefulSet | ResourceKind::DaemonSet
         ) {
             let res_restart = resource.clone();
-            action_row = action_row.child(ui_symbol_button(
+            left_actions = left_actions.child(ui_symbol_button(
                 "inspector-restart-btn",
-                icons::icon(icons::RESTART, 16.0, colors.text_secondary),
+                icons::icon(icons::RESTART, 14.0, colors.text_secondary),
                 "Restart Rollout",
                 "Restart this workload's pods with a fresh rollout",
                 ButtonVariant::Secondary,
@@ -580,9 +587,9 @@ impl DetailView {
         for (id, icon_path, title, description, action) in admin_buttons {
             let res = resource.clone();
             let on_admin = on_admin.clone();
-            action_row = action_row.child(ui_symbol_button(
+            left_actions = left_actions.child(ui_symbol_button(
                 id,
-                icons::icon(icon_path, 16.0, colors.text_secondary),
+                icons::icon(icon_path, 14.0, colors.text_secondary),
                 title,
                 description,
                 ButtonVariant::Secondary,
@@ -593,9 +600,9 @@ impl DetailView {
         {
             let res = resource.clone();
             let on_copy = on_copy_kubectl.clone();
-            action_row = action_row.child(ui_symbol_button(
+            left_actions = left_actions.child(ui_symbol_button(
                 "inspector-copy-kubectl-btn",
-                icons::icon(icons::COPY, 16.0, colors.text_secondary),
+                icons::icon(icons::COPY, 14.0, colors.text_secondary),
                 "Copy as kubectl",
                 "Copy the kubectl command for this resource",
                 ButtonVariant::Secondary,
@@ -603,6 +610,7 @@ impl DetailView {
                 move |_, win, app| on_copy(res.clone(), win, app),
             ));
         }
+        action_row = action_row.child(left_actions);
 
         let delete_pending = pending_delete.is_some_and(|pending| {
             pending.kind == resource.kind
@@ -707,20 +715,36 @@ impl DetailView {
             actions = actions.child(action_row).child(confirmation);
         } else {
             let res_del = resource.clone();
-            action_row = action_row.child(ui_symbol_button(
-                "inspector-delete-btn",
-                icons::icon(icons::TRASH, 16.0, colors.destructive),
-                "Delete Resource",
-                "Delete this resource from the cluster",
-                ButtonVariant::Danger,
-                colors,
-                move |_, win, app| on_delete(res_del.clone(), win, app),
-            ));
+            let del_fg = colors.destructive;
+            let del_bg: Hsla = Hsla::from(colors.destructive).alpha(0.12);
+            let del_hover: Hsla = Hsla::from(colors.destructive).alpha(0.20);
+            action_row = action_row.child(
+                div()
+                    .id("inspector-delete-btn")
+                    .role(Role::Button)
+                    .aria_label("Delete Resource")
+                    .h(px(28.0))
+                    .px_2p5()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap_1p5()
+                    .rounded(px(6.0))
+                    .bg(del_bg)
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(del_fg)
+                    .cursor(CursorStyle::PointingHand)
+                    .hover(move |s| s.bg(del_hover))
+                    .on_click(move |_, win, app| on_delete(res_del.clone(), win, app))
+                    .child(icons::icon(icons::TRASH, 13.0, del_fg))
+                    .child(div().line_height(relative(1.0)).child("Delete")),
+            );
             actions = actions.child(action_row);
         }
 
         let related = extract_references(resource);
-        let mut content = div().flex().flex_col().gap_4();
+        let mut content = div().flex().flex_col().gap_4().child(actions);
         if let Some(diagnosis) = diagnosis {
             content = content.child(Self::render_diagnosis_banner(&diagnosis, colors));
         }
@@ -733,7 +757,7 @@ impl DetailView {
                 colors,
             ));
         }
-        content.child(actions)
+        content
     }
 
     fn render_diagnosis_banner(diagnosis: &Diagnosis, colors: &ThemeColors) -> AnyElement {
