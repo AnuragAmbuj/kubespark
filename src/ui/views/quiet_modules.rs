@@ -105,7 +105,9 @@ fn status_chip(
 fn segmented_tabs(tabs: &[(&'static str, bool)], colors: &ThemeColors) -> impl IntoElement {
     div()
         .flex()
+        .flex_wrap()
         .items_center()
+        .self_start()
         .gap_1()
         .p_1()
         .rounded(px(6.0))
@@ -359,6 +361,7 @@ pub fn render_cicd_view(colors: &ThemeColors) -> AnyElement {
         .child(
             div()
                 .flex()
+                .flex_wrap()
                 .gap_3()
                 .child(kpi_card("Active Releases", "0", "0 rolling · 0 canary", colors.text_muted, colors))
                 .child(kpi_card("Deploys (24h)", "0", "0 succeeded · 0 rolled back", colors.text_muted, colors))

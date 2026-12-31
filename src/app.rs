@@ -8999,6 +8999,7 @@ impl KubeSparkApp {
             | ActiveView::LlmOps
             | ActiveView::Plugins) => {
                 self.active_view = view;
+                self.show_detail = false;
                 self.sync_active_tab_title();
             }
         }
