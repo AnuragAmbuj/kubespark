@@ -214,17 +214,17 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0xcfe0d0, 1.0),
                 text_primary: rgba(0x3d352a, 1.0),
                 text_secondary: rgba(0x5a5042, 1.0),
-                text_muted: rgba(0x7a6f5d, 1.0),
+                text_muted: rgba(0x6a6151, 1.0),
                 text_inverse: rgba(0xfbf7ec, 1.0),
                 border: rgba(0xcfc3ac, 1.0),
                 border_subtle: rgba(0xe3d9c5, 1.0),
-                accent: rgba(0x4f7a5b, 1.0),
+                accent: rgba(0x44694e, 1.0),
                 accent_hover: rgba(0x3f654a, 1.0),
                 accent_subtle: rgba(0xd7e5d5, 1.0),
-                status_ok: rgba(0x3f7d4e, 1.0),
-                status_error: rgba(0xa94438, 1.0),
-                status_warning: rgba(0x9a6a1c, 1.0),
-                status_info: rgba(0x3e6f8f, 1.0),
+                status_ok: rgba(0x366c43, 1.0),
+                status_error: rgba(0xa54237, 1.0),
+                status_warning: rgba(0x825a18, 1.0),
+                status_info: rgba(0x396784, 1.0),
                 destructive: rgba(0xa94438, 1.0),
                 destructive_hover: rgba(0x8f362c, 1.0),
                 glass_bg: rgba(0xf7f1e3, 0.88),
@@ -245,16 +245,16 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0xc9dccd, 1.0),
                 text_primary: rgba(0x26332c, 1.0),
                 text_secondary: rgba(0x3e5146, 1.0),
-                text_muted: rgba(0x61766a, 1.0),
+                text_muted: rgba(0x55685d, 1.0),
                 text_inverse: rgba(0xf7f9f5, 1.0),
                 border: rgba(0xb9c7ba, 1.0),
                 border_subtle: rgba(0xd7e0d6, 1.0),
-                accent: rgba(0x3d6e58, 1.0),
+                accent: rgba(0x3c6c57, 1.0),
                 accent_hover: rgba(0x2f5846, 1.0),
                 accent_subtle: rgba(0xcfe1d7, 1.0),
-                status_ok: rgba(0x2f7a4f, 1.0),
+                status_ok: rgba(0x2b6f48, 1.0),
                 status_error: rgba(0xa4453c, 1.0),
-                status_warning: rgba(0x8a6417, 1.0),
+                status_warning: rgba(0x7f5c15, 1.0),
                 status_info: rgba(0x326988, 1.0),
                 destructive: rgba(0xa4453c, 1.0),
                 destructive_hover: rgba(0x8a372f, 1.0),
@@ -276,17 +276,17 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0xe8ddfb, 1.0),
                 text_primary: rgba(0x4c4f69, 1.0),
                 text_secondary: rgba(0x5c5f77, 1.0),
-                text_muted: rgba(0x6c6f85, 1.0),
+                text_muted: rgba(0x5e6174, 1.0),
                 text_inverse: rgba(0xffffff, 1.0),
                 border: rgba(0xccd0da, 1.0),
                 border_subtle: rgba(0xdce0e8, 1.0),
-                accent: rgba(0x8839ef, 1.0),
+                accent: rgba(0x7e28ee, 1.0),
                 accent_hover: rgba(0x6f2bd6, 1.0),
                 accent_subtle: rgba(0xe8ddfb, 1.0),
-                status_ok: rgba(0x40a02b, 1.0),
-                status_error: rgba(0xd20f39, 1.0),
-                status_warning: rgba(0xdf8e1d, 1.0),
-                status_info: rgba(0x1e66f5, 1.0),
+                status_ok: rgba(0x2d701e, 1.0),
+                status_error: rgba(0xc10e34, 1.0),
+                status_warning: rgba(0x895712, 1.0),
+                status_info: rgba(0x0a54e8, 1.0),
                 destructive: rgba(0xd20f39, 1.0),
                 destructive_hover: rgba(0xb01c30, 1.0),
                 glass_bg: rgba(0xeff1f5, 0.85),
@@ -306,18 +306,18 @@ impl ThemeExt for Theme {
                 bg_element_hover: rgba(0xe4ddc8, 1.0),
                 bg_element_active: rgba(0xd9ebe7, 1.0),
                 text_primary: rgba(0x073642, 1.0),
-                text_secondary: rgba(0x586e75, 1.0),
-                text_muted: rgba(0x657b83, 1.0),
+                text_secondary: rgba(0x556a71, 1.0),
+                text_muted: rgba(0x576970, 1.0),
                 text_inverse: rgba(0xfdf6e3, 1.0),
                 border: rgba(0xd8d0b8, 1.0),
                 border_subtle: rgba(0xeee8d5, 1.0),
-                accent: rgba(0x2aa198, 1.0),
+                accent: rgba(0x1e726c, 1.0),
                 accent_hover: rgba(0x238b84, 1.0),
                 accent_subtle: rgba(0xd9ebe7, 1.0),
-                status_ok: rgba(0x859900, 1.0),
-                status_error: rgba(0xdc322f, 1.0),
-                status_warning: rgba(0xb58900, 1.0),
-                status_info: rgba(0x268bd2, 1.0),
+                status_ok: rgba(0x5f6e00, 1.0),
+                status_error: rgba(0xc62421, 1.0),
+                status_warning: rgba(0x826200, 1.0),
+                status_info: rgba(0x1d6ca2, 1.0),
                 destructive: rgba(0xdc322f, 1.0),
                 destructive_hover: rgba(0xbf2a27, 1.0),
                 glass_bg: rgba(0xfdf6e3, 0.85),
@@ -338,17 +338,17 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0xddf4ff, 1.0),
                 text_primary: rgba(0x1f2328, 1.0),
                 text_secondary: rgba(0x424a53, 1.0),
-                text_muted: rgba(0x656d76, 1.0),
+                text_muted: rgba(0x636a73, 1.0),
                 text_inverse: rgba(0xffffff, 1.0),
                 border: rgba(0xd0d7de, 1.0),
                 border_subtle: rgba(0xe6eaef, 1.0),
-                accent: rgba(0x0969da, 1.0),
+                accent: rgba(0x0967d5, 1.0),
                 accent_hover: rgba(0x0550ae, 1.0),
                 accent_subtle: rgba(0xddf4ff, 1.0),
-                status_ok: rgba(0x1a7f37, 1.0),
-                status_error: rgba(0xcf222e, 1.0),
-                status_warning: rgba(0x9a6700, 1.0),
-                status_info: rgba(0x0969da, 1.0),
+                status_ok: rgba(0x197934, 1.0),
+                status_error: rgba(0xcd222e, 1.0),
+                status_warning: rgba(0x906000, 1.0),
+                status_info: rgba(0x0967d5, 1.0),
                 destructive: rgba(0xcf222e, 1.0),
                 destructive_hover: rgba(0xa40e26, 1.0),
                 glass_bg: rgba(0xffffff, 0.85),
@@ -368,7 +368,7 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x3d4a7c, 1.0),
                 text_primary: rgba(0xc0caf5, 1.0),
                 text_secondary: rgba(0xa9b1d6, 1.0),
-                text_muted: rgba(0x565f89, 1.0),
+                text_muted: rgba(0x8f96b9, 1.0),
                 text_inverse: rgba(0x1a1b26, 1.0),
                 border: rgba(0x292e42, 1.0),
                 border_subtle: rgba(0x24283b, 1.0),
@@ -398,7 +398,7 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x5b5f7d, 1.0),
                 text_primary: rgba(0xcdd6f4, 1.0),
                 text_secondary: rgba(0xbac2de, 1.0),
-                text_muted: rgba(0x6c7086, 1.0),
+                text_muted: rgba(0x999cad, 1.0),
                 text_inverse: rgba(0x1e1e2e, 1.0),
                 border: rgba(0x313244, 1.0),
                 border_subtle: rgba(0x2a2b3d, 1.0),
@@ -428,15 +428,15 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x6272a4, 1.0),
                 text_primary: rgba(0xf8f8f2, 1.0),
                 text_secondary: rgba(0xe2e2dc, 1.0),
-                text_muted: rgba(0x6272a4, 1.0),
+                text_muted: rgba(0xafb8d1, 1.0),
                 text_inverse: rgba(0x282a36, 1.0),
                 border: rgba(0x44475a, 1.0),
                 border_subtle: rgba(0x343746, 1.0),
-                accent: rgba(0xbd93f9, 1.0),
+                accent: rgba(0xcaa9fa, 1.0),
                 accent_hover: rgba(0xc68ae6, 1.0),
                 accent_subtle: rgba(0x4a415d, 1.0),
                 status_ok: rgba(0x50fa7b, 1.0),
-                status_error: rgba(0xff5555, 1.0),
+                status_error: rgba(0xff9f9f, 1.0),
                 status_warning: rgba(0xf1fa8c, 1.0),
                 status_info: rgba(0x8be9fd, 1.0),
                 destructive: rgba(0xff5555, 1.0),
@@ -458,17 +458,17 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x5e6a82, 1.0),
                 text_primary: rgba(0xeceff4, 1.0),
                 text_secondary: rgba(0xd8dee9, 1.0),
-                text_muted: rgba(0x81a1c1, 1.0),
+                text_muted: rgba(0xaac0d5, 1.0),
                 text_inverse: rgba(0x2e3440, 1.0),
                 border: rgba(0x434c5e, 1.0),
                 border_subtle: rgba(0x3b4252, 1.0),
-                accent: rgba(0x88c0d0, 1.0),
+                accent: rgba(0x93c6d4, 1.0),
                 accent_hover: rgba(0x8fbcbb, 1.0),
                 accent_subtle: rgba(0x4a5468, 1.0),
-                status_ok: rgba(0xa3be8c, 1.0),
-                status_error: rgba(0xbf616a, 1.0),
+                status_ok: rgba(0xadc599, 1.0),
+                status_error: rgba(0xe0b3b7, 1.0),
                 status_warning: rgba(0xebcb8b, 1.0),
-                status_info: rgba(0x81a1c1, 1.0),
+                status_info: rgba(0xaac0d5, 1.0),
                 destructive: rgba(0xbf616a, 1.0),
                 destructive_hover: rgba(0xd07771, 1.0),
                 glass_bg: rgba(0x2e3440, 0.85),
@@ -551,7 +551,7 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x33495f, 1.0),
                 text_primary: rgba(0xe8edf3, 1.0),
                 text_secondary: rgba(0xc2ccd8, 1.0),
-                text_muted: rgba(0x8c99a8, 1.0),
+                text_muted: rgba(0x98a3b1, 1.0),
                 text_inverse: rgba(0x141a21, 1.0),
                 border: rgba(0x435063, 1.0),
                 border_subtle: rgba(0x323d4b, 1.0),
@@ -559,7 +559,7 @@ impl ThemeExt for Theme {
                 accent_hover: rgba(0x93bad8, 1.0),
                 accent_subtle: rgba(0x2d4358, 1.0),
                 status_ok: rgba(0x7fb38a, 1.0),
-                status_error: rgba(0xd98a85, 1.0),
+                status_error: rgba(0xda8e89, 1.0),
                 status_warning: rgba(0xd6b46a, 1.0),
                 status_info: rgba(0x82b3d1, 1.0),
                 destructive: rgba(0xd98a85, 1.0),
@@ -582,7 +582,7 @@ impl ThemeExt for Theme {
                 bg_element_active: rgba(0x4a3a2a, 1.0),
                 text_primary: rgba(0xefe6dc, 1.0),
                 text_secondary: rgba(0xcfc0b0, 1.0),
-                text_muted: rgba(0x9c8b7a, 1.0),
+                text_muted: rgba(0xa49484, 1.0),
                 text_inverse: rgba(0x1a1512, 1.0),
                 border: rgba(0x4d4036, 1.0),
                 border_subtle: rgba(0x3a3029, 1.0),
@@ -620,7 +620,7 @@ impl ThemeExt for Theme {
                 accent_hover: rgba(0xfff000, 1.0),
                 accent_subtle: rgba(0x333300, 1.0),
                 status_ok: rgba(0x00ff00, 1.0),
-                status_error: rgba(0xff0000, 1.0),
+                status_error: rgba(0xff2626, 1.0),
                 status_warning: rgba(0xffff00, 1.0),
                 status_info: rgba(0x00ffff, 1.0),
                 destructive: rgba(0xff0000, 1.0),
@@ -698,4 +698,80 @@ pub fn sync_component_theme(theme: Theme, cx: &mut gpui::App) {
         component.table_row_border = border.alpha(0.35);
         component.list.active_highlight = true;
     });
+}
+
+#[cfg(test)]
+mod contrast_tests {
+    use super::*;
+
+    fn relative_luminance(color: Rgba) -> f32 {
+        let lin = |c: f32| {
+            if c <= 0.03928 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(color.r) + 0.7152 * lin(color.g) + 0.0722 * lin(color.b)
+    }
+
+    fn contrast_ratio(a: Rgba, b: Rgba) -> f32 {
+        let l1 = relative_luminance(a);
+        let l2 = relative_luminance(b);
+        let (hi, lo) = if l1 > l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn all_17_themes_meet_wcag_aa_contrast() {
+        let themes = Theme::all();
+        assert_eq!(themes.len(), 17);
+        let mut failures = Vec::new();
+        for theme in themes {
+            let c = theme.colors();
+            let bgs = [
+                ("bg_app", c.bg_app),
+                ("bg_panel", c.bg_panel),
+                ("bg_element", c.bg_element),
+            ];
+            let fgs = [
+                ("text_primary", c.text_primary),
+                ("text_secondary", c.text_secondary),
+                ("text_muted", c.text_muted),
+                ("accent", c.accent),
+                ("status_ok", c.status_ok),
+                ("status_warning", c.status_warning),
+                ("status_error", c.status_error),
+                ("status_info", c.status_info),
+            ];
+            for (fg_name, fg) in fgs {
+                for (bg_name, bg) in bgs {
+                    let ratio = contrast_ratio(fg, bg);
+                    if ratio < 4.5 {
+                        failures.push(format!(
+                            "{}: {} on {} = {:.2}:1 (< 4.5:1)",
+                            theme.name(),
+                            fg_name,
+                            bg_name,
+                            ratio
+                        ));
+                    }
+                }
+            }
+            let inv_ratio = contrast_ratio(c.text_inverse, c.accent);
+            if inv_ratio < 4.5 {
+                failures.push(format!(
+                    "{}: text_inverse on accent = {:.2}:1 (< 4.5:1)",
+                    theme.name(),
+                    inv_ratio
+                ));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "WCAG AA contrast failures ({}):\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
 }

@@ -477,7 +477,7 @@ fn log_toggle_chip(
         })
         .when(active, |el| {
             el.bg(colors.accent_subtle)
-                .border_color(colors.accent)
+                .border_color(colors.accent_subtle)
                 .text_color(colors.accent)
         })
         .when(!active, |el| {

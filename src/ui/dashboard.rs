@@ -1058,7 +1058,7 @@ impl DashboardView {
             .flex()
             .items_center()
             .gap_2()
-            .child(div().w(px(10.0)).h(px(2.5)).rounded(px(1.0)).bg(color))
+            .child(div().w(px(10.0)).h(px(2.5)).rounded(px(2.0)).bg(color))
             .child(
                 div()
                     .text_xs()
@@ -1141,14 +1141,14 @@ impl DashboardView {
                 div()
                     .h(px(6.0))
                     .w_full()
-                    .rounded(px(3.0))
+                    .rounded(px(2.0))
                     .bg(self.colors.bg_element)
                     .overflow_hidden()
                     .child(
                         div()
                             .h_full()
                             .w(relative(if has_data { percent / 100.0 } else { 0.0 }))
-                            .rounded(px(3.0))
+                            .rounded(px(2.0))
                             .bg(fill_color),
                     ),
             )

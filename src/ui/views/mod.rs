@@ -601,10 +601,8 @@ fn render_gpu_node_card(
                     .gap_1()
                     .p_2()
                     .w(px(140.0))
-                    .rounded_md()
+                    .rounded(px(6.0))
                     .bg(Hsla::from(colors.status_info).alpha(0.12))
-                    .border_1()
-                    .border_color(Hsla::from(colors.status_info).alpha(0.45))
                     .child(
                         div()
                             .text_xs()
@@ -825,7 +823,7 @@ fn render_dra_claims(snapshot: &AcceleratorSnapshot, colors: &ThemeColors) -> An
         for diagnosis in &snapshot.dra_pending {
             diagnoses = diagnoses.child(
                 panel(colors)
-                    .border_color(colors.status_warning)
+                    .bg(Hsla::from(colors.status_warning).alpha(0.08))
                     .child(
                         div()
                             .text_sm()
@@ -1387,7 +1385,7 @@ fn render_training_queues(snapshot: &TrainingSnapshot, colors: &ThemeColors) -> 
         for workload in &snapshot.pending_workloads {
             pending = pending.child(
                 panel(colors)
-                    .border_color(colors.status_warning)
+                    .bg(Hsla::from(colors.status_warning).alpha(0.08))
                     .child(
                         div()
                             .flex()
