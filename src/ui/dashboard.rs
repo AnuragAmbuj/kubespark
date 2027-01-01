@@ -4,7 +4,7 @@ use crate::observability::{relative_time, EbpfMetricsSnapshot, ObservabilitySnap
 use crate::theme::ThemeColors;
 use crate::ui::glass::{GlassExt, GlassStyle};
 use crate::ui::icons;
-use gpui::component::chart::{AreaChart, BarChart, PieChart};
+use gpui::component::chart::{AreaChart, BarChart};
 use gpui::component::plot::shape::BarAlignment;
 use gpui::prelude::FluentBuilder;
 use gpui::*;
@@ -107,6 +107,7 @@ struct UsageBar {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)]
 struct GaugeSlice {
     label: &'static str,
     value: f32,
@@ -325,7 +326,6 @@ impl DashboardView {
                     .flex()
                     .flex_col()
                     .w_full()
-                    .max_w(px(1200.0))
                     .gap_5()
                     .child(self.render_stats())
                     .child(self.render_health())
@@ -1057,7 +1057,7 @@ impl DashboardView {
             .flex()
             .items_center()
             .gap_2()
-            .child(div().w(px(10.0)).h(px(2.5)).rounded(px(1.0)).bg(color))
+            .child(div().w(px(10.0)).h(px(2.5)).rounded(px(2.0)).bg(color))
             .child(
                 div()
                     .text_xs()
@@ -1085,99 +1085,77 @@ impl DashboardView {
         text_color: Rgba,
     ) -> impl IntoElement {
         let has_data = has_data && percent.is_some();
-        let percent = percent.unwrap_or(0.0);
-        let slices = if slices.iter().all(|slice| slice.value <= 0.0) {
-            vec![GaugeSlice {
-                label: "No data",
-                value: 100.0,
-                color: Hsla::from(self.colors.bg_element),
-            }]
-        } else {
-            slices
-        };
-        let chart = PieChart::new(slices)
-            .id(id)
-            .value(|slice: &GaugeSlice| slice.value)
-            .color(|slice: &GaugeSlice| slice.color)
-            .inner_radius_ratio(0.68)
-            .pad_angle(if has_data { 1.5 } else { 0.0 })
-            .interactive(has_data)
-            .tooltip_name(|slice: &GaugeSlice| SharedString::from(slice.label))
-            .tooltip_value(|_, value, _| SharedString::from(format!("{value:.0}%")));
+        let percent = percent.unwrap_or(0.0).clamp(0.0, 100.0);
+        let fill_color = slices
+            .first()
+            .filter(|_| has_data)
+            .map(|slice| slice.color)
+            .unwrap_or_else(|| Hsla::from(self.colors.text_muted).alpha(0.35));
 
-        let ring_size = px(104.0);
         div()
+            .id(id)
             .flex()
             .flex_col()
-            .items_center()
             .flex_1()
-            .min_w_0()
+            .min_w(px(120.0))
             .gap_1p5()
+            .py_1()
             .child(
                 div()
-                    .relative()
-                    .w(ring_size)
-                    .h(ring_size)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
                     .child(
                         div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                div()
-                                    .w(px(74.0))
-                                    .h(px(74.0))
-                                    .rounded_full()
-                                    .bg(Hsla::from(self.colors.bg_element).alpha(0.35)),
-                            ),
+                            .text_xs()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if has_data {
+                                text_color
+                            } else {
+                                self.colors.text_muted
+                            })
+                            .truncate()
+                            .child(title.to_string()),
                     )
-                    .child(div().size_full().child(chart))
                     .child(
                         div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                div()
-                                    .text_lg()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(if has_data {
-                                        self.colors.text_primary
-                                    } else {
-                                        self.colors.text_muted
-                                    })
-                                    .child(if has_data {
-                                        format!("{percent:.0}%")
-                                    } else {
-                                        "—".to_string()
-                                    }),
-                            ),
+                            .font_family(crate::theme::FONT_MONO)
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if has_data {
+                                self.colors.text_primary
+                            } else {
+                                self.colors.text_muted
+                            })
+                            .line_height(relative(1.0))
+                            .child(if has_data {
+                                format!("{percent:.0}%")
+                            } else {
+                                "—".to_string()
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .h(px(6.0))
+                    .w_full()
+                    .rounded(px(2.0))
+                    .bg(self.colors.bg_element)
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(if has_data { percent / 100.0 } else { 0.0 }))
+                            .rounded(px(2.0))
+                            .bg(fill_color),
                     ),
             )
             .child(
                 div()
                     .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if has_data {
-                        text_color
-                    } else {
-                        self.colors.text_muted
-                    })
-                    .child(title.to_string()),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_center()
                     .text_color(self.colors.text_muted)
+                    .truncate()
                     .child(detail.to_string()),
             )
     }

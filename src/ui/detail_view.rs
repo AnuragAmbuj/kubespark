@@ -640,9 +640,10 @@ impl DetailView {
                 .flex_col()
                 .gap_3()
                 .p_4()
-                .rounded_lg()
+                .rounded(px(8.0))
+                .bg(Hsla::from(colors.status_error).alpha(0.08))
                 .border_1()
-                .border_color(colors.status_error)
+                .border_color(colors.border_subtle)
                 .child(ui_section_header(
                     if force_delete_pending {
                         "Confirm force deletion"
@@ -797,9 +798,13 @@ impl DetailView {
             )
             .children(diagnosis.steps.iter().map(|step| {
                 div()
+                    .flex()
+                    .items_start()
+                    .gap_1p5()
                     .text_xs()
                     .text_color(colors.text_secondary)
-                    .child(format!("• {step}"))
+                    .child(icons::icon(icons::CHEVRON_RIGHT, 11.0, colors.text_muted))
+                    .child(div().flex_1().child(step.clone()))
             }))
             .when_some(diagnosis.detail.clone(), |el, detail| {
                 el.child(
@@ -843,8 +848,8 @@ impl DetailView {
                 reference.qualified_name()
             );
             let hover_bg = colors.bg_element_hover;
-            let border = colors.border;
-            let accent = colors.accent;
+            let border = colors.border_subtle;
+            let hover_border = colors.border;
             chips = chips.child(
                 div()
                     .id(SharedString::from(format!("related-ref-{index}")))
@@ -853,14 +858,14 @@ impl DetailView {
                     .gap_1()
                     .px_2p5()
                     .py_1()
-                    .rounded_md()
+                    .rounded(px(6.0))
                     .bg(colors.bg_element)
                     .border_1()
                     .border_color(border)
                     .cursor(CursorStyle::PointingHand)
                     .text_xs()
                     .text_color(colors.text_primary)
-                    .hover(move |style| style.bg(hover_bg).border_color(accent))
+                    .hover(move |style| style.bg(hover_bg).border_color(hover_border))
                     .on_click(move |_event, win, app| {
                         on_open(reference_clone.clone(), win, app);
                     })
@@ -1127,10 +1132,8 @@ impl DetailView {
                 tab.child(
                     div()
                         .p_3()
-                        .rounded_md()
+                        .rounded(px(6.0))
                         .bg(Hsla::from(colors.status_warning).alpha(0.14))
-                        .border_1()
-                        .border_color(Hsla::from(colors.status_warning).alpha(0.6))
                         .text_xs()
                         .text_color(colors.status_warning)
                         .child(owner.drift_guard_message()),

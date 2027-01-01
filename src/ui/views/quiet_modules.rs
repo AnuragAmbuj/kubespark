@@ -123,7 +123,7 @@ fn segmented_tabs(tabs: &[(&'static str, bool)], colors: &ThemeColors) -> impl I
                 .px_2p5()
                 .flex()
                 .items_center()
-                .rounded(px(5.0))
+                .rounded(px(4.0))
                 .bg(if *active {
                     colors.bg_element
                 } else {

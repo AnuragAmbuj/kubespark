@@ -756,10 +756,12 @@ impl SettingsPanel {
         let system_card_focus_bg = Hsla::from(colors.accent).alpha(0.12);
 
         let system_description = if system_is_dark {
-            "Follows desktop appearance — currently dark (Obsidian Dark)"
+            "Follows desktop appearance — currently dark (Quiet Obsidian)"
         } else {
-            "Follows desktop appearance — currently light (Alabaster Light)"
+            "Follows desktop appearance — currently light (Alabaster Paper)"
         };
+        let selected_wash = Hsla::from(colors.accent).alpha(0.08);
+        let selected_hairline = Hsla::from(colors.accent).alpha(0.45);
 
         let system_card = div()
             .id("theme-option-system")
@@ -773,18 +775,22 @@ impl SettingsPanel {
             .gap_3()
             .w_full()
             .p_2()
-            .rounded_lg()
-            .bg(colors.bg_panel)
+            .rounded(px(8.0))
+            .bg(if follow_system {
+                selected_wash
+            } else {
+                Hsla::from(colors.bg_panel)
+            })
             .border_1()
             .border_color(if follow_system {
-                colors.accent
+                selected_hairline
             } else {
-                colors.border
+                Hsla::from(colors.border_subtle)
             })
             .cursor(CursorStyle::PointingHand)
             .hover({
                 let hover_bg = colors.bg_element_hover;
-                let hover_border = colors.accent;
+                let hover_border = selected_hairline;
                 move |s| s.bg(hover_bg).border_color(hover_border)
             })
             .focus_visible(move |s| s.bg(system_card_focus_bg).border_color(colors.accent))
@@ -866,18 +872,22 @@ impl SettingsPanel {
                         .w(px(154.0))
                         .flex_none()
                         .p_2()
-                        .rounded_lg()
-                        .bg(colors.bg_panel)
+                        .rounded(px(8.0))
+                        .bg(if is_selected {
+                            selected_wash
+                        } else {
+                            Hsla::from(colors.bg_panel)
+                        })
                         .border_1()
                         .border_color(if is_selected {
-                            colors.accent
+                            selected_hairline
                         } else {
-                            colors.border
+                            Hsla::from(colors.border_subtle)
                         })
                         .cursor(CursorStyle::PointingHand)
                         .hover({
                             let hover_bg = colors.bg_element_hover;
-                            let hover_border = colors.accent;
+                            let hover_border = selected_hairline;
                             move |s| s.bg(hover_bg).border_color(hover_border)
                         })
                         .focus_visible(move |s| s.bg(focus_bg).border_color(colors.accent))
