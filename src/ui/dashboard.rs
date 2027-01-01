@@ -326,7 +326,6 @@ impl DashboardView {
                     .flex()
                     .flex_col()
                     .w_full()
-                    .max_w(px(1200.0))
                     .gap_5()
                     .child(self.render_stats())
                     .child(self.render_health())
