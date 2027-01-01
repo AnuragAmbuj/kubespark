@@ -257,7 +257,7 @@ impl Default for AppearanceSettings {
 impl AppearanceSettings {
     /// Resolve the active palette from the system light/dark state.
     /// When `follow_system_appearance` is enabled, the resolved palette is
-    /// Obsidian Dark on a dark desktop and Alabaster Light on a light desktop.
+    /// Quiet Obsidian on a dark desktop and Alabaster Paper on a light desktop.
     pub fn resolved_theme(&self, system_is_dark: bool) -> Theme {
         if self.follow_system_appearance {
             if system_is_dark {
@@ -317,8 +317,8 @@ impl Theme {
 
     pub fn name(&self) -> &'static str {
         match self {
-            Theme::Dark => "Obsidian Dark",
-            Theme::Light => "Alabaster Light",
+            Theme::Dark => "Quiet Obsidian",
+            Theme::Light => "Alabaster Paper",
             Theme::CatppuccinLatte => "Catppuccin Latte",
             Theme::SolarizedLight => "Solarized Light",
             Theme::GitHubLight => "GitHub Light",

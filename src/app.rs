@@ -1708,7 +1708,7 @@ impl KubeSparkApp {
             size(px(620.0), px(680.0)),
             cx,
         )));
-        options.window_min_size = Some(size(px(520.0), px(480.0)));
+        options.window_min_size = Some(size(px(640.0), px(480.0)));
         options.window_background = WindowBackgroundAppearance::Opaque;
         gpui::open_window(options, &mut *cx, move |window, cx| {
             let manager = manager.clone();
