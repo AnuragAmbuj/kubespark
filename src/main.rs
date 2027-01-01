@@ -159,10 +159,32 @@ fn main() {
                     startup_settings.window.last_window_height,
                 ) {
                     (Some(x), Some(y), Some(width), Some(height)) => {
-                        Some(WindowBounds::Windowed(Bounds::new(
-                            point(px(x), px(y)),
-                            size(px(width.max(800.0)), px(height.max(600.0))),
-                        )))
+                        let w = width.max(800.0);
+                        let h = height.max(600.0);
+                        let displays = cx.displays();
+                        let fits_display = if displays.is_empty() {
+                            x > -4000.0 && y > -4000.0
+                        } else {
+                            displays.iter().any(|display| {
+                                let db = display.bounds();
+                                let dx = f32::from(db.origin.x);
+                                let dy = f32::from(db.origin.y);
+                                let dw = f32::from(db.size.width);
+                                let dh = f32::from(db.size.height);
+                                x < dx + dw - 100.0
+                                    && x + w > dx + 100.0
+                                    && y < dy + dh - 80.0
+                                    && y + h > dy + 40.0
+                            })
+                        };
+                        if fits_display {
+                            Some(WindowBounds::Windowed(Bounds::new(
+                                point(px(x), px(y)),
+                                size(px(w), px(h)),
+                            )))
+                        } else {
+                            None
+                        }
                     }
                     _ => None,
                 }

@@ -259,6 +259,48 @@ impl Sidebar {
                 "nav-ext-vms",
             ));
         }
+        extension_rows.push((
+            ActiveView::CiCd,
+            "CI/CD",
+            "Direct deploys, canary rollouts, repos, registries and runners",
+            icons::DEPLOYMENT,
+            "nav-ext-cicd",
+        ));
+        extension_rows.push((
+            ActiveView::ObservabilityHub,
+            "Observability",
+            "Traces, metrics, logs, service map and loopback OTLP sink",
+            icons::ACTIVITY,
+            "nav-ext-obshub",
+        ));
+        extension_rows.push((
+            ActiveView::AgentOps,
+            "AgentOps",
+            "Agent runs, tool-call waterfalls, token cost and guardrails",
+            icons::TELEMETRY,
+            "nav-ext-agentops",
+        ));
+        extension_rows.push((
+            ActiveView::DataPipelines,
+            "Data & MLOps",
+            "Airflow/Dagster/Spark/Flink DAGs and model registry",
+            icons::TRAINING,
+            "nav-ext-mlops",
+        ));
+        extension_rows.push((
+            ActiveView::LlmOps,
+            "LLMOps",
+            "Served models, LoRA adapters, eval suites and routing",
+            icons::INFERENCE,
+            "nav-ext-llmops",
+        ));
+        extension_rows.push((
+            ActiveView::Plugins,
+            "Plugins",
+            "Local declarative manifests and stdio JSON-RPC CLI extensions",
+            icons::CATALOG,
+            "nav-ext-plugins",
+        ));
         let group_expanded = |name: &str| !collapsed_groups.iter().any(|g| g == name);
         let ai_collapsed = !group_expanded("AI & Platform");
         if !is_collapsed {
@@ -299,6 +341,12 @@ impl Sidebar {
                         | (ActiveView::Training, ActiveView::Training)
                         | (ActiveView::Data, ActiveView::Data)
                         | (ActiveView::VirtualMachines, ActiveView::VirtualMachines)
+                        | (ActiveView::CiCd, ActiveView::CiCd)
+                        | (ActiveView::ObservabilityHub, ActiveView::ObservabilityHub)
+                        | (ActiveView::AgentOps, ActiveView::AgentOps)
+                        | (ActiveView::DataPipelines, ActiveView::DataPipelines)
+                        | (ActiveView::LlmOps, ActiveView::LlmOps)
+                        | (ActiveView::Plugins, ActiveView::Plugins)
                 );
                 let on_click = on_select.clone();
                 let view_clone = view.clone();
@@ -454,7 +502,7 @@ impl Sidebar {
             .pt_2p5()
             .pb_3()
             .border_t_1()
-            .border_color(Hsla::from(colors.border).alpha(0.7))
+            .border_color(colors.border_subtle)
             .bg(Hsla::from(colors.bg_panel).alpha(0.35));
 
         if is_collapsed {
@@ -527,24 +575,24 @@ impl Sidebar {
                 "Cluster API connection status",
                 colors,
             );
+        let status_icon = if connection_label == "Connected" {
+            icons::CHECK
+        } else if connection_label == "Connection issue" {
+            icons::ALERT
+        } else {
+            icons::ACTIVITY
+        };
         if is_collapsed {
-            status = status.w(px(26.0)).rounded_full().child(icons::icon(
-                icons::ACTIVITY,
+            status = status.w(px(26.0)).rounded(px(6.0)).child(icons::icon(
+                status_icon,
                 14.0,
                 connection_color,
             ));
         } else {
             status = status
                 .px_1p5()
-                .rounded_md()
-                .child(
-                    div()
-                        .w(px(8.0))
-                        .h(px(8.0))
-                        .rounded_full()
-                        .bg(connection_color)
-                        .flex_none(),
-                )
+                .rounded(px(6.0))
+                .child(icons::icon(status_icon, 12.0, connection_color))
                 .child(
                     div()
                         .text_xs()
@@ -629,8 +677,10 @@ impl Sidebar {
                 .justify_between()
                 .h(px(28.0))
                 .px_2p5()
-                .rounded_md()
-                .bg(Hsla::from(colors.bg_element).alpha(0.55))
+                .rounded(px(6.0))
+                .bg(colors.bg_element)
+                .border_1()
+                .border_color(colors.border_subtle)
                 .cursor(CursorStyle::PointingHand)
                 .hover({
                     let hover_bg = colors.bg_element_hover;
@@ -642,13 +692,6 @@ impl Sidebar {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(
-                            div()
-                                .w(px(6.0))
-                                .h(px(6.0))
-                                .rounded_full()
-                                .bg(connection_color),
-                        )
                         .when_some(current_provider, |el, provider| {
                             el.child(
                                 div()
@@ -657,6 +700,9 @@ impl Sidebar {
                                     .text_color(provider_badge_color(provider, colors))
                                     .child(provider.short_label()),
                             )
+                        })
+                        .when(current_provider.is_none(), |el| {
+                            el.child(icons::icon(icons::CLOUD, 12.0, connection_color))
                         })
                         .child(
                             div()
@@ -685,8 +731,8 @@ impl Sidebar {
                 .gap_0p5()
                 .bg(glass_style.apply_to_popover(colors.bg_panel.into()))
                 .border_1()
-                .border_color(colors.border)
-                .rounded_lg()
+                .border_color(colors.border_subtle)
+                .rounded(px(8.0))
                 .shadow_md();
 
             for ctx in available_contexts {
@@ -763,7 +809,7 @@ impl Sidebar {
                     .mt_1()
                     .pt_1()
                     .border_t_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div()
                             .id("context-connect-cluster")

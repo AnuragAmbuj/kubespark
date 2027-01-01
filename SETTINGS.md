@@ -16,7 +16,7 @@ KubeSpark features a comprehensive settings system with persistent configuration
 - **Settings Window**: Opens from `KubeSpark > Settings…` or `Cmd+,` / `Ctrl+,` in a dedicated window with six topic tabs (Appearance, Kubernetes, Observability, DVR, FinOps, Editor), 520px grouped forms, auto-save, remembered last tab and no Done button. Changes apply at once; Reset to Defaults requires a destructive confirmation and keeps local DVR history.
 - **System Appearance + Theme Selection**: System appearance follows macOS/Linux light and dark mode by default. All 17 built-in themes (7 light, 10 dark) remain available in Appearance as miniature window previews with an accent border and check mark on the active card.
 - **Sidebar**: Groups collapse from their headings; resource rows can be hidden/reordered from their context menu; hidden rows restore from a footer row. Sidebar width/collapse/order persist.
-- **Session restore**: Remember Window restores the window frame plus workspace tabs, selection and inspector state. Interface Animations respects system Reduce Motion; Reduce Transparency disables sidebar translucency.
+- **Session restore**: Remember Window restores the window frame plus workspace tabs, selection and inspector state. Interface animations (Appearance > Motion) respect system Reduce Motion; Reduce Transparency disables sidebar translucency.
 - **Typography**: Customize font sizes for UI and code elements
 - **Sidebar Configuration**: Toggle icons and adjust width (160-420px, persisted)
 - **Animations**: Control transitions and their duration (0-500ms)
@@ -77,7 +77,7 @@ Settings are automatically saved to:
 
 ### Resetting to Defaults
 
-Use "Reset to Defaults" at the bottom of Settings > Appearance. It asks for destructive confirmation and keeps local DVR history.
+Use "Reset to Defaults" in the fixed Settings footer, visible on every tab. It asks for destructive confirmation and keeps local DVR history.
 
 ## Glassomorphic Effects
 

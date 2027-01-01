@@ -1889,22 +1889,25 @@ impl ResourceTableDelegate {
 
     fn render_status(status: &str, colors: &ThemeColors) -> AnyElement {
         let color = crate::theme::status_color(status, colors);
+        let icon_path = if color == colors.status_ok {
+            crate::ui::icons::CHECK
+        } else if color == colors.status_error {
+            crate::ui::icons::CLOSE
+        } else if color == colors.status_warning {
+            crate::ui::icons::ALERT
+        } else {
+            crate::ui::icons::INFO
+        };
         div()
             .flex()
             .items_center()
             .gap_1p5()
             .min_w_0()
             .text_xs()
-            .text_color(colors.text_secondary)
-            .child(
-                div()
-                    .w(px(6.0))
-                    .h(px(6.0))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .bg(color),
-            )
-            .child(div().truncate().child(status.to_string()))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(color)
+            .child(crate::ui::icons::icon(icon_path, 12.0, color))
+            .child(div().truncate().line_height(relative(1.0)).child(status.to_string()))
             .into_any_element()
     }
 }
@@ -2167,6 +2170,7 @@ impl TableDelegate for ResourceTableDelegate {
         let view = &entry.view;
         match key.as_str() {
             COLUMN_NAME => div()
+                .h_full()
                 .flex()
                 .items_center()
                 .min_w_0()
@@ -2175,6 +2179,7 @@ impl TableDelegate for ResourceTableDelegate {
                     div()
                         .min_w_0()
                         .truncate()
+                        .line_height(relative(1.0))
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(colors.text_primary)
@@ -2182,11 +2187,15 @@ impl TableDelegate for ResourceTableDelegate {
                 )
                 .into_any_element(),
             COLUMN_NAMESPACE => div()
+                .h_full()
+                .flex()
+                .items_center()
                 .w_full()
                 .min_w_0()
                 .child(
                     div()
                         .truncate()
+                        .line_height(relative(1.0))
                         .text_xs()
                         .text_color(colors.text_secondary)
                         .child(
@@ -2197,8 +2206,17 @@ impl TableDelegate for ResourceTableDelegate {
                         ),
                 )
                 .into_any_element(),
-            COLUMN_STATUS => Self::render_status(&resource.status, &colors),
+            COLUMN_STATUS => div()
+                .h_full()
+                .flex()
+                .items_center()
+                .child(Self::render_status(&resource.status, &colors))
+                .into_any_element(),
             COLUMN_RESTARTS => div()
+                .h_full()
+                .flex()
+                .items_center()
+                .line_height(relative(1.0))
                 .text_xs()
                 .text_color(colors.text_secondary)
                 .child(resource.restart_count.unwrap_or(0).to_string())
@@ -2652,7 +2670,7 @@ impl ResourceListView {
                     .px_5()
                     .py_2p5()
                     .border_b_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .child(
                         div().flex_1().child(
                             Input::new(filter)
@@ -2661,7 +2679,7 @@ impl ResourceListView {
                                 .w_full()
                                 .bg(colors.bg_app)
                                 .text_color(colors.text_primary)
-                                .border_color(colors.border),
+                                .border_color(colors.border_subtle),
                         ),
                     )
                     .child(

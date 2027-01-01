@@ -32,6 +32,12 @@ pub enum ActiveView {
     Training,
     Data,
     VirtualMachines,
+    CiCd,
+    ObservabilityHub,
+    AgentOps,
+    DataPipelines,
+    LlmOps,
+    Plugins,
 }
 
 impl ActiveView {

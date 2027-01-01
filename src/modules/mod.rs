@@ -1,6 +1,13 @@
+pub mod agentops;
+pub mod cicd;
 pub mod extensions;
 pub mod finops;
 pub mod gpu;
 pub mod inference;
+pub mod inline_ai;
+pub mod llmops;
+pub mod mlops;
+pub mod obs_hub;
+pub mod plugins;
 pub mod snapshot;
 pub mod training;

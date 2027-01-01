@@ -195,7 +195,7 @@ impl LogView {
                     .px_4()
                     .py_1()
                     .border_b_1()
-                    .border_color(colors.border)
+                    .border_color(colors.border_subtle)
                     .bg(colors.bg_element)
                     .text_xs()
                     .text_color(colors.text_secondary)
@@ -347,7 +347,7 @@ impl LogView {
             .px_4()
             .py_2()
             .border_b_1()
-            .border_color(colors.border)
+            .border_color(colors.border_subtle)
             .child(
                 div().flex_1().min_w_0().child(
                     Input::new(&filter_input)
@@ -356,7 +356,7 @@ impl LogView {
                         .w_full()
                         .bg(colors.bg_app)
                         .text_color(colors.text_primary)
-                        .border_color(colors.border),
+                        .border_color(colors.border_subtle),
                 ),
             )
             .child(log_toggle_chip(
@@ -482,7 +482,7 @@ fn log_toggle_chip(
         })
         .when(!active, |el| {
             el.bg(colors.bg_element)
-                .border_color(colors.border)
+                .border_color(colors.border_subtle)
                 .text_color(colors.text_secondary)
         })
         .on_click(on_click)

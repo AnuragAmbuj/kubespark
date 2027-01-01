@@ -16,7 +16,7 @@
   <img src="assets/screenshots/dashboard.png" alt="KubeSpark cluster overview with health gauges, usage trend and local Incident DVR timeline" width="100%">
 </p>
 
-> **Latest alpha release: [v0.1.3-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1)** &mdash; a native macOS design pass: a dedicated tabbed Settings window with System appearance, a calmer title-bar toolbar, collapsible/customizable sidebar sections, multi-select bulk actions, solid content surfaces with sidebar-only translucency, recent searches in the Command Palette, expanded shortcuts, accessibility labels, inactive-window dimming and Reduce Motion/Transparency support.
+> **Latest alpha release: [v0.1.3-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1)** &mdash; plus upcoming **Quiet Instrument v0.2** redesign: dual-mode **Quiet Obsidian** (Dark) and **Alabaster Paper** (Light) mineral palettes, zero dotted chips, neutral `1px` hairlines, updated Page 28 overlay modals, 7-tab Settings with **AI & Privacy**, multi-monitor window restoration (`#12`), and new local-first modules for CI/CD, Observability Hub (loopback OTLP), AgentOps, Data Pipelines & MLOps, LLMOps, Inline AI, and Local Plugins (`#21`).
 
 ## Highlights
 
