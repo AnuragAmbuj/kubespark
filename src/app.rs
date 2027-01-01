@@ -13066,10 +13066,13 @@ impl KubeSparkApp {
     fn render_title_bar(
         &self,
         sidebar_width: Pixels,
+        window: &Window,
         cx: &mut Context<Self>,
         colors: &ThemeColors,
     ) -> impl IntoElement {
         let is_macos = cfg!(target_os = "macos");
+        let bar_inset = if is_macos { px(80.0) } else { px(12.0) };
+        let bar_width = (window.viewport_size().width - bar_inset).max(px(400.0));
         let _theme_name = self
             .settings_manager
             .get_settings()
@@ -13121,8 +13124,11 @@ impl KubeSparkApp {
                 div()
                     .flex()
                     .items_center()
-                    .w_full()
+                    .w(bar_width)
+                    .max_w(bar_width)
+                    .min_w_0()
                     .h_full()
+                    .overflow_hidden()
                     .child(
                         div()
                             .id("titlebar-sidebar-zone")
@@ -13149,6 +13155,7 @@ impl KubeSparkApp {
                             .flex_1()
                             .min_w_0()
                             .h_full()
+                            .overflow_hidden()
                             .flex()
                             .items_center()
                             .justify_between()
@@ -13160,6 +13167,7 @@ impl KubeSparkApp {
                                     .gap_2()
                                     .flex_1()
                                     .min_w_0()
+                                    .overflow_hidden()
                                     .when(!is_macos, |el| {
                                         el.child(Self::app_menu_button(cx, colors))
                                     })
@@ -13168,8 +13176,10 @@ impl KubeSparkApp {
                             .child(
                                 div()
                                     .flex()
+                                    .flex_shrink_0()
                                     .items_center()
                                     .gap_1p5()
+                                    .pl_2()
                                     .when(!self.toolbar_visible, |el| el.hidden())
                                     .child({
                                         let enabled = self.finops_enabled;
@@ -13797,9 +13807,10 @@ impl KubeSparkApp {
             .w(px(28.0))
             .h(px(28.0))
             .flex()
+            .flex_shrink_0()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(6.0))
             .text_color(icon_color)
             .tooltip_content(
                 if back { "Back" } else { "Forward" },
@@ -13889,12 +13900,14 @@ impl KubeSparkApp {
             ));
 
         let mut tabs_row = div()
+            .id("workspace-tabs-scroll")
             .flex()
+            .flex_1()
             .items_center()
             .gap_1()
             .min_w_0()
             .h_full()
-            .overflow_x_hidden();
+            .overflow_x_scroll();
         for (id, title, is_active, icon_path) in entries {
             let hover_bg = Hsla::from(colors.bg_element).alpha(0.38);
             let icon_color = if is_active {
@@ -13913,11 +13926,12 @@ impl KubeSparkApp {
                 .aria_label(format!("Workspace tab: {title}"))
                 .when(is_active, |el| el.aria_selected(true))
                 .flex()
+                .flex_shrink_0()
                 .items_center()
                 .gap_1p5()
                 .h(px(28.0))
                 .px_2p5()
-                .rounded_md()
+                .rounded(px(6.0))
                 .when(is_active, |el| {
                     el.bg(colors.bg_panel)
                         .shadow(matte_shadow)
@@ -13943,9 +13957,8 @@ impl KubeSparkApp {
                 .child(icons::icon(icon_path, 13.0, icon_color))
                 .child(
                     div()
-                        .relative()
-                        .top(px(1.0))
                         .max_w(px(176.0))
+                        .line_height(relative(1.0))
                         .truncate()
                         .child(title.clone()),
                 );
@@ -13988,9 +14001,10 @@ impl KubeSparkApp {
             .w(px(28.0))
             .h(px(28.0))
             .flex()
+            .flex_shrink_0()
             .items_center()
             .justify_center()
-            .rounded_md()
+            .rounded(px(6.0))
             .cursor(CursorStyle::PointingHand)
             .text_color(colors.text_muted)
             .hover(move |style| style.bg(Hsla::from(colors.bg_element).alpha(0.55)))
@@ -14014,9 +14028,10 @@ impl KubeSparkApp {
             .h(px(28.0))
             .px(px(8.0))
             .flex()
+            .flex_shrink_0()
             .items_center()
             .gap_1p5()
-            .rounded_md()
+            .rounded(px(6.0))
             .cursor(CursorStyle::PointingHand)
             .text_xs()
             .font_weight(FontWeight::MEDIUM)
@@ -14037,7 +14052,7 @@ impl KubeSparkApp {
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_split(cx)))
             .child(icons::icon(icons::SPLIT, 12.0, split_fg))
-            .child(div().relative().top(px(0.5)).child(if split_active {
+            .child(div().line_height(relative(1.0)).child(if split_active {
                 "Unsplit"
             } else {
                 "Split"
@@ -14049,6 +14064,7 @@ impl KubeSparkApp {
             .gap_2()
             .flex_1()
             .min_w_0()
+            .overflow_hidden()
             .h_full()
             .child(nav_controls)
             .child(tabs_row)
@@ -15081,7 +15097,7 @@ impl Render for KubeSparkApp {
                 div()
                     .w_full()
                     .when(!window_active, |el| el.opacity(0.68))
-                    .child(self.render_title_bar(sidebar_width, cx, &colors)),
+                    .child(self.render_title_bar(sidebar_width, window, cx, &colors)),
             )
             .child(
                 div()

@@ -107,6 +107,7 @@ struct UsageBar {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)]
 struct GaugeSlice {
     label: &'static str,
     value: f32,
