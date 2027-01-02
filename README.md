@@ -48,7 +48,7 @@ brew install --cask anuragambuj/tap/kubespark
 brew install anuragambuj/tap/kubespark
 ```
 
-Or download [v0.1.3-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1) directly for **macOS** (Apple silicon & Intel) or **Linux** (`x86_64` & `arm64`).
+Or download [v0.2.0-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.2.0-alpha.1) directly for **macOS** (Apple silicon & Intel), or [v0.1.3-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1) for **Linux** (`x86_64` & `arm64`).
 
 ### Running on macOS (not notarized)
 
@@ -69,7 +69,7 @@ Full guides live at [anuragambuj.github.io/kubespark](https://anuragambuj.github
 - [Feature guide](https://anuragambuj.github.io/kubespark/features.html)
 - [Configuration guide](https://anuragambuj.github.io/kubespark/configuration.html)
 - [Architecture and design](https://anuragambuj.github.io/kubespark/architecture.html)
-- [Releases](https://github.com/AnuragAmbuj/kubespark/releases) · [Latest alpha](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1) · [Homebrew tap](https://github.com/AnuragAmbuj/homebrew-tap)
+- [Releases](https://github.com/AnuragAmbuj/kubespark/releases) · [Latest alpha](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.2.0-alpha.1) · [Homebrew tap](https://github.com/AnuragAmbuj/homebrew-tap)
 
 ## License
 
