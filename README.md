@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://anuragambuj.github.io/kubespark/">Website &amp; Docs</a> ·
-  <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1">Download v0.1.3-alpha.1</a> ·
+  <a href="https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.2.0-alpha.1">Download v0.2.0-alpha.1</a> ·
   <a href="https://github.com/AnuragAmbuj/homebrew-tap">Homebrew Tap</a>
 </p>
 
@@ -16,7 +16,7 @@
   <img src="assets/screenshots/dashboard.png" alt="KubeSpark cluster overview with health gauges, usage trend and local Incident DVR timeline" width="100%">
 </p>
 
-> **Latest alpha release: [v0.1.3-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.1.3-alpha.1)** &mdash; plus upcoming **Quiet Instrument v0.2** redesign: dual-mode **Quiet Obsidian** (Dark) and **Alabaster Paper** (Light) mineral palettes, zero dotted chips, neutral `1px` hairlines, updated Page 28 overlay modals, 7-tab Settings with **AI & Privacy**, multi-monitor window restoration (`#12`), and new local-first modules for CI/CD, Observability Hub (loopback OTLP), AgentOps, Data Pipelines & MLOps, LLMOps, Inline AI, and Local Plugins (`#21`).
+> **Latest alpha release: [v0.2.0-alpha.1](https://github.com/AnuragAmbuj/kubespark/releases/tag/v0.2.0-alpha.1)** &mdash; **Quiet Instrument v0.2** redesign: dual-mode **Quiet Obsidian** (Dark) and **Alabaster Paper** (Light) mineral palettes, WCAG AA `>= 4.5:1` across all 17 themes, zero dotted chips, neutral `1px` hairlines, compact linear Dashboard capacity bars, horizontally scrollable titlebar tabs, updated Page 28 overlay modals, 7-tab Settings with **AI & Privacy**, multi-monitor window restoration (`#12`), and new local-first modules for CI/CD, Observability Hub (loopback OTLP), AgentOps, Data Pipelines & MLOps, LLMOps, Inline AI, and Local Plugins (`#21`).
 
 ## Highlights
 
